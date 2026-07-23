@@ -1,3 +1,9 @@
+## [2026-07-23] [0.3] Configuración de Jest en backend y frontend
+- Backend: Jest ya venía preconfigurado por el CLI de Nest, no requirió cambios; se corrió `npm run test` para confirmar que el spec existente (`app.controller.spec.ts`) pasa en verde.
+- Frontend: se instaló Vitest (elegido sobre Jest por integrar nativo con Vite, sin necesidad de Babel/ts-jest) + `@vitest/ui`, `jsdom`, `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event`. Se configuró `test` en `vite.config.ts` (entorno `jsdom`, `globals: true`, `setupFiles`), se agregó `frontend/src/test/setup.ts` (import de `@testing-library/jest-dom/vitest`) y un test dummy `frontend/src/test/setup.spec.ts` (`1+1=2`). Se agregaron scripts `test` (`vitest run`) y `test:watch` (`vitest`), y se sumó `"vitest/globals"` a `tsconfig.app.json`.
+- Verificación: `npm run test` corre en verde en ambos paquetes (`backend`: 1 suite/1 test; `frontend`: 1 archivo/1 test); `npx eslint .` en frontend sigue sin errores tras agregar los archivos de test.
+- Archivos/módulos principales: `frontend/vite.config.ts`, `frontend/src/test/setup.ts`, `frontend/src/test/setup.spec.ts`, `frontend/package.json`, `frontend/tsconfig.app.json`.
+
 ## [2026-07-23] [0.2] Conexión a base de datos con Prisma
 - Se agregó `docker-compose.yml` en la raíz con un servicio `postgres:16-alpine` (DB/usuario/password: `clanes`/`clanes`/`clanes_dev`, puerto 5432, volumen nombrado) — decisión de usar Docker Compose confirmada con el usuario (tenía Docker Desktop disponible).
 - Se instaló Prisma (`prisma` + `@prisma/client`) en `backend/` y se corrió `npx prisma init --datasource-provider postgresql`, que generó `prisma/schema.prisma` (solo `datasource`/`generator`, sin modelos, tal como pide la tarea) y `prisma.config.ts`.

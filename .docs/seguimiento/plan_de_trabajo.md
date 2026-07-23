@@ -27,7 +27,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** no aplica.
 
 #### [0.3] Configuración de Jest en backend y frontend
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** verificar/configurar Jest (ya viene con NestJS) para `backend/`, y agregar Vitest o Jest + Testing Library en `frontend/`.
 - **Verificación:** un test dummy (`1+1=2`) corre con `npm run test` en ambos paquetes.
 - **Prueba unitaria:** el test dummy en sí, como smoke test de la configuración.
