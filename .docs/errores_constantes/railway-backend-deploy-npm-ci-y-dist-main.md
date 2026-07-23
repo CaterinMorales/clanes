@@ -1,6 +1,8 @@
-# Deploy del backend en Railway: dos errores que ya se repitieron 2 veces
+# Deploy del backend en Railway: errores que ya se repitieron más de una vez
 
-Estos dos errores aparecieron por primera vez en la tarea **[0.4] Proyecto Railway + plugin Postgres** (ver `seguimiento/tareas_realizadas.md`) y **volvieron a aparecer** en el deploy posterior a **[2.1] Modelo `Ship` en Prisma**, con el mismo síntoma exacto. Documentado acá para no perder tiempo re-diagnosticando la tercera vez.
+Estos errores aparecieron por primera vez en la tarea **[0.4] Proyecto Railway + plugin Postgres** (ver `seguimiento/tareas_realizadas.md`) y **volvieron a aparecer** en el deploy posterior a **[2.1] Modelo `Ship` en Prisma**, con el mismo síntoma exacto. Documentado acá para no perder tiempo re-diagnosticando la próxima vez.
+
+**Resumen para el futuro:** si el deploy de `backend` crashea con `Cannot find module '.../internal/class.ts'` o `Cannot find module '/app/dist/main'`, ir directo a la sección "Error 2" de este documento — la causa es el `rootDir` de TypeScript, y la solución ya probada es generar el cliente de Prisma **adentro de `src/`** con `rootDir` explícito en `tsconfig.build.json`.
 
 Cómo diagnosticar rápido cuando el deploy de `backend` en Railway falla:
 
@@ -98,6 +100,23 @@ El build (`npm run build` dentro del Dockerfile) puede terminar **sin ningún er
 
 **Solución aplicada:** agregar `*.tsbuildinfo` tanto a `backend/.gitignore` como a `backend/.dockerignore`, y borrar los `.tsbuildinfo` locales existentes.
 
+**Variante C — bug real de `tsc` con `moduleResolution: nodenext` cuando `rootDir` NO está fijado explícitamente (la causa de fondo, confirmada y reproducida en local varias veces):**
+
+Este es el hallazgo más importante y el que costó más tiempo diagnosticar, porque **el síntoma cambia** según qué tan roto esté el `rootDir`:
+
+- Con `rootDir` sin fijar (inferido) → el output cae en `dist/src/main.js` en vez de `dist/main.js` → crashea con `Cannot find module '/app/dist/main'` (esto es la Variante A de arriba).
+- Si en cambio se "arregla" el síntoma de arriba solo actualizando el `CMD` del Dockerfile a `dist/src/main` (sin fijar `rootDir` explícito) y se deja el cliente de Prisma generado **fuera** de `src/` (`backend/generated/prisma/`, como recomienda la skill `prisma-database-setup/references/prisma-client-setup.md`), aparece un **segundo síntoma, más difícil de asociar con la causa real**: el server arranca, pero crashea al instante con:
+  ```
+  Error: Cannot find module './internal/class.ts'
+  Require stack:
+  - /app/dist/generated/prisma/client.js
+  ```
+  Ojo con el `.ts` al final — no es un typo en el log. El archivo fuente generado por Prisma (`generated/prisma/client.ts`) importa correctamente con extensión `.js` (`import * as $Class from "./internal/class.js"`, como pide la convención `nodenext`), pero cuando `tsc` compila ese archivo **sin `rootDir` fijado explícitamente** (dejando que lo infiera automáticamente como el ancestro común de `src/` y `generated/`), el `.js` emitido queda mal reescrito como `.ts` en el `require(...)` compilado — un bug de emisión de `tsc` específico de la combinación `moduleResolution: nodenext` + inferencia automática de `rootDir` sobre archivos "traídos" al programa solo por ser importados (no por estar en `include`).
+
+  **Esto se reprodujo de forma 100% determinística en local** (no es un problema de caché de Railway, aunque en el momento se sospechó eso primero): con `rootDir` inferido, tres builds `docker build --no-cache` seguidas dieron el mismo `.ts` roto; con `rootDir: "./src"` fijado explícitamente en `tsconfig.build.json` (más el cliente de Prisma generado **adentro** de `src/`, ver Variante A), tres builds `docker build --no-cache` seguidas dieron el `.js` correcto y el contenedor arrancó y respondió `200` las tres veces.
+
+  **Conclusión: la solución de la Variante A (cliente de Prisma generado en `src/generated/prisma` + `rootDir: "./src"` explícito en `tsconfig.build.json`) es la única combinación verificada como estable.** No alcanza con arreglar solo el `CMD`/`start:prod` para apuntar a `dist/src/main` dejando `rootDir` sin fijar — eso "arregla" el síntoma de la Variante A pero deja expuesto este bug de extensión, que es peor porque el mensaje de error (`internal/class.ts`) no da ninguna pista obvia de que el problema es el `rootDir`.
+
 ### Cómo verificar que el fix funciona de verdad (no confiar solo en que el build "no tira error")
 
 El build de Docker puede terminar en verde y aun así no generar `dist/main.js` (por la Variante B). Verificar siempre extrayendo el contenido real de `dist/` de la imagen:
@@ -120,6 +139,7 @@ docker logs backend-test   # confirmar "Nest application successfully started", 
 
 ### Regla para no repetir esto
 
-- Cualquier output que Prisma (u otra herramienta) genere fuera de `src/` y que después se importe desde `src/` es un riesgo de romper `rootDir`. Preferir generar siempre adentro de `src/` desde el principio.
+- Cualquier output que Prisma (u otra herramienta) genere fuera de `src/` y que después se importe desde `src/` es un riesgo de romper `rootDir`. Preferir generar siempre adentro de `src/` desde el principio, con `rootDir` fijado explícito en `tsconfig.build.json` (ver Variante C) — no confiar en la inferencia automática de TypeScript.
 - `*.tsbuildinfo` **siempre** en `.gitignore` y `.dockerignore` en cualquier proyecto con `"incremental": true` en el tsconfig — si no, es una bomba de tiempo que puede reaparecer con cualquier cambio futuro al pipeline de build.
 - No confiar en "el build no tiró error" como prueba de que el deploy va a funcionar. Verificar el contenido real de `dist/` y, si se puede, correr el contenedor.
+- Si el deploy en Railway falla o crashea con un síntoma que **ya se verificó como arreglado en local** (build limpio + contenedor corriendo con `curl` en 200), sospechar de caché de build del lado de Railway antes que de una regresión real. El `Dockerfile` tiene un `ARG CACHE_BUST=<fecha>` justo antes de los pasos `npm ci` en ambas etapas — subir ese valor (y volver a pushear) fuerza que Railway invalide esas capas sin depender de que su builder detecte bien los cambios de contenido por su cuenta. `railway up` (deploy directo por CLI, sin pasar por GitHub) **no es una forma confiable de esquivar la caché** — se probó en este incidente y reprodujo el mismo build roto que el deploy automático por push.
