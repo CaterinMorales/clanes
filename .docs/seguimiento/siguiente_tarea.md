@@ -1,32 +1,29 @@
-## Próxima tarea: [2.1] Modelo `Ship` en Prisma
+## Próxima tarea: [2.2] Alta de barco(s) por el jugador
 
-**Descripción (de `plan_de_trabajo.md`):** modelo `Ship` (id, userId, idCuenta del juego, nombre del barco, nivel de mapa, fullCañones, fullMástiles) relacionado 1:N con `User`.
+**Descripción (de `plan_de_trabajo.md`):** endpoint `POST /ships` (permite crear uno o varios barcos asociados al usuario autenticado) y formulario en frontend con filas dinámicas (agregar/quitar barco).
 
-**Verificación esperada:** `prisma studio` muestra la relación correctamente; un usuario puede tener más de un barco.
+**Verificación esperada:** un jugador nuevo carga 2 barcos con IDs y nombres distintos, y ambos aparecen asociados a su cuenta.
 
-**Prueba unitaria:** no aplica (es schema, no lógica) — igual que [1.1].
+**Prueba unitaria:** `ships.service.spec.ts` — crea uno o varios barcos, rechaza ID de cuenta duplicado si aplica la regla, asocia correctamente al userId del token.
 
-**Definición de hecho de la Etapa 2** (no se cierra con esta tarea, son 3: 2.1, 2.2, 2.3): el flujo completo alta de barco → aparición en listado de jugadores → edición admin de nivel/checks funciona end-to-end, con tests en verde.
+**Definición de hecho de la Etapa 2** (no se cierra con esta tarea, falta también [2.3]): el flujo completo alta de barco → aparición en listado de jugadores → edición admin de nivel/checks funciona end-to-end, con tests en verde.
 
-### Contexto de negocio (`funcionalidades.md`, funcionalidades 2/3 y 5)
+### Estado actual del proyecto (tras [2.1], modelo `Ship` ya existe)
 
-- Tras el primer login, el jugador declara uno o varios ID de cuenta del juego, con el nombre del barco asociado a cada ID (formulario con filas dinámicas — esto es la tarea [2.2], no esta).
-- El listado de jugadores (tarea [2.3]) muestra: nombre del jugador, nombre del barco, ID de barco, nivel de mapa (editable por admin) y checks "full cañones"/"full mástiles" (editables por admin, solo lectura para jugadores).
-- Esta tarea [2.1] es solo el modelo de datos que sostiene todo lo anterior.
+- **Modelo `Ship` en Prisma ya creado y migrado** (`backend/prisma/schema.prisma`, migración `20260723191956_add_ship_model`): `id`, `userId` (FK a `User`), `idCuenta` (**`@unique` a nivel de DB** — decisión tomada en [2.1]: el service de esta tarea puede confiar en que el constraint de unicidad ya existe en la base; para el caso "rechaza ID de cuenta duplicado" alcanza con capturar el error de Prisma (`P2002`) o hacer un `findUnique` previo, no hace falta agregar la regla de negocio desde cero), `nombre`, `nivelMapa` (`Int`, default `0`), `fullCanones`/`fullMastiles` (`Boolean`, default `false`), `createdAt`/`updatedAt`. Relación `User.ships` (1:N) ya está en el schema.
+- Prisma Client ya regenerado (`generated/prisma`) con el modelo `Ship` disponible.
+- **Nada de esto tiene endpoint ni servicio todavía** — `[2.1]` fue puramente el schema. Esta tarea [2.2] es la que crea `ShipsModule`/`ShipsService`/`ShipsController` en `backend/src/ships/`, siguiendo el mismo patrón que `UsersModule` (`backend/src/users/`, tarea [1.4]: controller delgado + service con la lógica, guards a nivel de controller).
+- `POST /ships` debe usar el `userId` del JWT autenticado (vía `JwtAuthGuard`, y probablemente `ApprovedGuard` — a confirmar si un jugador recién aprobado es el único caso que puede dar de alta barcos, o si también aplica estando `PENDIENTE` ya que el registro de barco es parte del flujo de alta inicial; **revisar esto antes de implementar**, no está 100% explícito en el plan si el alta de barco ocurre antes o después de la aprobación del admin). Ver `funcionalidades.md` línea 5: "Tras iniciar sesión por primera vez, el jugador declara uno o varios ID de cuenta..." — esto sugiere que el alta de barco podría ocurrir mientras el usuario todavía está `PENDIENTE` (antes de que el admin lo apruebe), lo cual afectaría qué guards poner en `POST /ships`.
+- Debe soportar **crear varios barcos en una sola request** (array en el body), no solo uno — así lo pide la descripción del plan y el formulario de filas dinámicas del frontend.
 
-### Estado actual del proyecto (Etapa 1 recién cerrada, completa)
+### Frontend: falta instalar React Hook Form + Zod
 
-- **Etapa 1 completa end-to-end**, verificada manualmente con servidor corriendo: login Google → `User` creado en `PENDIENTE` → admin (`caterin.morales5587@gmail.com`, promovido manualmente a `ADMIN`/`APROBADO` vía `psql`) aprueba desde `PATCH /users/:id/approve` → pasa a `APROBADO`. Guards (`JwtAuthGuard`, `ApprovedGuard`, `RolesGuard`) probados con requests reales (401 sin token / con token de usuario inexistente).
-- Backend: `UsersModule` (`backend/src/users/`) completo, `UserStatus` ahora tiene 3 valores (`PENDIENTE`/`APROBADO`/`RECHAZADO`).
-- Frontend: dejó de ser boilerplate. Ya existe: `react-router-dom`, TanStack Query, TanStack Table, Radix UI instalados y en uso; `src/lib/api.ts` (cliente fetch + manejo de `ApiError`), `src/lib/session.ts` (JWT en `localStorage`), `src/components/DataTable/` (componente genérico sobre TanStack Table, **reutilizar tal cual para el listado de jugadores de [2.3]**, no reimplementar), `src/components/ConfirmDialog/` (Radix Dialog reutilizable, usar para acciones de [2.3] como editar/activar-desactivar), `src/components/RequireAuth/`, páginas `LoginPage`/`AuthCallbackPage`/`PendingUsersPage`. Paleta de colores pirata/naval ya aplicada como CSS Custom Properties (`src/styles/_tokens.scss`).
-- **No hay React Hook Form + Zod instalado todavía** — `desiciones.md` los define como stack para "formularios dinámicos (alta de barcos...)", así que probablemente haga falta instalarlos recién en [2.2] (alta de barco), no en esta tarea [2.1] que es solo schema.
-- DB local: 1 usuario `ADMIN`/`APROBADO` real (`caterin.morales5587@gmail.com`) y 1 usuario de prueba `PENDIENTE` (`jugador.prueba@example.com`, `id: test-pendiente-1`, creado a mano en sesión anterior para probar el flujo de aprobación — dejarlo o limpiarlo según convenga al probar [2.2]/[2.3]).
+- `desiciones.md` define **React Hook Form + Zod** como stack para "formularios dinámicos (alta de barcos, reglas de donación, multas)" — todavía no están instalados en `frontend/package.json`. Esta es la primera tarea que los necesita.
+- Reutilizar lo que ya existe: `frontend/src/lib/api.ts` (cliente fetch + `ApiError`), `frontend/src/lib/session.ts` (JWT), patrón de `frontend/src/features/users/api.ts` (crear análogo `frontend/src/features/ships/api.ts`), y el patrón de página de `frontend/src/pages/PendingUsersPage/` como referencia de estructura (no es una tabla esta vez, es un formulario, pero sí reutilizar `ConfirmDialog` si hace falta confirmar antes de enviar).
+- No hay decisión documentada sobre en qué ruta/pantalla vive este formulario (¿inmediatamente después del callback de Google, antes de ver el estado "pendiente"? ¿una pantalla aparte a la que el jugador accede después?) — usar criterio o preguntar si no está claro por el flujo de `funcionalidades.md`.
 
-### Pendientes/dudas heredadas de la Etapa 1 (no bloquean Etapa 2, pero quedan abiertas)
+### Pendientes/dudas heredadas de etapas anteriores (no bloquean esta tarea)
 
-- **Bootstrap del primer admin:** sigue sin automatizarse (no hay seed script ni variable de entorno). Se resolvió manualmente por `psql`. Si en algún momento se necesita repetir esto (nuevo entorno, producción en Railway), evaluar agregar un seed simple — no es parte del plan actual como ítem propio.
-- **Verificación visual en navegador de `PendingUsersPage`:** no se hizo en la sesión anterior por falta de herramienta de browser disponible para el agente. La verificación funcional se hizo a nivel API (curl con JWT real) y build/typecheck, no a nivel UI real. Si el usuario prueba la pantalla manualmente y encuentra algo raro (estilos, Radix, etc.), avisar antes de seguir con Etapa 2.
-
-### Nada bloqueante para arrancar [2.1]
-
-A diferencia de [1.4], esta tarea es puramente de schema — no depende de decisiones de frontend ni de setup adicional. Se puede seguir el mismo patrón que [1.1] (`npx prisma migrate dev --name <nombre>` + `npx prisma generate`, consultando antes las skills de `backend/.agents/skills/prisma-*` según la regla de `agents.md`).
+- **Bootstrap del primer admin:** sigue sin automatizarse (manual por `psql`). No aplica a esta tarea.
+- **Verificación visual en navegador:** ninguna pantalla del proyecto fue probada visualmente en un browser real todavía (no hay herramienta de browser disponible para el agente en esta sesión) — toda la verificación de frontend fue build/typecheck + inspección de código. Si el usuario prueba manualmente y encuentra algo raro, avisar antes de seguir.
+- DB local: 1 usuario `ADMIN`/`APROBADO` real (`caterin.morales5587@gmail.com`, sin barcos) y 1 usuario de prueba `PENDIENTE` (`jugador.prueba@example.com`, `id: test-pendiente-1`). Ninguno tiene barcos cargados todavía — sirven para probar el alta real en esta tarea.

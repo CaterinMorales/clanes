@@ -75,7 +75,7 @@ Formato de cada tarea:
 ## Etapa 2 — Barcos y listado de jugadores
 
 #### [2.1] Modelo `Ship` en Prisma
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** modelo `Ship` (id, userId, idCuenta del juego, nombre del barco, nivel de mapa, fullCañones, fullMástiles) relacionado 1:N con `User`.
 - **Verificación:** `prisma studio` muestra la relación correctamente; un usuario puede tener más de un barco.
 - **Prueba unitaria:** no aplica (schema).
