@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { DonationType } from '../generated/prisma/enums';
+import { DonationType, DonationStatus } from '../generated/prisma/enums';
 
 export interface CreateDonationInput {
   userId: string;
@@ -20,7 +20,13 @@ export interface CreateDonationRequestInput {
   motivo: string;
 }
 
+export interface FindDonationsFilters {
+  tipo?: string;
+  estado?: string;
+}
+
 const TIPOS_VALIDOS = Object.values(DonationType);
+const ESTADOS_VALIDOS = Object.values(DonationStatus);
 
 @Injectable()
 export class DonationsService {
@@ -75,6 +81,38 @@ export class DonationsService {
         evidenciaUrl,
       },
     });
+  }
+
+  async findAll(filters: FindDonationsFilters) {
+    if (filters.tipo && !TIPOS_VALIDOS.includes(filters.tipo as DonationType)) {
+      throw new BadRequestException('Tipo de donación inválido.');
+    }
+    if (
+      filters.estado &&
+      !ESTADOS_VALIDOS.includes(filters.estado as DonationStatus)
+    ) {
+      throw new BadRequestException('Estado de donación inválido.');
+    }
+
+    const donations = await this.prisma.donation.findMany({
+      where: {
+        ...(filters.tipo ? { tipo: filters.tipo as DonationType } : {}),
+        ...(filters.estado ? { estado: filters.estado as DonationStatus } : {}),
+      },
+      include: { user: { select: { nombre: true } } },
+      orderBy: { fecha: 'desc' },
+    });
+
+    return donations.map((donation) => ({
+      id: donation.id,
+      jugador: donation.user.nombre,
+      monto: donation.monto,
+      moneda: donation.moneda,
+      fecha: donation.fecha,
+      motivo: donation.motivo,
+      tipo: donation.tipo,
+      estado: donation.estado,
+    }));
   }
 
   private validateMonto(input: {

@@ -1,5 +1,10 @@
 import { apiFetch } from '../../lib/api';
-import type { Donation, DonationType } from '../../types/donation';
+import type {
+  Donation,
+  DonationRow,
+  DonationType,
+  DonationStatus,
+} from '../../types/donation';
 
 export interface CreateDonationInput {
   userId: string;
@@ -34,4 +39,18 @@ export function createDonationRequest(data: CreateDonationRequestInput) {
     method: 'POST',
     body: formData,
   });
+}
+
+export interface DonationFilters {
+  tipo?: DonationType;
+  estado?: DonationStatus;
+}
+
+export function fetchDonations(filters: DonationFilters = {}) {
+  const params = new URLSearchParams();
+  if (filters.tipo) params.set('tipo', filters.tipo);
+  if (filters.estado) params.set('estado', filters.estado);
+  const query = params.toString();
+
+  return apiFetch<DonationRow[]>(`/donations${query ? `?${query}` : ''}`);
 }

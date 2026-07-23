@@ -3,6 +3,7 @@ import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
 import { AdminDonationForm } from './AdminDonationForm';
 import { RequestDonationForm } from './RequestDonationForm';
+import { DonationsList } from './DonationsList';
 import styles from './DonationsPage.module.scss';
 
 export function DonationsPage() {
@@ -31,12 +32,14 @@ export function DonationsPage() {
   const isAdmin = currentUserQuery.data?.rol === 'ADMIN';
 
   return (
-    <div className={styles.wrapper}>
+    <div className={isAdmin ? styles.wrapperWide : styles.wrapper}>
       <header className={styles.header}>
         <h1>{isAdmin ? 'Registrar donación' : 'Solicitar donación'}</h1>
       </header>
 
       {isAdmin ? <AdminDonationForm /> : <RequestDonationForm />}
+
+      {isAdmin && <DonationsList />}
     </div>
   );
 }

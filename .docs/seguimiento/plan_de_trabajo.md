@@ -129,7 +129,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** `donations.service.spec.ts` — rechaza solicitud sin evidencia, crea en estado `pendiente` cuando la evidencia está presente.
 
 #### [3.6] Listado de donaciones con filtros
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** endpoint `GET /donations?tipo=&estado=` y vista tabular en frontend con filtros por tipo y estado.
 - **Verificación:** aplicar un filtro por tipo `multa` y estado `pendiente` muestra solo las donaciones que cumplen ambas condiciones.
 - **Prueba unitaria:** `donations.service.spec.ts` — el query con filtros combinados retorna el subconjunto esperado (dataset de prueba con distintos tipos/estados).

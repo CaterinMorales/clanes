@@ -6,13 +6,13 @@ import { PrismaService } from '../prisma/prisma.service';
 describe('DonationsService', () => {
   let service: DonationsService;
   let prisma: {
-    donation: { create: jest.Mock };
+    donation: { create: jest.Mock; findMany: jest.Mock };
     user: { findUnique: jest.Mock };
   };
 
   beforeEach(async () => {
     prisma = {
-      donation: { create: jest.fn() },
+      donation: { create: jest.fn(), findMany: jest.fn() },
       user: { findUnique: jest.fn() },
     };
 
@@ -152,6 +152,69 @@ describe('DonationsService', () => {
         ),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.donation.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findAll', () => {
+    it('sin filtros, devuelve todas las donaciones con el nombre del jugador', async () => {
+      prisma.donation.findMany.mockResolvedValue([
+        {
+          id: 'donation-1',
+          monto: 100,
+          moneda: 'ORO',
+          fecha: new Date('2026-01-01'),
+          motivo: 'Aporte',
+          tipo: 'OPCIONAL',
+          estado: 'APROBADA',
+          user: { nombre: 'Caterin' },
+        },
+      ]);
+
+      const result = await service.findAll({});
+
+      expect(prisma.donation.findMany).toHaveBeenCalledWith({
+        where: {},
+        include: { user: { select: { nombre: true } } },
+        orderBy: { fecha: 'desc' },
+      });
+      expect(result).toEqual([
+        {
+          id: 'donation-1',
+          jugador: 'Caterin',
+          monto: 100,
+          moneda: 'ORO',
+          fecha: new Date('2026-01-01'),
+          motivo: 'Aporte',
+          tipo: 'OPCIONAL',
+          estado: 'APROBADA',
+        },
+      ]);
+    });
+
+    it('combina filtro de tipo y estado en el where', async () => {
+      prisma.donation.findMany.mockResolvedValue([]);
+
+      await service.findAll({ tipo: 'MULTA', estado: 'PENDIENTE' });
+
+      expect(prisma.donation.findMany).toHaveBeenCalledWith({
+        where: { tipo: 'MULTA', estado: 'PENDIENTE' },
+        include: { user: { select: { nombre: true } } },
+        orderBy: { fecha: 'desc' },
+      });
+    });
+
+    it('rechaza un filtro de tipo inválido', async () => {
+      await expect(service.findAll({ tipo: 'INVALIDO' })).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.donation.findMany).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un filtro de estado inválido', async () => {
+      await expect(service.findAll({ estado: 'INVALIDO' })).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.donation.findMany).not.toHaveBeenCalled();
     });
   });
 });

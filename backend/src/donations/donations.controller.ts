@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Get,
   Post,
+  Query,
   Req,
   UploadedFile,
   UseGuards,
@@ -42,6 +44,13 @@ export class DonationsController {
   @Roles(Role.ADMIN)
   create(@Body() body: CreateDonationInput) {
     return this.donationsService.createDirect(body);
+  }
+
+  @Get()
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  findAll(@Query('tipo') tipo?: string, @Query('estado') estado?: string) {
+    return this.donationsService.findAll({ tipo, estado });
   }
 
   @Post('request')
