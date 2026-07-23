@@ -63,7 +63,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** `roles.guard.spec.ts` y `approved.guard.spec.ts` — casos: sin token, token válido pero pendiente, token válido y aprobado, rol insuficiente.
 
 #### [1.4] Endpoint y pantalla de aprobación de ingreso
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** endpoint admin `GET /users/pending` (lista solicitudes) y `PATCH /users/:id/approve` / `/reject`; pantalla de administración correspondiente en frontend con listado y acciones.
 - **Verificación:** un admin ve el listado de pendientes con nombre, correo y barcos declarados (una vez exista la etapa 2, o placeholder hasta entonces); al aprobar, el usuario pasa a estado `aprobado` y puede acceder al resto de la app.
 - **Prueba unitaria:** `users.service.spec.ts` — aprobar cambia estado correctamente, rechazar cambia estado (o elimina, según se defina), solo admin puede ejecutar la acción.

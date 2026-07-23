@@ -1,6 +1,6 @@
-import { Controller, Get, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Req, Res, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { User } from '../../generated/prisma/client';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
@@ -21,8 +21,10 @@ export class AuthController {
 
   @Get('google/callback')
   @UseGuards(AuthGuard('google'))
-  googleAuthCallback(@Req() req: RequestWithUser) {
-    return this.authService.login(req.user);
+  googleAuthCallback(@Req() req: RequestWithUser, @Res() res: Response) {
+    const { accessToken } = this.authService.login(req.user);
+    const frontendUrl = process.env.FRONTEND_URL ?? 'http://localhost:5173';
+    res.redirect(`${frontendUrl}/auth/callback?token=${accessToken}`);
   }
 
   @Get('me')

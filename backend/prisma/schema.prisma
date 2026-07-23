@@ -21,6 +21,7 @@ enum Role {
 enum UserStatus {
   PENDIENTE
   APROBADO
+  RECHAZADO
 }
 
 model User {
