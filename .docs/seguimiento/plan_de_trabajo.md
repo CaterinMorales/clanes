@@ -87,7 +87,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** `ships.service.spec.ts` — crea uno o varios barcos, rechaza ID de cuenta duplicado si aplica la regla, asocia correctamente al userId del token.
 
 #### [2.3] Listado y administración de jugadores
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** endpoint `GET /players` con nombre, barco, ID, nivel de mapa y checks de full cañones/mástiles; `PATCH /ships/:id` restringido a admin para editar nivel y checks.
 - **Verificación:** como admin, editar el nivel de mapa de un barco se refleja inmediatamente en la tabla; como jugador, los mismos campos aparecen de solo lectura (sin controles editables ni acceso al PATCH).
 - **Prueba unitaria:** `ships.service.spec.ts` — un jugador que intenta hacer PATCH recibe error de autorización; un admin sí puede.

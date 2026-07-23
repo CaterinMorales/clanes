@@ -1,9 +1,19 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface CreateShipInput {
   idCuenta: string;
   nombre: string;
+}
+
+export interface UpdateShipInput {
+  nivelMapa?: number;
+  fullCanones?: boolean;
+  fullMastiles?: boolean;
 }
 
 @Injectable()
@@ -47,6 +57,40 @@ export class ShipsService {
         idCuenta: ship.idCuenta.trim(),
         nombre: ship.nombre.trim(),
       })),
+    });
+  }
+
+  async findPlayers() {
+    const ships = await this.prisma.ship.findMany({
+      where: { user: { estado: 'APROBADO' } },
+      include: { user: { select: { nombre: true } } },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    return ships.map((ship) => ({
+      id: ship.id,
+      jugador: ship.user.nombre,
+      idCuenta: ship.idCuenta,
+      nombreBarco: ship.nombre,
+      nivelMapa: ship.nivelMapa,
+      fullCanones: ship.fullCanones,
+      fullMastiles: ship.fullMastiles,
+    }));
+  }
+
+  async updateShip(id: string, data: UpdateShipInput) {
+    const ship = await this.prisma.ship.findUnique({ where: { id } });
+    if (!ship) {
+      throw new NotFoundException('Barco no encontrado.');
+    }
+
+    return this.prisma.ship.update({
+      where: { id },
+      data: {
+        nivelMapa: data.nivelMapa,
+        fullCanones: data.fullCanones,
+        fullMastiles: data.fullMastiles,
+      },
     });
   }
 }

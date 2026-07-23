@@ -31,6 +31,16 @@
   }
 }
 
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+
+  a {
+    color: var(--color-accent);
+  }
+}
+
 .actions {
   display: flex;
   gap: 0.5rem;

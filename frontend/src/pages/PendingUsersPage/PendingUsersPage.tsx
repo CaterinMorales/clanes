@@ -11,7 +11,7 @@ import { DataTable } from '../../components/DataTable/DataTable';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
 import { clearToken } from '../../lib/session';
 import { ApiError } from '../../lib/api';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import styles from './PendingUsersPage.module.scss';
 
 export function PendingUsersPage() {
@@ -102,9 +102,12 @@ export function PendingUsersPage() {
     <div className={styles.wrapper}>
       <header className={styles.header}>
         <h1>Solicitudes de ingreso</h1>
-        <button type="button" onClick={handleLogout}>
-          Cerrar sesión
-        </button>
+        <div className={styles.headerActions}>
+          <Link to="/jugadores">Jugadores del clan</Link>
+          <button type="button" onClick={handleLogout}>
+            Cerrar sesión
+          </button>
+        </div>
       </header>
 
       {forbidden && (

@@ -3,6 +3,7 @@ import { LoginPage } from './pages/LoginPage/LoginPage';
 import { AuthCallbackPage } from './pages/AuthCallbackPage/AuthCallbackPage';
 import { PendingUsersPage } from './pages/PendingUsersPage/PendingUsersPage';
 import { DeclareShipsPage } from './pages/DeclareShipsPage/DeclareShipsPage';
+import { PlayersPage } from './pages/PlayersPage/PlayersPage';
 import { RequireAuth } from './components/RequireAuth/RequireAuth';
 
 function App() {
@@ -23,6 +24,14 @@ function App() {
         element={
           <RequireAuth>
             <DeclareShipsPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/jugadores"
+        element={
+          <RequireAuth>
+            <PlayersPage />
           </RequireAuth>
         }
       />

@@ -1,0 +1,19 @@
+import { apiFetch } from '../../lib/api';
+import type { PlayerRow } from '../../types/player';
+
+export interface UpdateShipInput {
+  nivelMapa?: number;
+  fullCanones?: boolean;
+  fullMastiles?: boolean;
+}
+
+export function fetchPlayers() {
+  return apiFetch<PlayerRow[]>('/players');
+}
+
+export function updateShip(id: string, data: UpdateShipInput) {
+  return apiFetch<PlayerRow>(`/ships/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  });
+}

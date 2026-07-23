@@ -1,12 +1,17 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ShipsService } from './ships.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 describe('ShipsService', () => {
   let service: ShipsService;
   let prisma: {
-    ship: { findMany: jest.Mock; createManyAndReturn: jest.Mock };
+    ship: {
+      findMany: jest.Mock;
+      createManyAndReturn: jest.Mock;
+      findUnique: jest.Mock;
+      update: jest.Mock;
+    };
   };
 
   beforeEach(async () => {
@@ -14,6 +19,8 @@ describe('ShipsService', () => {
       ship: {
         findMany: jest.fn(),
         createManyAndReturn: jest.fn(),
+        findUnique: jest.fn(),
+        update: jest.fn(),
       },
     };
 
@@ -109,6 +116,74 @@ describe('ShipsService', () => {
         ]),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.ship.createManyAndReturn).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findPlayers', () => {
+    it('devuelve una fila por barco, solo de jugadores APROBADOS', async () => {
+      prisma.ship.findMany.mockResolvedValue([
+        {
+          id: 'ship-1',
+          idCuenta: 'cuenta-1',
+          nombre: 'El Halcón',
+          nivelMapa: 12,
+          fullCanones: true,
+          fullMastiles: false,
+          user: { nombre: 'Caterin' },
+        },
+      ]);
+
+      const result = await service.findPlayers();
+
+      expect(prisma.ship.findMany).toHaveBeenCalledWith({
+        where: { user: { estado: 'APROBADO' } },
+        include: { user: { select: { nombre: true } } },
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(result).toEqual([
+        {
+          id: 'ship-1',
+          jugador: 'Caterin',
+          idCuenta: 'cuenta-1',
+          nombreBarco: 'El Halcón',
+          nivelMapa: 12,
+          fullCanones: true,
+          fullMastiles: false,
+        },
+      ]);
+    });
+  });
+
+  describe('updateShip', () => {
+    it('actualiza nivelMapa y los checks de un barco existente', async () => {
+      prisma.ship.findUnique.mockResolvedValue({ id: 'ship-1' });
+      prisma.ship.update.mockResolvedValue({
+        id: 'ship-1',
+        nivelMapa: 20,
+        fullCanones: true,
+        fullMastiles: true,
+      });
+
+      const result = await service.updateShip('ship-1', {
+        nivelMapa: 20,
+        fullCanones: true,
+        fullMastiles: true,
+      });
+
+      expect(prisma.ship.update).toHaveBeenCalledWith({
+        where: { id: 'ship-1' },
+        data: { nivelMapa: 20, fullCanones: true, fullMastiles: true },
+      });
+      expect(result.nivelMapa).toBe(20);
+    });
+
+    it('lanza NotFoundException si el barco no existe', async () => {
+      prisma.ship.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.updateShip('no-existe', { nivelMapa: 5 }),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.ship.update).not.toHaveBeenCalled();
     });
   });
 });
