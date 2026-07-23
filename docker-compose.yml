@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: clanes-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: clanes
+      POSTGRES_USER: clanes
+      POSTGRES_PASSWORD: clanes_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - clanes_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  clanes_postgres_data:

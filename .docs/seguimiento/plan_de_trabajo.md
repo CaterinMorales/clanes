@@ -21,7 +21,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** no aplica (setup de infraestructura, sin lógica de negocio).
 
 #### [0.2] Conexión a base de datos con Prisma
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** instalar Prisma en `backend/`, definir `schema.prisma` inicial (sin modelos todavía, solo datasource/generator) y conectar contra una instancia Postgres local (docker-compose o local install).
 - **Verificación:** `npx prisma migrate dev` corre sin errores y crea la base vacía; `npx prisma studio` conecta y muestra la DB.
 - **Prueba unitaria:** no aplica.
