@@ -14,6 +14,29 @@
 - **Modo dark/light mediante CSS Custom Properties**, alternado con un atributo en el `<html>` (`data-theme`), evitando duplicar reglas SASS por tema.
 - **Mobile-first / responsive con mixins SASS** de breakpoints, priorizando las vistas más densas (tabla de jugadores, tabla de donaciones) como caso crítico de adaptación.
 - **Componentes headless (Radix UI) solo donde hay lógica de accesibilidad compleja** (modales, dropdowns), dejando el 100% del aspecto visual a cargo de SASS propio.
+- **Paleta de color con temática pirata/naval**, definida como tokens (CSS Custom Properties) para reutilizarse consistentemente en ambos modos y componentes:
+
+  | Rol | Nombre del color | Código HEX | Concepto visual |
+  |---|---|---|---|
+  | Fondo Principal | Abismo Marino | `#0D1B2A` | Azul muy oscuro, evoca la noche profunda en el mar. |
+  | Fondo Secundario | Madera de Caoba | `#1B263B` | Tono navío oscuro para tarjetas, paneles y barras laterales. |
+  | Superficie / Lectura | Pergamino Viejo | `#EAE0D5` | Fondo claro para zonas de texto denso o listas de inventario. |
+  | Acento Primario (CTA) | Oro de Doblón | `#C68B59` | Dorado mate/cálido para botones de acción principal e hitos. |
+  | Acento Secundario | Rojo Bóveda / Banderola | `#A72636` | Rojo intenso para avisos, combate, salud o barras críticas. |
+  | Texto Principal | Marfil Navío | `#F4F1DE` | Blanco cálido para alta legibilidad sobre fondos oscuros. |
+  | Texto Secundario | Arena de Isla | `#A39A8B` | Gris/arena apagado para subtítulos, fechas o etiquetas secundarias. |
+  | Peligro / Error | Fuego de Cañón | `#E63946` | Rojo encendido para confirmaciones destructivas o errores. |
+  | Éxito / Recompensa | Esmeralda de Botín | `#2A9D8F` | Verde místico para confirmaciones, tesoros hallados o salud. |
+
+- **DataTable estandarizado para toda tabla del sistema**: se define un componente único de tabla que todas las vistas tabulares (jugadores, donaciones, barcos, multas, enemigos, etc.) deben usar, con estas capacidades habilitadas por defecto en todas sus columnas:
+  - Ordenamiento (ascendente/descendente) por columna.
+  - Búsqueda por texto libre que filtra sobre todas las columnas visibles, no solo una.
+  - Exportar a Excel (`.xlsx`).
+  - Exportar a PDF.
+
+  Se evita reimplementar estas capacidades por pantalla; cualquier tabla nueva debe construirse sobre el componente DataTable común en lugar de un `<table>` ad-hoc.
+
+- **Confirmación obligatoria para acciones destructivas o de cambio de estado**: toda acción de activar/desactivar o eliminar (jugadores, barcos, reglas, multas, enemigos, etc.) debe mostrar un modal de confirmación de seguridad antes de ejecutarse, pidiendo al usuario confirmar que está seguro de realizar la acción. Se implementa como un único componente de diálogo de confirmación reutilizable (sobre Radix UI), en lugar de confirmaciones ad-hoc por pantalla.
 
 ### Negocio
 
@@ -35,4 +58,7 @@
 | **Radix UI** | Accesibilidad y comportamiento de componentes complejos (modales, dropdowns) sin imponer estilos visuales. |
 | **TanStack Query** | Manejo de estado del servidor en el frontend: cache, reintentos, y mecanismo de polling para notificaciones. |
 | **React Hook Form + Zod** | Formularios dinámicos (alta de barcos, reglas de donación, multas) y validación en el cliente, alineada con las validaciones del backend. |
+| **TanStack Table** | Componente headless base del DataTable común: ordenamiento por columna y búsqueda de texto global sobre todas las columnas. |
+| **SheetJS (xlsx)** | Exportación de las DataTable a formato Excel (`.xlsx`) desde el cliente. |
+| **jsPDF + jspdf-autotable** | Exportación de las DataTable a PDF desde el cliente. |
 | **Railway** | Hosting único de backend + frontend + base de datos, con despliegue automático desde el repositorio de GitHub. |

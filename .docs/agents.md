@@ -17,6 +17,7 @@ Estas instrucciones aplican a **todos los agentes por igual**, sin importar qué
 - No asumir decisiones ya tomadas: si `desiciones.md` ya resolvió algo (stack, arquitectura, diseño, alcance de negocio), no se vuelve a discutir salvo que el usuario lo pida explícitamente.
 - Toda tarea a ejecutar debe corresponder a una tarea existente en `seguimiento/plan_de_trabajo.md`. Si el trabajo pedido no está contemplado ahí, primero se agrega al plan (con el mismo formato de tarea: Estado, Descripción, Verificación, Prueba unitaria) antes de implementarlo.
 - Toda funcionalidad nueva debe incluir su prueba unitaria correspondiente, según lo definido en la tarea del plan.
+- Ante cualquier cambio en el código (nueva funcionalidad, refactor, fix), el agente debe apoyarse en el grafo de conocimiento generado por el MCP **codebase-memory-mcp** (configurado en `.mcp.json`) para entender la estructura existente, dependencias y posible impacto antes de modificar código, en lugar de basarse solo en búsquedas de texto (grep). El grafo se mantiene actualizado automáticamente (`auto_index`/`auto_watch`); si se sospecha que está desactualizado, se puede forzar una reindexación completa con `codebase-memory-mcp cli reindex`.
 
 ## Al finalizar una tarea
 
