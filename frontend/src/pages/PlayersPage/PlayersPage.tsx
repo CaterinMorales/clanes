@@ -1,23 +1,17 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchPlayers, updateShip } from '../../features/players/api';
-import { fetchCurrentUser } from '../../features/users/api';
 import type { PlayerRow } from '../../types/player';
 import { DataTable } from '../../components/DataTable/DataTable';
+import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { clearToken } from '../../lib/session';
 import { ApiError } from '../../lib/api';
-import { useNavigate, Link } from 'react-router-dom';
 import styles from './PlayersPage.module.scss';
 
 export function PlayersPage() {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
 
-  const currentUserQuery = useQuery({
-    queryKey: ['me'],
-    queryFn: fetchCurrentUser,
-    retry: false,
-  });
+  const currentUserQuery = useCurrentUser();
 
   const playersQuery = useQuery({
     queryKey: ['players'],
@@ -38,11 +32,6 @@ export function PlayersPage() {
       void queryClient.invalidateQueries({ queryKey: ['players'] });
     },
   });
-
-  function handleLogout() {
-    clearToken();
-    navigate('/', { replace: true });
-  }
 
   const authError =
     currentUserQuery.error instanceof ApiError &&
@@ -142,14 +131,6 @@ export function PlayersPage() {
     <div className={styles.wrapper}>
       <header className={styles.header}>
         <h1>Jugadores del clan</h1>
-        <div className={styles.headerActions}>
-          {isAdmin && (
-            <Link to="/admin/pendientes">Solicitudes pendientes</Link>
-          )}
-          <button type="button" onClick={handleLogout}>
-            Cerrar sesión
-          </button>
-        </div>
       </header>
 
       {playersQuery.data && (

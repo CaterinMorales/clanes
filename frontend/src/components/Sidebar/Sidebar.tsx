@@ -1,0 +1,88 @@
+import { useState } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { clearToken } from '../../lib/session';
+import styles from './Sidebar.module.scss';
+
+interface NavItem {
+  to: string;
+  label: string;
+}
+
+const ADMIN_ITEMS: NavItem[] = [
+  { to: '/admin/pendientes', label: 'Solicitudes pendientes' },
+  { to: '/jugadores', label: 'Jugadores del clan' },
+];
+
+const JUGADOR_ITEMS: NavItem[] = [
+  { to: '/barcos', label: 'Mis barcos' },
+  { to: '/jugadores', label: 'Jugadores del clan' },
+];
+
+export function Sidebar() {
+  const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
+  const { data: user } = useCurrentUser();
+
+  const items = user?.rol === 'ADMIN' ? ADMIN_ITEMS : JUGADOR_ITEMS;
+
+  function handleLogout() {
+    clearToken();
+    navigate('/', { replace: true });
+  }
+
+  const navContent = (
+    <nav className={styles.nav}>
+      <p className={styles.brand}>Clanes</p>
+      <ul className={styles.list}>
+        {items.map((item) => (
+          <li key={item.to}>
+            <NavLink
+              to={item.to}
+              className={({ isActive }) =>
+                isActive ? styles.linkActive : styles.link
+              }
+              onClick={() => setOpen(false)}
+            >
+              {item.label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className={styles.logout} onClick={handleLogout}>
+        Cerrar sesión
+      </button>
+    </nav>
+  );
+
+  return (
+    <>
+      <div className={styles.desktopSidebar}>{navContent}</div>
+
+      <div className={styles.mobileBar}>
+        <span className={styles.mobileBrand}>Clanes</span>
+        <Dialog.Root open={open} onOpenChange={setOpen}>
+          <Dialog.Trigger asChild>
+            <button
+              type="button"
+              className={styles.menuButton}
+              aria-label="Abrir menú"
+            >
+              ☰
+            </button>
+          </Dialog.Trigger>
+          <Dialog.Portal>
+            <Dialog.Overlay className={styles.overlay} />
+            <Dialog.Content className={styles.drawer}>
+              <Dialog.Title className={styles.visuallyHidden}>
+                Menú de navegación
+              </Dialog.Title>
+              {navContent}
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </div>
+    </>
+  );
+}

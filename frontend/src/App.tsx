@@ -5,6 +5,7 @@ import { PendingUsersPage } from './pages/PendingUsersPage/PendingUsersPage';
 import { DeclareShipsPage } from './pages/DeclareShipsPage/DeclareShipsPage';
 import { PlayersPage } from './pages/PlayersPage/PlayersPage';
 import { RequireAuth } from './components/RequireAuth/RequireAuth';
+import { AppLayout } from './components/AppLayout/AppLayout';
 
 function App() {
   return (
@@ -15,7 +16,9 @@ function App() {
         path="/admin/pendientes"
         element={
           <RequireAuth>
-            <PendingUsersPage />
+            <AppLayout>
+              <PendingUsersPage />
+            </AppLayout>
           </RequireAuth>
         }
       />
@@ -23,7 +26,9 @@ function App() {
         path="/barcos"
         element={
           <RequireAuth>
-            <DeclareShipsPage />
+            <AppLayout>
+              <DeclareShipsPage />
+            </AppLayout>
           </RequireAuth>
         }
       />
@@ -31,7 +36,9 @@ function App() {
         path="/jugadores"
         element={
           <RequireAuth>
-            <PlayersPage />
+            <AppLayout>
+              <PlayersPage />
+            </AppLayout>
           </RequireAuth>
         }
       />

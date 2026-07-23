@@ -3,9 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation } from '@tanstack/react-query';
 import { createShips } from '../../features/ships/api';
-import { clearToken } from '../../lib/session';
 import { ApiError } from '../../lib/api';
-import { useNavigate } from 'react-router-dom';
 import styles from './DeclareShipsPage.module.scss';
 
 const shipSchema = z.object({
@@ -20,8 +18,6 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 
 export function DeclareShipsPage() {
-  const navigate = useNavigate();
-
   const {
     control,
     register,
@@ -38,11 +34,6 @@ export function DeclareShipsPage() {
     mutationFn: (values: FormValues) => createShips(values.ships),
   });
 
-  function handleLogout() {
-    clearToken();
-    navigate('/', { replace: true });
-  }
-
   if (mutation.isSuccess) {
     return (
       <div className={styles.wrapper}>
@@ -51,9 +42,6 @@ export function DeclareShipsPage() {
           Registramos tu(s) barco(s). Tu solicitud de ingreso está pendiente
           de aprobación por un administrador del clan.
         </p>
-        <button type="button" onClick={handleLogout}>
-          Cerrar sesión
-        </button>
       </div>
     );
   }
@@ -62,9 +50,6 @@ export function DeclareShipsPage() {
     <div className={styles.wrapper}>
       <header className={styles.header}>
         <h1>Declará tu(s) barco(s)</h1>
-        <button type="button" onClick={handleLogout}>
-          Cerrar sesión
-        </button>
       </header>
 
       <p className={styles.message}>

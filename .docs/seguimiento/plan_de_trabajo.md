@@ -110,19 +110,25 @@ Formato de cada tarea:
 - **Verificación:** subir una imagen de prueba desde el formulario de solicitud de donación resulta en una URL de Cloudinary accesible desde el navegador.
 - **Prueba unitaria:** `cloudinary.service.spec.ts` con el SDK mockeado — verifica que se llama a la API de upload con el buffer correcto y se retorna la URL del resultado.
 
-#### [3.3] Alta directa de donación por admin
+#### [3.3] Layout y navegación lateral responsiva
+- **Estado:** [x] Completada
+- **Descripción:** menú lateral (sidebar) responsivo con las opciones disponibles según el rol del usuario logueado (admin ve solicitudes pendientes, jugadores, donaciones; jugador ve barcos/jugadores/donaciones según corresponda), reemplazando los links sueltos en el header de cada página. En mobile colapsa a un menú desplegable/hamburguesa. No estaba contemplado como ítem propio del plan original; se agrega acá porque sin él no hay forma de navegar a las pantallas de donaciones que se están por construir en 3.4-3.6, y cada pantalla nueva venía sumando su propio link suelto en vez de una navegación centralizada (deuda ya anotada en `siguiente_tarea.md` desde la Etapa 2).
+- **Verificación:** logueado como admin, el menú muestra todas las opciones de administración y de jugador; logueado como jugador, solo las que le corresponden; en viewport mobile (≤480px) el menú colapsa y sigue siendo usable (todas las opciones accesibles sin scroll horizontal roto).
+- **Prueba unitaria:** no aplica (layout/composición visual, sin lógica de negocio nueva — la lógica de qué opciones mostrar por rol ya se cubre por los guards del backend; el test relevante sería de componente si se justifica, pero no es obligatorio dado que es UI pura).
+
+#### [3.4] Alta directa de donación por admin
 - **Estado:** [ ] Pendiente
 - **Descripción:** endpoint `POST /donations` para admin, que crea la donación ya en estado `aprobada` (sin evidencia obligatoria).
 - **Verificación:** el admin registra una donación de un jugador y esta aparece inmediatamente como `aprobada` en el listado.
 - **Prueba unitaria:** `donations.service.spec.ts` — donación creada por admin nace `aprobada`; validación de campos obligatorios (monto > 0, moneda, motivo).
 
-#### [3.4] Solicitud de donación por jugador
+#### [3.5] Solicitud de donación por jugador
 - **Estado:** [ ] Pendiente
 - **Descripción:** endpoint `POST /donations/request` para jugadores, que exige adjuntar imagen de evidencia y crea la donación en estado `pendiente`.
 - **Verificación:** un jugador solicita una donación sin adjuntar imagen y la request es rechazada; con imagen, queda creada en estado `pendiente`.
 - **Prueba unitaria:** `donations.service.spec.ts` — rechaza solicitud sin evidencia, crea en estado `pendiente` cuando la evidencia está presente.
 
-#### [3.5] Listado de donaciones con filtros
+#### [3.6] Listado de donaciones con filtros
 - **Estado:** [ ] Pendiente
 - **Descripción:** endpoint `GET /donations?tipo=&estado=` y vista tabular en frontend con filtros por tipo y estado.
 - **Verificación:** aplicar un filtro por tipo `multa` y estado `pendiente` muestra solo las donaciones que cumplen ambas condiciones.

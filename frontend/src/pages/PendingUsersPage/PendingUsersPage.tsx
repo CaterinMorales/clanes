@@ -2,27 +2,21 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   approveUser,
-  fetchCurrentUser,
   fetchPendingUsers,
   rejectUser,
 } from '../../features/users/api';
 import type { User } from '../../types/user';
 import { DataTable } from '../../components/DataTable/DataTable';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
+import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { clearToken } from '../../lib/session';
 import { ApiError } from '../../lib/api';
-import { Link, useNavigate } from 'react-router-dom';
 import styles from './PendingUsersPage.module.scss';
 
 export function PendingUsersPage() {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
 
-  const currentUserQuery = useQuery({
-    queryKey: ['me'],
-    queryFn: fetchCurrentUser,
-    retry: false,
-  });
+  const currentUserQuery = useCurrentUser();
 
   const pendingUsersQuery = useQuery({
     queryKey: ['pending-users'],
@@ -44,11 +38,6 @@ export function PendingUsersPage() {
       void queryClient.invalidateQueries({ queryKey: ['pending-users'] });
     },
   });
-
-  function handleLogout() {
-    clearToken();
-    navigate('/', { replace: true });
-  }
 
   const authError =
     currentUserQuery.error instanceof ApiError &&
@@ -102,12 +91,6 @@ export function PendingUsersPage() {
     <div className={styles.wrapper}>
       <header className={styles.header}>
         <h1>Solicitudes de ingreso</h1>
-        <div className={styles.headerActions}>
-          <Link to="/jugadores">Jugadores del clan</Link>
-          <button type="button" onClick={handleLogout}>
-            Cerrar sesión
-          </button>
-        </div>
       </header>
 
       {forbidden && (
