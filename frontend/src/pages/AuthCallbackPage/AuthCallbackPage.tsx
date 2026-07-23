@@ -1,20 +1,18 @@
-import { useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { setToken } from '../../lib/session';
+import { Navigate, useSearchParams } from 'react-router-dom';
+import { getToken, setToken } from '../../lib/session';
+import { RoleRedirect } from '../../components/RoleRedirect/RoleRedirect';
 
 export function AuthCallbackPage() {
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
+  const token = searchParams.get('token');
 
-  useEffect(() => {
-    const token = searchParams.get('token');
-    if (token) {
-      setToken(token);
-      navigate('/admin/pendientes', { replace: true });
-    } else {
-      navigate('/', { replace: true });
-    }
-  }, [searchParams, navigate]);
+  if (!token) {
+    return <Navigate to="/" replace />;
+  }
 
-  return null;
+  if (getToken() !== token) {
+    setToken(token);
+  }
+
+  return <RoleRedirect />;
 }

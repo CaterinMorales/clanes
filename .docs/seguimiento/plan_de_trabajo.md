@@ -81,7 +81,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** no aplica (schema).
 
 #### [2.2] Alta de barco(s) por el jugador
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** endpoint `POST /ships` (permite crear uno o varios barcos asociados al usuario autenticado) y formulario en frontend con filas dinámicas (agregar/quitar barco).
 - **Verificación:** un jugador nuevo carga 2 barcos con IDs y nombres distintos, y ambos aparecen asociados a su cuenta.
 - **Prueba unitaria:** `ships.service.spec.ts` — crea uno o varios barcos, rechaza ID de cuenta duplicado si aplica la regla, asocia correctamente al userId del token.
