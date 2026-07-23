@@ -99,13 +99,13 @@ Formato de cada tarea:
 ## Etapa 3 — Donaciones (núcleo)
 
 #### [3.1] Modelo `Donation` en Prisma
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** modelo `Donation` (id, userId, monto, moneda, fecha, motivo, tipo `opcional/obligatoria/multa`, estado `pendiente/aprobada/rechazada`, evidenciaUrl, comentarioAdmin, motivoRechazo).
 - **Verificación:** `prisma studio` refleja el modelo con la relación a `User`.
 - **Prueba unitaria:** no aplica (schema).
 
 #### [3.2] Integración con Cloudinary
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** servicio en NestJS que recibe el archivo (Multer) y lo sube a Cloudinary, retornando la URL a persistir en `evidenciaUrl`.
 - **Verificación:** subir una imagen de prueba desde el formulario de solicitud de donación resulta en una URL de Cloudinary accesible desde el navegador.
 - **Prueba unitaria:** `cloudinary.service.spec.ts` con el SDK mockeado — verifica que se llama a la API de upload con el buffer correcto y se retorna la URL del resultado.

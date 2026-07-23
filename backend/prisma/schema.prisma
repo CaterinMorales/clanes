@@ -24,6 +24,18 @@ enum UserStatus {
   RECHAZADO
 }
 
+enum DonationType {
+  OPCIONAL
+  OBLIGATORIA
+  MULTA
+}
+
+enum DonationStatus {
+  PENDIENTE
+  APROBADA
+  RECHAZADA
+}
+
 model User {
   id        String     @id @default(cuid())
   email     String     @unique
@@ -34,6 +46,7 @@ model User {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
   ships     Ship[]
+  donations Donation[]
 }
 
 model Ship {
@@ -47,4 +60,21 @@ model Ship {
   fullMastiles Boolean  @default(false)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+}
+
+model Donation {
+  id              String         @id @default(cuid())
+  userId          String
+  user            User           @relation(fields: [userId], references: [id])
+  monto           Decimal        @db.Decimal(12, 2)
+  moneda          String
+  fecha           DateTime       @default(now())
+  motivo          String
+  tipo            DonationType
+  estado          DonationStatus @default(PENDIENTE)
+  evidenciaUrl    String?
+  comentarioAdmin String?
+  motivoRechazo   String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 }
