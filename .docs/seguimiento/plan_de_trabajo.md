@@ -15,7 +15,7 @@ Formato de cada tarea:
 ## Etapa 0 — Setup del proyecto e infraestructura base
 
 #### [0.1] Estructura del monorepo
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** crear `backend/` (NestJS) y `frontend/` (React + Vite), con scripts base de arranque, linter (ESLint) y formateador (Prettier) en ambos.
 - **Verificación:** `npm run start:dev` en `backend/` levanta el servidor Nest en un puerto local; `npm run dev` en `frontend/` levanta Vite y muestra una pantalla en blanco/placeholder en el navegador.
 - **Prueba unitaria:** no aplica (setup de infraestructura, sin lógica de negocio).
