@@ -1,0 +1,13 @@
+export type Role = 'ADMIN' | 'JUGADOR';
+export type UserStatus = 'PENDIENTE' | 'APROBADO' | 'RECHAZADO';
+
+export interface User {
+  id: string;
+  email: string;
+  nombre: string;
+  googleId: string;
+  rol: Role;
+  estado: UserStatus;
+  createdAt: string;
+  updatedAt: string;
+}

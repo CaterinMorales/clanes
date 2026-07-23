@@ -1,0 +1,47 @@
+// Paleta pirata/naval definida en .docs/desiciones.md.
+// El tema oscuro es el "nativo" (Abismo Marino como fondo principal);
+// el tema claro invierte la relación fondo/texto sobre la misma paleta.
+
+@mixin dark-theme-tokens {
+  --color-bg: #0d1b2a; // Abismo Marino
+  --color-surface: #1b263b; // Madera de Caoba
+  --color-paper: #eae0d5; // Pergamino Viejo
+  --color-accent: #c68b59; // Oro de Doblón
+  --color-accent-2: #a72636; // Rojo Bóveda
+  --color-text: #f4f1de; // Marfil Navío
+  --color-text-muted: #a39a8b; // Arena de Isla
+  --color-danger: #e63946; // Fuego de Cañón
+  --color-success: #2a9d8f; // Esmeralda de Botín
+  --color-border: rgba(163, 154, 139, 0.25);
+}
+
+@mixin light-theme-tokens {
+  --color-bg: #eae0d5; // Pergamino Viejo
+  --color-surface: #f7f1e6;
+  --color-paper: #ffffff;
+  --color-accent: #a9683b;
+  --color-accent-2: #a72636;
+  --color-text: #0d1b2a; // Abismo Marino
+  --color-text-muted: #6b6355;
+  --color-danger: #b8232f;
+  --color-success: #1f7a70;
+  --color-border: rgba(13, 27, 42, 0.14);
+}
+
+:root {
+  @include dark-theme-tokens;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+    @include light-theme-tokens;
+  }
+}
+
+:root[data-theme='dark'] {
+  @include dark-theme-tokens;
+}
+
+:root[data-theme='light'] {
+  @include light-theme-tokens;
+}
