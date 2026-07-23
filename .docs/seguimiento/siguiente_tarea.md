@@ -1,34 +1,35 @@
-## Próxima tarea: [1.1] Modelo `User` en Prisma
+## Próxima tarea: [1.2] Login con Google (Passport + JWT)
 
-**Descripción (de `plan_de_trabajo.md`):** definir el modelo `User` (id, email, nombre, googleId, rol `admin`/`jugador`, estado `pendiente`/`aprobado`, timestamps) y migrar.
+**Descripción (de `plan_de_trabajo.md`):** implementar `AuthModule` con `passport-google-oauth20`, endpoint de callback que crea o recupera el `User` (estado `pendiente` por defecto en su primer login) y devuelve un JWT.
 
-**Verificación esperada:** `npx prisma studio` muestra la tabla `User` con las columnas esperadas.
+**Verificación esperada:** al loguearse por primera vez con una cuenta Google de prueba, se crea el usuario en DB con estado `pendiente`; en logins subsiguientes no se duplica.
 
-**Prueba unitaria:** no aplica (es schema, no lógica).
+**Prueba unitaria:** `auth.service.spec.ts` — crea usuario nuevo si no existe, retorna el existente si ya está, asigna estado `pendiente` en la creación.
 
-**Con esta tarea arranca la Etapa 1 — Autenticación y roles** (funcionalidades 1 y 4 de `funcionalidades.md`).
+### Estado actual del proyecto (tras [1.1])
 
-### Estado actual del proyecto — **Etapa 0 completa (0.1 a 0.4)**
+- Modelo `User` ya existe en `backend/prisma/schema.prisma` (`id`, `email`, `nombre`, `googleId`, `rol` enum `Role` default `JUGADOR`, `estado` enum `UserStatus` default `PENDIENTE`, timestamps). Migración `20260723154838_init_user` aplicada en el Postgres local. Prisma Client generado en `backend/generated/prisma`.
+- **Todavía no existe ningún `PrismaService`/integración de Prisma Client dentro de NestJS** — hasta ahora solo se usó la CLI de Prisma directamente. Esta tarea [1.2] es la primera que necesita consultar/escribir `User` desde código, así que va a requerir crear ese servicio.
+- Según la skill `backend/.agents/skills/prisma-database-setup/references/prisma-client-setup.md`, el workflow estándar de Prisma 7 para SQL usa un **driver adapter**: instalar `@prisma/adapter-pg` + `pg`, e instanciar `PrismaClient` así:
+  ```typescript
+  import { PrismaClient } from '../generated/prisma'
+  import { PrismaPg } from '@prisma/adapter-pg'
+  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL })
+  const prisma = new PrismaClient({ adapter })
+  ```
+  Import path real en este proyecto: el generator apunta a `../generated/prisma` (no `../generated` a secas), ajustar el import en consecuencia. Mantener una única instancia de `PrismaClient` por proceso (service `@Global` o similar patrón estándar de NestJS con `onModuleInit`/`onModuleDestroy`).
+- Etapa 0 completa: Postgres local (Docker Compose) y Railway (deploy backend funcionando) ambos operativos.
 
-- `backend/`: NestJS + ESLint + Prettier + Jest, todo funcionando localmente (`npm run start:dev` en `http://localhost:3000`, `npm run test` en verde). Prisma instalado y conectado (`prisma/schema.prisma` sigue sin modelos — el modelo `User` es literalmente esta próxima tarea).
-- `frontend/`: Vite + React + TS + ESLint + Prettier + Vitest + Testing Library, todo funcionando (`npm run dev` en `http://localhost:5173`, `npm run test` en verde).
-- **Base de datos local:** Postgres vía Docker Compose (`docker-compose.yml` en la raíz, `docker compose up -d`, DB/usuario/password `clanes`/`clanes`/`clanes_dev`, puerto 5432).
-- **Railway (producción):** proyecto `clanes` creado, con 2 servicios:
-  - `Postgres`: addon de PostgreSQL, activo.
-  - `backend`: desplegado y respondiendo. URL pública: `https://backend-production-f7069.up.railway.app/` (responde `Hello World!`, HTTP 200). Root Directory = `backend`. Build vía **Dockerfile propio** (`backend/Dockerfile`, `backend/.dockerignore`, `backend/railway.json` con `builder: DOCKERFILE`) — no vía Nixpacks (se abandonó por comportamiento poco confiable en la copia de artefactos entre fases build/deploy).
-  - `DATABASE_URL` del servicio `backend` en Railway apunta al addon vía referencia `${{Postgres.DATABASE_URL}}` (se actualiza sola si el addon rota credenciales).
-  - El deploy es automático: cualquier push a `main` en `CaterinMorales/clanes` dispara un rebuild en Railway.
-- **Cuidado al tocar `backend/tsconfig.build.json` o agregar archivos `.ts` en la raíz de `backend/`** (fuera de `src/`): ya causó un bug real por el que TypeScript infería mal el `rootDir` y rompía el path del build (`dist/src/main.js` en vez de `dist/main.js`). Cualquier archivo `.ts` nuevo en la raíz de `backend/` (no dentro de `src/`) debe agregarse al `exclude` de `tsconfig.build.json` salvo que deba formar parte del bundle de producción.
-- El grafo de conocimiento (`codebase-memory-mcp`) tiene una UI de visualización en vivo aparte del binario que usa Claude Code: `C:\Users\Windows\AppData\Local\codebase-memory-mcp-ui\codebase-memory-mcp.exe --ui=true --port=9749`, se levanta a mano en una terminal y se accede en `http://127.0.0.1:9749`.
-- Para tareas de Prisma, consultar primero `backend/.agents/skills/` (regla en `agents.md`).
+### Decisiones relevantes de `desiciones.md` para [1.2]
 
-### Decisiones relevantes de `desiciones.md` para [1.1] y el resto de la Etapa 1
+- **Autenticación exclusiva vía Google** (Passport + Google OAuth2 + JWT), sin usuario/contraseña propio — no hay pantalla de registro manual.
+- **JWT sin estado** (no se almacenan sesiones en el servidor) — coherente con el stack ya elegido (`Passport + Google OAuth2 + JWT` en la tabla de tecnologías).
+- El primer login de un usuario nuevo debe crear el `User` en estado `PENDIENTE` (coincide con el enum ya creado en [1.1]); logins subsiguientes deben recuperar el mismo usuario por `googleId`, no duplicarlo.
 
-- **Autenticación exclusiva vía Google** (Passport + Google OAuth2 + JWT, sin usuario/contraseña propio) — el modelo `User` debe reflejar esto: `googleId`, no campo de password.
-- Roles: `admin` / `jugador` (mencionado en objetivos.md y funcionalidades.md, formalizado como enum/campo en este modelo).
-- Estado de aprobación: `pendiente` / `aprobado` — filtro de ingreso al clan (funcionalidad 4), un admin aprueba antes de que el jugador vea el resto de la app.
-- Prisma + PostgreSQL ya están operativos (local y Railway), así que esta tarea es puramente de modelado + migración, sin bloqueos de infraestructura.
+### Pendientes/dudas a resolver antes de continuar — **bloqueo real**
 
-### Pendientes/dudas a resolver antes de continuar
-
-- Ninguna dependencia bloqueante. La Etapa 1 completa (1.1 a 1.4) trae el login con Google real (Passport), que sí va a requerir credenciales de Google Cloud (Client ID/Secret) más adelante en [1.2] — no hace falta todavía para [1.1], que es solo el modelo de datos.
+- **Esta tarea requiere credenciales de Google OAuth2** (Client ID + Client Secret) creadas en Google Cloud Console, que el agente no puede generar por su cuenta. Antes de implementar el `AuthModule`, hay que:
+  1. Confirmar con el usuario si ya tiene un proyecto de Google Cloud / credenciales OAuth2 creadas, o si hay que crearlas primero (paso manual del usuario en la consola de Google).
+  2. Definir la URL de callback autorizada (local: algo como `http://localhost:3000/auth/google/callback`; producción: `https://backend-production-f7069.up.railway.app/auth/google/callback`).
+  3. Una vez obtenidas, las credenciales van como variables de entorno (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, y un secreto para firmar JWT, `JWT_SECRET`) tanto en `backend/.env` (local) como en las variables del servicio `backend` en Railway (`railway variable set`).
+- Puede implementarse en paralelo el `PrismaService` (no depende de Google) para no bloquear todo el trabajo mientras se consiguen las credenciales.

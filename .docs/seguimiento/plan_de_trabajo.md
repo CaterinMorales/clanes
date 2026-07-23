@@ -45,7 +45,7 @@ Formato de cada tarea:
 ## Etapa 1 — Autenticación y roles
 
 #### [1.1] Modelo `User` en Prisma
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** definir el modelo `User` (id, email, nombre, googleId, rol `admin`/`jugador`, estado `pendiente`/`aprobado`, timestamps) y migrar.
 - **Verificación:** `npx prisma studio` muestra la tabla `User` con las columnas esperadas.
 - **Prueba unitaria:** no aplica (es schema, no lógica).

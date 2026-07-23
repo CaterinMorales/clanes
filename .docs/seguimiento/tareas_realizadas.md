@@ -1,3 +1,10 @@
+## [2026-07-23] [1.1] Modelo `User` en Prisma
+- Se agregó el modelo `User` a `backend/prisma/schema.prisma`: `id` (`cuid`), `email` (único), `nombre`, `googleId` (único), `rol` (enum `Role`: `ADMIN`/`JUGADOR`, default `JUGADOR`), `estado` (enum `UserStatus`: `PENDIENTE`/`APROBADO`, default `PENDIENTE`), `createdAt`/`updatedAt`.
+- Se consultaron las skills `backend/.agents/skills/prisma-cli` y `prisma-database-setup` antes de migrar (regla de `agents.md`); dato relevante: en Prisma 7.x `migrate dev` ya no genera el client automáticamente, requiere `prisma generate` explícito como paso aparte.
+- Se corrió `npx prisma migrate dev --name init_user` contra el Postgres local (Docker Compose) y luego `npx prisma generate`.
+- Verificación: `psql \d "User"` confirma las 8 columnas esperadas con los tipos, defaults e índices únicos (`email`, `googleId`) correctos; no se usó Prisma Studio interactivo pero se comprobó vía la misma fuente de datos que consulta (Postgres). `npm run test` y `npm run build` siguen en verde.
+- Archivos/módulos principales: `backend/prisma/schema.prisma`, `backend/prisma/migrations/20260723154838_init_user/`.
+
 ## [2026-07-23] [0.4] Proyecto Railway + plugin Postgres
 - Se instaló Railway CLI (`npm install -g @railway/cli`), login del usuario (`railway login`), y se creó el proyecto `clanes` en su workspace personal.
 - Se agregó el addon de PostgreSQL (`Postgres`). **Incidente:** un primer intento de `railway add --database postgres` quedó colgado sin confirmación visible y en realidad sí se ejecutó; al reintentarlo se creó un segundo addon duplicado (`Postgres-7-GF`). Se confirmó con el usuario y se borró el duplicado, dejando solo `Postgres`.

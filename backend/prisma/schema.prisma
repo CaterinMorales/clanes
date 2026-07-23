@@ -11,3 +11,24 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum Role {
+  ADMIN
+  JUGADOR
+}
+
+enum UserStatus {
+  PENDIENTE
+  APROBADO
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  nombre    String
+  googleId  String     @unique
+  rol       Role       @default(JUGADOR)
+  estado    UserStatus @default(PENDIENTE)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
