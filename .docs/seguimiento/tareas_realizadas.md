@@ -1,3 +1,16 @@
+## [2026-07-23] [1.2] Login con Google (Passport + JWT) — EN PROGRESO (bloqueado por credenciales reales)
+- Se implementó todo lo que no depende de credenciales de Google:
+  - `PrismaService`/`PrismaModule` (global) usando el driver adapter `@prisma/adapter-pg` según la skill `prisma-database-setup/references/prisma-client-setup.md`.
+  - `AuthModule` con `AuthService` (`validateGoogleUser`: busca por `googleId`, crea con estado `PENDIENTE` si no existe; `login`: firma JWT), `GoogleStrategy` (Passport) y `AuthController` (`GET /auth/google`, `GET /auth/google/callback`).
+  - `auth.service.spec.ts`: 3 casos (crea usuario nuevo en `PENDIENTE`, retorna existente sin duplicar, firma JWT) — los 3 en verde.
+- **Dos bugs no obvios encontrados y corregidos** (documentados en detalle en `siguiente_tarea.md` para no repetirlos):
+  1. El generator `prisma-client` de Prisma 7 emite ESM puro (`import.meta.url`) por defecto, que Jest/ts-jest (CommonJS) no puede parsear → se agregó `moduleFormat = "cjs"` al generator en `schema.prisma`.
+  2. Aun en CJS, los archivos generados importan entre sí con extensión `.js` explícita apuntando a archivos `.ts` reales (convención NodeNext) → Jest no lo resuelve sin ayuda; se agregó `moduleNameMapper: { "^(\\.{1,2}/.*)\\.js$": "$1" }` en la config de Jest (`backend/package.json`).
+- Se agregó carga de variables de entorno vía `dotenv/config` en `main.ts` (antes no se cargaban en runtime, solo Prisma CLI las leía) y placeholders (`GOOGLE_CLIENT_ID/SECRET`, `GOOGLE_CALLBACK_URL`, `JWT_SECRET`) en `.env`/`.env.example`.
+- Verificación parcial ok: `npm run test` (4/4 verde), `npm run build` sin errores, `npm run start:dev` bootea sin errores y mapea las rutas `/auth/google` y `/auth/google/callback`.
+- **Verificación pendiente (bloqueada):** el checklist de la tarea pide loguearse con una cuenta de Google real y confirmar la creación en DB — no se puede hacer sin credenciales OAuth2 reales (el usuario confirmó que aún no las creó). Por eso queda `[~]` En progreso, no `[x]`.
+- Archivos/módulos principales: `backend/src/prisma/`, `backend/src/auth/`, `backend/src/app.module.ts`, `backend/src/main.ts`, `backend/prisma/schema.prisma` (generator), `backend/package.json` (jest config + deps), `backend/.env`, `backend/.env.example`.
+
 ## [2026-07-23] [1.1] Modelo `User` en Prisma
 - Se agregó el modelo `User` a `backend/prisma/schema.prisma`: `id` (`cuid`), `email` (único), `nombre`, `googleId` (único), `rol` (enum `Role`: `ADMIN`/`JUGADOR`, default `JUGADOR`), `estado` (enum `UserStatus`: `PENDIENTE`/`APROBADO`, default `PENDIENTE`), `createdAt`/`updatedAt`.
 - Se consultaron las skills `backend/.agents/skills/prisma-cli` y `prisma-database-setup` antes de migrar (regla de `agents.md`); dato relevante: en Prisma 7.x `migrate dev` ya no genera el client automáticamente, requiere `prisma generate` explícito como paso aparte.
