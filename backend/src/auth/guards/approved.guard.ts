@@ -4,7 +4,7 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
-import { User } from '../../../generated/prisma/client';
+import { User } from '../../generated/prisma/client';
 
 @Injectable()
 export class ApprovedGuard implements CanActivate {

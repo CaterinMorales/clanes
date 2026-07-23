@@ -1,6 +1,7 @@
 # compiled output
 /dist
 /node_modules
+*.tsbuildinfo
 
 # Logs
 logs
@@ -42,4 +43,4 @@ lerna-debug.log*
 # Yarn Integrity file
 .yarn-integrity
 
-/generated/prisma
+/src/generated/prisma

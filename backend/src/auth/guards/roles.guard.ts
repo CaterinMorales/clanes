@@ -5,7 +5,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Role, User } from '../../../generated/prisma/client';
+import { Role, User } from '../../generated/prisma/client';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 
 @Injectable()
