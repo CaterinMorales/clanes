@@ -33,7 +33,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** el test dummy en sí, como smoke test de la configuración.
 
 #### [0.4] Proyecto Railway + plugin Postgres
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** crear el proyecto en Railway, agregar el addon de PostgreSQL, configurar variables de entorno (`DATABASE_URL`, etc.) y conectar el repo de GitHub para deploy automático.
 - **Verificación:** un primer deploy manual del backend "hello world" responde correctamente en la URL pública de Railway.
 - **Prueba unitaria:** no aplica.
