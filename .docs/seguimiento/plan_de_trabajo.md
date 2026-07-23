@@ -51,13 +51,13 @@ Formato de cada tarea:
 - **Prueba unitaria:** no aplica (es schema, no lógica).
 
 #### [1.2] Login con Google (Passport + JWT)
-- **Estado:** [~] En progreso
+- **Estado:** [x] Completada
 - **Descripción:** implementar `AuthModule` con `passport-google-oauth20`, endpoint de callback que crea o recupera el `User` (estado `pendiente` por defecto en su primer login) y devuelve un JWT.
 - **Verificación:** al loguearse por primera vez con una cuenta Google de prueba, se crea el usuario en DB con estado `pendiente`; en logins subsiguientes no se duplica.
 - **Prueba unitaria:** `auth.service.spec.ts` — crea usuario nuevo si no existe, retorna el existente si ya está, asigna estado `pendiente` en la creación.
 
 #### [1.3] Guards de autenticación y autorización
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** `JwtAuthGuard` para rutas protegidas, `RolesGuard` para diferenciar admin/jugador, y `ApprovedGuard` que bloquea a usuarios en estado `pendiente` de acceder al resto de la API.
 - **Verificación:** una request sin JWT válido devuelve 401; un jugador `pendiente` que intenta acceder a un endpoint protegido recibe 403; un endpoint solo-admin rechaza a un jugador con rol `jugador`.
 - **Prueba unitaria:** `roles.guard.spec.ts` y `approved.guard.spec.ts` — casos: sin token, token válido pero pendiente, token válido y aprobado, rol insuficiente.

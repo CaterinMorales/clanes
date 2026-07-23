@@ -3,6 +3,7 @@ import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
 import { AuthService } from './auth.service';
 import { User } from '../../generated/prisma/client';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
 interface RequestWithUser extends Request {
   user: User;
@@ -22,5 +23,11 @@ export class AuthController {
   @UseGuards(AuthGuard('google'))
   googleAuthCallback(@Req() req: RequestWithUser) {
     return this.authService.login(req.user);
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  me(@Req() req: RequestWithUser) {
+    return req.user;
   }
 }

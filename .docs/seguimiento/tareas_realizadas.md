@@ -1,3 +1,18 @@
+## [2026-07-23] [1.3] Guards de autenticación y autorización
+- `JwtStrategy` (`passport-jwt`): valida el JWT y recarga el `User` actual desde la DB por `id` (no confía en los claims del token para rol/estado, así un usuario aprobado después de emitido el JWT no queda con datos viejos).
+- `JwtAuthGuard` (wrapper de `AuthGuard('jwt')`), `RolesGuard` (lee metadata `@Roles(...)` vía `Reflector`; sin decorator, permite el paso) y `ApprovedGuard` (exige `estado === 'APROBADO'`), todos en `backend/src/auth/guards/`.
+- Decorator `@Roles(...roles)` en `backend/src/auth/decorators/roles.decorator.ts`.
+- Endpoint nuevo `GET /auth/me` (protegido con `JwtAuthGuard`) — necesario para poder verificar el guard end-to-end con una request real, y útil en general para que el frontend consulte su propia sesión.
+- Pruebas unitarias: `roles.guard.spec.ts` (3 casos) y `approved.guard.spec.ts` (3 casos), tal como pedía el plan.
+- Verificación: `npm run test` (10/10 verde), `npm run build` y `npx eslint` sin errores. Verificación manual real con el servidor corriendo: `GET /auth/me` sin token → `401`; con un JWT válido (mismo secreto de `.env`, firmado para el usuario real creado en [1.2]) → `200` con los datos del usuario (`rol: JUGADOR`, `estado: PENDIENTE`). Los casos de `RolesGuard`/`ApprovedGuard` (403 por rol insuficiente / por no estar aprobado) quedan cubiertos por sus specs unitarios — no hay todavía un endpoint de negocio real que los use (eso llega en [1.4] y etapas posteriores).
+- Archivos/módulos principales: `backend/src/auth/guards/`, `backend/src/auth/decorators/roles.decorator.ts`, `backend/src/auth/strategies/jwt.strategy.ts`, `backend/src/auth/auth.module.ts`, `backend/src/auth/auth.controller.ts`.
+
+## [2026-07-23] [1.2] Login con Google (Passport + JWT) — verificación final
+- El usuario creó las credenciales OAuth2 reales en Google Cloud Console y las cargó en `backend/.env` (y, por error, también en `.env.example` con datos reales — se le avisó del riesgo de seguridad y quedó pendiente de que él mismo lo corrija/rote el secret si ya llegó a commitear).
+- Probó el flujo real en `http://localhost:3000/auth/google` con su cuenta de Google.
+- Verificación confirmada por consulta directa a la DB: se creó exactamente 1 `User` con `rol = JUGADOR` (default) y `estado = PENDIENTE` (default), email y nombre tomados del perfil de Google.
+- Tarea marcada `[x] Completada`.
+
 ## [2026-07-23] [1.2] Login con Google (Passport + JWT) — EN PROGRESO (bloqueado por credenciales reales)
 - Se implementó todo lo que no depende de credenciales de Google:
   - `PrismaService`/`PrismaModule` (global) usando el driver adapter `@prisma/adapter-pg` según la skill `prisma-database-setup/references/prisma-client-setup.md`.

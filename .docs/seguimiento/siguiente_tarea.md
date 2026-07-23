@@ -1,44 +1,39 @@
-## Continuar: [1.2] Login con Google (Passport + JWT) — EN PROGRESO, no completada
+## Próxima tarea: [1.4] Endpoint y pantalla de aprobación de ingreso
 
-**Descripción (de `plan_de_trabajo.md`):** implementar `AuthModule` con `passport-google-oauth20`, endpoint de callback que crea o recupera el `User` (estado `pendiente` por defecto en su primer login) y devuelve un JWT.
+**Descripción (de `plan_de_trabajo.md`):** endpoint admin `GET /users/pending` (lista solicitudes) y `PATCH /users/:id/approve` / `/reject`; pantalla de administración correspondiente en frontend con listado y acciones.
 
-**Verificación esperada:** al loguearse por primera vez con una cuenta Google de prueba, se crea el usuario en DB con estado `pendiente`; en logins subsiguientes no se duplica.
+**Verificación esperada:** un admin ve el listado de pendientes con nombre, correo y barcos declarados (una vez exista la etapa 2, o placeholder hasta entonces); al aprobar, el usuario pasa a estado `aprobado` y puede acceder al resto de la app.
 
-**Prueba unitaria:** `auth.service.spec.ts` — ✅ ya escrita y en verde (3 casos: crea nuevo en PENDIENTE, retorna existente sin duplicar, firma JWT).
+**Prueba unitaria:** `users.service.spec.ts` — aprobar cambia estado correctamente, rechazar cambia estado (o elimina, según se defina), solo admin puede ejecutar la acción.
 
-### Qué está hecho
+**Definición de hecho de la Etapa 1** (se cierra con esta tarea): un usuario puede loguearse con Google, queda en `pendiente`, un admin lo aprueba, y a partir de ahí el JWT del usuario tiene acceso al resto de endpoints protegidos.
 
-- `backend/src/prisma/prisma.service.ts` + `prisma.module.ts` (global): instancia única de `PrismaClient` con el driver adapter `@prisma/adapter-pg`, `onModuleInit`/`onModuleDestroy` para conectar/desconectar.
-- `backend/src/auth/auth.service.ts`: `validateGoogleUser(profile)` (busca por `googleId`, crea si no existe con estado `PENDIENTE` por default del schema) y `login(user)` (firma JWT con `sub/email/rol/estado`).
-- `backend/src/auth/strategies/google.strategy.ts`: `PassportStrategy(Strategy, 'google')` leyendo `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`/`GOOGLE_CALLBACK_URL` de `process.env`.
-- `backend/src/auth/auth.controller.ts`: `GET /auth/google` (redirige a Google) y `GET /auth/google/callback` (llama a `authService.login(req.user)`).
-- `backend/src/auth/auth.module.ts` registrado en `AppModule` junto a `PrismaModule`.
-- `main.ts` ahora carga `.env` con `import 'dotenv/config'` (antes no se cargaba en runtime, solo la CLI de Prisma lo hacía vía `prisma.config.ts`).
-- Todo verificado: `npm run test` (4/4 verde), `npm run build` sin errores, `npm run start:dev` bootea y mapea las rutas correctamente.
+### ⚠️ Primera tarea que toca el frontend — todavía es 100% boilerplate
 
-### Qué falta — único bloqueo real
+`frontend/` sigue siendo exactamente el scaffold de Vite (`src/App.tsx` con el contador de ejemplo). No existe: router, cliente HTTP/TanStack Query, ningún componente propio, ni sistema de estilos SASS aplicado (los tokens de color de `desiciones.md` no están todavía como CSS Custom Properties). Antes de construir "la pantalla de administración" en sí, probablemente haga falta un mínimo de setup de frontend (router, layout base, cliente de API) — evaluar si eso amerita agregarse como sub-paso de esta misma tarea o si conviene proponer una tarea de setup de frontend aparte antes de seguir (no está en el plan actual como ítem propio; usar criterio y, si hace falta, agregarlo al plan según la regla de `agents.md`: "si el trabajo pedido no está contemplado ahí, primero se agrega al plan").
 
-**Credenciales OAuth2 de Google Cloud Console.** El usuario confirmó que todavía no las tiene creadas. Sin esto no se puede hacer la verificación manual real (loguearse con una cuenta de Google de verdad y confirmar en DB). Pasos para desbloquear, a coordinar con el usuario:
+### Estado actual del backend (tras Etapa 1 hasta [1.3])
 
-1. Crear un proyecto en [Google Cloud Console](https://console.cloud.google.com/) (o usar uno existente).
-2. Configurar la pantalla de consentimiento OAuth (tipo "External" para pruebas, o "Internal" si aplica).
-3. Crear credenciales OAuth 2.0 Client ID de tipo "Web application", con estas Authorized redirect URIs:
-   - Local: `http://localhost:3000/auth/google/callback`
-   - Producción (Railway): `https://backend-production-f7069.up.railway.app/auth/google/callback`
-4. Copiar el Client ID y Client Secret resultantes.
-5. Configurarlos:
-   - Local: reemplazar los placeholders en `backend/.env` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`) y generar un `JWT_SECRET` real (ej. `openssl rand -hex 32`), no dejar `dev-only-change-me`.
-   - Producción: `railway variable set 'GOOGLE_CLIENT_ID=...' --service backend`, ídem `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL=https://backend-production-f7069.up.railway.app/auth/google/callback`, y `JWT_SECRET` (un valor distinto al de local, generado aparte).
-6. Con las credenciales reales, hacer la verificación manual: abrir `http://localhost:3000/auth/google` en el navegador, loguearse con una cuenta de Google de prueba, confirmar que el callback devuelve un JWT y que en la DB (`prisma studio` o `psql`) aparece el `User` nuevo con `estado = PENDIENTE`. Repetir el login y confirmar que NO se duplica (mismo `id`).
-7. Recién ahí marcar `[1.2]` como `[x] Completada` en `plan_de_trabajo.md`.
+- **Auth completo y funcionando de punta a punta:** login real con Google verificado (`GET /auth/google`), `GET /auth/me` protegido con `JwtAuthGuard` verificado (401 sin token, 200 con token válido).
+- **Guards listos para usar:** `JwtAuthGuard` (`backend/src/auth/guards/jwt-auth.guard.ts`), `RolesGuard` (`.../roles.guard.ts`, requiere `@Roles(Role.ADMIN)` etc.), `ApprovedGuard` (`.../approved.guard.ts`, exige `estado === 'APROBADO'`). **Esta tarea [1.4] es la primera que los va a usar en un endpoint de negocio real** (antes solo tenían cobertura por unit tests + `/auth/me` con `JwtAuthGuard` solo).
+- `PrismaService` disponible como provider global (`backend/src/prisma/`), no hace falta volver a instanciarlo.
+- Un solo usuario real en la DB local: `caterin.morales5587@gmail.com`, `rol: JUGADOR`, `estado: PENDIENTE` — sirve para probar el flujo de aprobación real, pero **no hay ningún usuario `ADMIN` todavía**. Para probar el endpoint admin hace falta promover manualmente este usuario (o crear otro) a `ADMIN` vía `psql`/Prisma Studio, ya que no existe ningún mecanismo en la app para asignar el primer admin (es una decisión de bootstrap pendiente, ver más abajo).
 
-### Notas técnicas no obvias (para no volver a perder tiempo)
+### Diseño sugerido para el endpoint (a confirmar/ajustar durante la implementación)
 
-- **Prisma 7 `prisma-client` generator emite ESM por defecto** (usa `import.meta.url`), lo cual rompe Jest/ts-jest (CommonJS). Fix: agregar `moduleFormat = "cjs"` al bloque `generator client` en `schema.prisma` y correr `npx prisma generate` de nuevo.
-- **Aun en CJS, los archivos generados se importan entre sí con extensión `.js` explícita** apuntando a archivos `.ts` reales (convención de resolución NodeNext). Jest no lo resuelve solo — hace falta `moduleNameMapper: { "^(\\.{1,2}/.*)\\.js$": "$1" }` en la config de Jest (ya agregado en `backend/package.json`). Si en el futuro se rompe algo con "Cannot find module './xxx.js'" en un test, es este mismo patrón.
-- El import real del client generado es `'../../generated/prisma/client'` (con `/client` al final), no `'../../generated/prisma'` a secas — el output no tiene un `index.ts`/`package.json` de barril.
+- `GET /users/pending`: protegido con `JwtAuthGuard`, `ApprovedGuard`, `RolesGuard` + `@Roles(Role.ADMIN)`. Devuelve los `User` con `estado: PENDIENTE` (nombre, email; "barcos declarados" queda como placeholder/vacío hasta la Etapa 2, tal como el propio ítem del plan contempla).
+- `PATCH /users/:id/approve` y `PATCH /users/:id/reject`: mismos guards. Approve cambia `estado` a `APROBADO`. Para "reject", el plan de Etapa 1 no define si es borrar el registro o dejarlo en otro estado — **no hay un estado `RECHAZADO` en el enum `UserStatus` actual** (solo `PENDIENTE`/`APROBADO`). Hay que decidir: ¿agregar un tercer valor al enum, o eliminar el `User` rechazado? `objetivos.md`/`funcionalidades.md` no lo especifican en detalle para este flujo de ingreso (a diferencia del rechazo de donaciones, que sí pide motivo visible). Definir esto antes de escribir la migración.
+- Nuevo `UsersModule` (`backend/src/users/`) con `UsersService`/`UsersController`, siguiendo el mismo patrón que `AuthModule`.
 
-### Decisiones relevantes de `desiciones.md`
+### Decisiones relevantes de `desiciones.md` para el frontend de esta tarea
 
-- Autenticación exclusiva vía Google, JWT sin estado (sin sesiones server-side) — ya reflejado en el código actual.
-- Nada de esto afecta al resto de la Etapa 1 ([1.3] Guards, [1.4] Aprobación de ingreso), que si se quiere, se puede empezar a diseñar en paralelo, pero probablemente convenga resolver primero el bloqueo de credenciales para no acumular más trabajo no verificado.
+- **SASS puro, sin librerías de UI con estilos propios** (Radix solo para accesibilidad de componentes complejos — una tabla simple de aprobación probablemente no lo necesite todavía).
+- **DataTable estandarizado obligatorio** para cualquier vista tabular (esta pantalla de pendientes es, justamente, la primera tabla real del proyecto) — construir sobre TanStack Table + SheetJS + jsPDF desde el inicio, no un `<table>` ad-hoc, aunque duela hacerlo para una sola pantalla.
+- **Confirmación obligatoria para acciones de cambio de estado** (aprobar/rechazar) vía el diálogo de confirmación reutilizable sobre Radix UI.
+- **Paleta de color pirata/naval** ya definida como tabla de tokens en `desiciones.md` — aplicar como CSS Custom Properties si todavía no existe ese setup (podría ser parte de esta tarea o quedar pendiente para la Etapa 10, que es donde el plan pone el theming formal — usar criterio, no bloquear la funcionalidad por falta de theming pulido).
+
+### Pendientes/dudas a resolver antes de continuar
+
+- **Bootstrap del primer admin:** no hay decisión documentada sobre cómo se asigna el primer usuario `ADMIN` (¿manual en DB la primera vez, semilla/seed script, variable de entorno con el email del admin inicial?). Proponer algo simple (ej. script de seed) o resolverlo manualmente por ahora y dejarlo anotado como mejora futura.
+- **Estado de "rechazo" de ingreso:** definir si el enum `UserStatus` necesita un tercer valor o si "rechazar" significa eliminar el `User`.
+- Confirmar con el usuario si conviene hacer primero un setup mínimo de frontend (router, cliente API, layout) antes de construir la pantalla de aprobación en sí.
