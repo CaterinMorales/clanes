@@ -69,6 +69,7 @@ export class ShipsService {
 
     return ships.map((ship) => ({
       id: ship.id,
+      userId: ship.userId,
       jugador: ship.user.nombre,
       idCuenta: ship.idCuenta,
       nombreBarco: ship.nombre,

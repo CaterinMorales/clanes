@@ -124,6 +124,7 @@ describe('ShipsService', () => {
       prisma.ship.findMany.mockResolvedValue([
         {
           id: 'ship-1',
+          userId: 'user-1',
           idCuenta: 'cuenta-1',
           nombre: 'El Halcón',
           nivelMapa: 12,
@@ -143,6 +144,7 @@ describe('ShipsService', () => {
       expect(result).toEqual([
         {
           id: 'ship-1',
+          userId: 'user-1',
           jugador: 'Caterin',
           idCuenta: 'cuenta-1',
           nombreBarco: 'El Halcón',

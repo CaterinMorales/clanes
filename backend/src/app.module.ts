@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { ShipsModule } from './ships/ships.module';
 import { CloudinaryModule } from './cloudinary/cloudinary.module';
+import { DonationsModule } from './donations/donations.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { CloudinaryModule } from './cloudinary/cloudinary.module';
     UsersModule,
     ShipsModule,
     CloudinaryModule,
+    DonationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

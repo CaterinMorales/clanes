@@ -117,7 +117,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** no aplica (layout/composición visual, sin lógica de negocio nueva — la lógica de qué opciones mostrar por rol ya se cubre por los guards del backend; el test relevante sería de componente si se justifica, pero no es obligatorio dado que es UI pura).
 
 #### [3.4] Alta directa de donación por admin
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** endpoint `POST /donations` para admin, que crea la donación ya en estado `aprobada` (sin evidencia obligatoria).
 - **Verificación:** el admin registra una donación de un jugador y esta aparece inmediatamente como `aprobada` en el listado.
 - **Prueba unitaria:** `donations.service.spec.ts` — donación creada por admin nace `aprobada`; validación de campos obligatorios (monto > 0, moneda, motivo).
