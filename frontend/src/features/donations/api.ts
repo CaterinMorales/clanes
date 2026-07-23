@@ -58,3 +58,14 @@ export function fetchDonations(filters: DonationFilters = {}) {
 export function fetchPendingDonations() {
   return apiFetch<DonationRow[]>('/donations/pending');
 }
+
+export function approveDonation(id: string) {
+  return apiFetch<Donation>(`/donations/${id}/approve`, { method: 'PATCH' });
+}
+
+export function rejectDonation(id: string, motivoRechazo: string) {
+  return apiFetch<Donation>(`/donations/${id}/reject`, {
+    method: 'PATCH',
+    body: JSON.stringify({ motivoRechazo }),
+  });
+}

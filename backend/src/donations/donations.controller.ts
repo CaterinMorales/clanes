@@ -2,6 +2,8 @@ import {
   Body,
   Controller,
   Get,
+  Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -58,6 +60,23 @@ export class DonationsController {
   @Roles(Role.ADMIN)
   findAll(@Query('tipo') tipo?: string, @Query('estado') estado?: string) {
     return this.donationsService.findAll({ tipo, estado });
+  }
+
+  @Patch(':id/approve')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  approve(@Param('id') id: string) {
+    return this.donationsService.approve(id);
+  }
+
+  @Patch(':id/reject')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  reject(
+    @Param('id') id: string,
+    @Body('motivoRechazo') motivoRechazo: string,
+  ) {
+    return this.donationsService.reject(id, motivoRechazo);
   }
 
   @Post('request')

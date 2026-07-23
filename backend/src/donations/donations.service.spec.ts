@@ -6,13 +6,23 @@ import { PrismaService } from '../prisma/prisma.service';
 describe('DonationsService', () => {
   let service: DonationsService;
   let prisma: {
-    donation: { create: jest.Mock; findMany: jest.Mock };
+    donation: {
+      create: jest.Mock;
+      findMany: jest.Mock;
+      findUnique: jest.Mock;
+      update: jest.Mock;
+    };
     user: { findUnique: jest.Mock };
   };
 
   beforeEach(async () => {
     prisma = {
-      donation: { create: jest.fn(), findMany: jest.fn() },
+      donation: {
+        create: jest.fn(),
+        findMany: jest.fn(),
+        findUnique: jest.fn(),
+        update: jest.fn(),
+      },
       user: { findUnique: jest.fn() },
     };
 
@@ -248,6 +258,100 @@ describe('DonationsService', () => {
       expect(result[0].evidenciaUrl).toBe(
         'https://res.cloudinary.com/demo/image/upload/x.jpg',
       );
+    });
+  });
+
+  describe('approve', () => {
+    it('cambia el estado a APROBADA', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        estado: 'PENDIENTE',
+      });
+      prisma.donation.update.mockResolvedValue({
+        id: 'donation-1',
+        estado: 'APROBADA',
+      });
+
+      const result = await service.approve('donation-1');
+
+      expect(prisma.donation.update).toHaveBeenCalledWith({
+        where: { id: 'donation-1' },
+        data: { estado: 'APROBADA' },
+      });
+      expect(result.estado).toBe('APROBADA');
+    });
+
+    it('lanza NotFoundException si la donación no existe', async () => {
+      prisma.donation.findUnique.mockResolvedValue(null);
+
+      await expect(service.approve('no-existe')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.donation.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si la donación ya no está PENDIENTE', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        estado: 'APROBADA',
+      });
+
+      await expect(service.approve('donation-1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.donation.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reject', () => {
+    it('cambia el estado a RECHAZADA y persiste motivoRechazo', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        estado: 'PENDIENTE',
+      });
+      prisma.donation.update.mockResolvedValue({
+        id: 'donation-1',
+        estado: 'RECHAZADA',
+        motivoRechazo: 'Evidencia poco clara',
+      });
+
+      const result = await service.reject('donation-1', 'Evidencia poco clara');
+
+      expect(prisma.donation.update).toHaveBeenCalledWith({
+        where: { id: 'donation-1' },
+        data: { estado: 'RECHAZADA', motivoRechazo: 'Evidencia poco clara' },
+      });
+      expect(result.estado).toBe('RECHAZADA');
+      expect(result.motivoRechazo).toBe('Evidencia poco clara');
+    });
+
+    it('rechaza sin motivoRechazo', async () => {
+      await expect(service.reject('donation-1', '')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.donation.findUnique).not.toHaveBeenCalled();
+      expect(prisma.donation.update).not.toHaveBeenCalled();
+    });
+
+    it('lanza NotFoundException si la donación no existe', async () => {
+      prisma.donation.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.reject('no-existe', 'Motivo válido'),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.donation.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si la donación ya no está PENDIENTE', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        estado: 'RECHAZADA',
+      });
+
+      await expect(
+        service.reject('donation-1', 'Motivo válido'),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.donation.update).not.toHaveBeenCalled();
     });
   });
 });

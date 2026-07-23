@@ -147,7 +147,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** `donations.service.spec.ts` — el endpoint retorna únicamente donaciones en estado `pendiente`.
 
 #### [4.2] Aprobar / rechazar solicitud
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** `PATCH /donations/:id/approve` y `/reject` (este último exige `motivoRechazo` en el body).
 - **Verificación:** aprobar cambia el estado a `aprobada`; intentar rechazar sin motivo devuelve error de validación; rechazar con motivo persiste el texto y cambia el estado.
 - **Prueba unitaria:** `donations.service.spec.ts` — aprobar cambia estado correctamente; rechazar sin motivo lanza excepción de validación; rechazar con motivo persiste `motivoRechazo`; solo admin puede ejecutar ambas acciones.

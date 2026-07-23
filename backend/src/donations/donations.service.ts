@@ -120,6 +120,39 @@ export class DonationsService {
     return this.findAll({ estado: 'PENDIENTE' });
   }
 
+  async approve(id: string) {
+    await this.ensurePending(id);
+    return this.prisma.donation.update({
+      where: { id },
+      data: { estado: 'APROBADA' },
+    });
+  }
+
+  async reject(id: string, motivoRechazo: string) {
+    if (!motivoRechazo?.trim()) {
+      throw new BadRequestException(
+        'Debe indicar un motivo para rechazar la solicitud.',
+      );
+    }
+    await this.ensurePending(id);
+    return this.prisma.donation.update({
+      where: { id },
+      data: { estado: 'RECHAZADA', motivoRechazo: motivoRechazo.trim() },
+    });
+  }
+
+  private async ensurePending(id: string) {
+    const donation = await this.prisma.donation.findUnique({ where: { id } });
+    if (!donation) {
+      throw new NotFoundException('Donación no encontrada.');
+    }
+    if (donation.estado !== 'PENDIENTE') {
+      throw new BadRequestException(
+        'Solo se pueden aprobar o rechazar solicitudes pendientes.',
+      );
+    }
+  }
+
   private validateMonto(input: {
     monto: number;
     moneda: string;
