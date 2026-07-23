@@ -123,7 +123,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** `donations.service.spec.ts` — donación creada por admin nace `aprobada`; validación de campos obligatorios (monto > 0, moneda, motivo).
 
 #### [3.5] Solicitud de donación por jugador
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** endpoint `POST /donations/request` para jugadores, que exige adjuntar imagen de evidencia y crea la donación en estado `pendiente`.
 - **Verificación:** un jugador solicita una donación sin adjuntar imagen y la request es rechazada; con imagen, queda creada en estado `pendiente`.
 - **Prueba unitaria:** `donations.service.spec.ts` — rechaza solicitud sin evidencia, crea en estado `pendiente` cuando la evidencia está presente.

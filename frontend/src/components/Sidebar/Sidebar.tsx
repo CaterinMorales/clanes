@@ -19,6 +19,7 @@ const ADMIN_ITEMS: NavItem[] = [
 const JUGADOR_ITEMS: NavItem[] = [
   { to: '/barcos', label: 'Mis barcos' },
   { to: '/jugadores', label: 'Jugadores del clan' },
+  { to: '/donaciones', label: 'Donaciones' },
 ];
 
 export function Sidebar() {

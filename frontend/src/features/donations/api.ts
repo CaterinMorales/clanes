@@ -15,3 +15,23 @@ export function createDonation(data: CreateDonationInput) {
     body: JSON.stringify(data),
   });
 }
+
+export interface CreateDonationRequestInput {
+  monto: number;
+  moneda: string;
+  motivo: string;
+  evidencia: File;
+}
+
+export function createDonationRequest(data: CreateDonationRequestInput) {
+  const formData = new FormData();
+  formData.append('monto', String(data.monto));
+  formData.append('moneda', data.moneda);
+  formData.append('motivo', data.motivo);
+  formData.append('evidencia', data.evidencia);
+
+  return apiFetch<Donation>('/donations/request', {
+    method: 'POST',
+    body: formData,
+  });
+}

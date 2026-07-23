@@ -1,20 +1,68 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Post,
+  Req,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import type { Request } from 'express';
 import { DonationsService } from './donations.service';
 import type { CreateDonationInput } from './donations.service';
+import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApprovedGuard } from '../auth/guards/approved.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { Role } from '../generated/prisma/client';
+import { Role, User } from '../generated/prisma/client';
+
+interface RequestWithUser extends Request {
+  user: User;
+}
+
+interface CreateDonationRequestBody {
+  monto: string;
+  moneda: string;
+  motivo: string;
+}
 
 @Controller('donations')
-@UseGuards(JwtAuthGuard, ApprovedGuard, RolesGuard)
-@Roles(Role.ADMIN)
+@UseGuards(JwtAuthGuard, ApprovedGuard)
 export class DonationsController {
-  constructor(private readonly donationsService: DonationsService) {}
+  constructor(
+    private readonly donationsService: DonationsService,
+    private readonly cloudinaryService: CloudinaryService,
+  ) {}
 
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
   create(@Body() body: CreateDonationInput) {
     return this.donationsService.createDirect(body);
+  }
+
+  @Post('request')
+  @UseInterceptors(FileInterceptor('evidencia', { storage: memoryStorage() }))
+  async createRequest(
+    @Req() req: RequestWithUser,
+    @Body() body: CreateDonationRequestBody,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    const evidenciaUrl = file
+      ? await this.cloudinaryService.uploadImage(file)
+      : undefined;
+
+    return this.donationsService.createRequest(
+      req.user.id,
+      {
+        monto: Number(body.monto),
+        moneda: body.moneda,
+        motivo: body.motivo,
+      },
+      evidenciaUrl,
+    );
   }
 }

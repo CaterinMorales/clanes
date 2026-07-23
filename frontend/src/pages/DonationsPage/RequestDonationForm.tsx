@@ -1,0 +1,126 @@
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useMutation } from '@tanstack/react-query';
+import { createDonationRequest } from '../../features/donations/api';
+import { ApiError } from '../../lib/api';
+import styles from './DonationsPage.module.scss';
+
+const requestSchema = z.object({
+  monto: z.number().positive('El monto debe ser mayor a 0.'),
+  moneda: z.string().trim().min(1, 'Ingresá la moneda.'),
+  motivo: z.string().trim().min(1, 'Ingresá el motivo.'),
+  evidencia: z
+    .custom<FileList>((value) => value instanceof FileList && value.length > 0, {
+      message: 'Adjuntá una imagen como evidencia.',
+    }),
+});
+
+type FormValues = z.infer<typeof requestSchema>;
+
+export function RequestDonationForm() {
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<FormValues>({
+    resolver: zodResolver(requestSchema),
+  });
+
+  const mutation = useMutation({
+    mutationFn: (values: FormValues) =>
+      createDonationRequest({
+        monto: values.monto,
+        moneda: values.moneda,
+        motivo: values.motivo,
+        evidencia: values.evidencia[0],
+      }),
+  });
+
+  return (
+    <>
+      <p className={styles.message}>
+        Solicitá una donación opcional adjuntando una imagen como evidencia.
+        Queda pendiente hasta que un administrador la revise.
+      </p>
+
+      <form
+        onSubmit={handleSubmit((values) => {
+          mutation.mutate(values, { onSuccess: () => reset() });
+        })}
+        className={styles.form}
+      >
+        <div className={styles.row}>
+          <div className={styles.field}>
+            <label htmlFor="monto">Monto</label>
+            <input
+              id="monto"
+              type="number"
+              step="0.01"
+              {...register('monto', { valueAsNumber: true })}
+            />
+            {errors.monto && (
+              <span className={styles.error}>{errors.monto.message}</span>
+            )}
+          </div>
+
+          <div className={styles.field}>
+            <label htmlFor="moneda">Moneda</label>
+            <input
+              id="moneda"
+              placeholder="ORO, PERLAS…"
+              {...register('moneda')}
+            />
+            {errors.moneda && (
+              <span className={styles.error}>{errors.moneda.message}</span>
+            )}
+          </div>
+        </div>
+
+        <div className={styles.field}>
+          <label htmlFor="motivo">Motivo</label>
+          <input id="motivo" {...register('motivo')} />
+          {errors.motivo && (
+            <span className={styles.error}>{errors.motivo.message}</span>
+          )}
+        </div>
+
+        <div className={styles.field}>
+          <label htmlFor="evidencia">Evidencia (imagen)</label>
+          <input
+            id="evidencia"
+            type="file"
+            accept="image/*"
+            {...register('evidencia')}
+          />
+          {errors.evidencia && (
+            <span className={styles.error}>{errors.evidencia.message}</span>
+          )}
+        </div>
+
+        <button
+          type="submit"
+          className={styles.submitButton}
+          disabled={mutation.isPending}
+        >
+          {mutation.isPending ? 'Enviando…' : 'Solicitar donación'}
+        </button>
+
+        {mutation.isSuccess && (
+          <p className={styles.success}>
+            Solicitud enviada. Queda pendiente de aprobación.
+          </p>
+        )}
+
+        {mutation.isError && (
+          <p className={styles.error}>
+            {mutation.error instanceof ApiError
+              ? mutation.error.message
+              : 'No se pudo enviar la solicitud. Intentá de nuevo.'}
+          </p>
+        )}
+      </form>
+    </>
+  );
+}

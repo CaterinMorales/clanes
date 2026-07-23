@@ -95,4 +95,63 @@ describe('DonationsService', () => {
       expect(prisma.donation.create).not.toHaveBeenCalled();
     });
   });
+
+  describe('createRequest', () => {
+    const validInput = {
+      monto: 50,
+      moneda: 'PERLAS',
+      motivo: 'Solicitud voluntaria',
+    };
+    const evidenciaUrl =
+      'https://res.cloudinary.com/demo/image/upload/evidencia.jpg';
+
+    it('crea la donación en estado PENDIENTE, tipo OPCIONAL, con la evidencia', async () => {
+      prisma.donation.create.mockResolvedValue({
+        id: 'donation-1',
+        userId: 'user-1',
+        ...validInput,
+        tipo: 'OPCIONAL',
+        estado: 'PENDIENTE',
+        evidenciaUrl,
+      });
+
+      const result = await service.createRequest(
+        'user-1',
+        validInput,
+        evidenciaUrl,
+      );
+
+      expect(prisma.donation.create).toHaveBeenCalledWith({
+        data: {
+          userId: 'user-1',
+          monto: 50,
+          moneda: 'PERLAS',
+          motivo: 'Solicitud voluntaria',
+          tipo: 'OPCIONAL',
+          estado: 'PENDIENTE',
+          evidenciaUrl,
+        },
+      });
+      expect(result.estado).toBe('PENDIENTE');
+      expect(result.tipo).toBe('OPCIONAL');
+    });
+
+    it('rechaza la solicitud si no se adjuntó evidencia', async () => {
+      await expect(
+        service.createRequest('user-1', validInput, undefined),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.donation.create).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si el monto no es mayor a 0, incluso con evidencia', async () => {
+      await expect(
+        service.createRequest(
+          'user-1',
+          { ...validInput, monto: 0 },
+          evidenciaUrl,
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.donation.create).not.toHaveBeenCalled();
+    });
+  });
 });
