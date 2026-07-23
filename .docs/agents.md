@@ -1,0 +1,48 @@
+# Instrucciones para agentes
+
+Este archivo es el **punto de entrada obligatorio** para cualquier agente que trabaje en este proyecto. Antes de ejecutar cualquier tarea, todo agente debe leer estos documentos, en este orden, para tomar contexto completo:
+
+1. `contexto.md`
+2. `objetivos.md`
+3. `funcionalidades.md`
+4. `desiciones.md`
+5. `seguimiento/plan_de_trabajo.md`
+6. `seguimiento/siguiente_tarea.md`
+7. `seguimiento/tareas_realizadas.md`
+
+Estas instrucciones aplican a **todos los agentes por igual**, sin importar qué herramienta o modelo se esté usando: son las reglas comunes del proyecto.
+
+## Reglas de trabajo
+
+- No asumir decisiones ya tomadas: si `desiciones.md` ya resolvió algo (stack, arquitectura, diseño, alcance de negocio), no se vuelve a discutir salvo que el usuario lo pida explícitamente.
+- Toda tarea a ejecutar debe corresponder a una tarea existente en `seguimiento/plan_de_trabajo.md`. Si el trabajo pedido no está contemplado ahí, primero se agrega al plan (con el mismo formato de tarea: Estado, Descripción, Verificación, Prueba unitaria) antes de implementarlo.
+- Toda funcionalidad nueva debe incluir su prueba unitaria correspondiente, según lo definido en la tarea del plan.
+
+## Al finalizar una tarea
+
+Cada vez que un agente ejecuta una tarea del plan, debe dejar el proyecto en un estado consistente actualizando **los tres documentos de seguimiento**, en este orden:
+
+1. **`seguimiento/plan_de_trabajo.md`**: actualizar el checklist (`- **Estado:**`) de la tarea ejecutada.
+   - `[ ]` Pendiente → `[~]` En progreso, si se dejó a medio hacer.
+   - `[~]` En progreso → `[x]` Completada, solo si se cumplió la verificación descrita y, cuando aplica, la prueba unitaria pasa en verde.
+   - No marcar `[x]` una tarea cuya verificación no se haya comprobado realmente.
+
+2. **`seguimiento/tareas_realizadas.md`**: agregar una entrada breve de log al **principio** del archivo (orden: de la más reciente a la más antigua). Formato sugerido por entrada:
+
+   ```
+   ## [YYYY-MM-DD] [N.M] Título de la tarea
+   - Qué se hizo (1-3 líneas, sin repetir la descripción completa del plan).
+   - Resultado de la verificación (ok / observaciones).
+   - Archivos/módulos principales tocados.
+   ```
+
+   El log debe ser breve — es un registro histórico de referencia rápida, no una repetición del plan ni del código.
+
+3. **`seguimiento/siguiente_tarea.md`**: dejar escrita, con el mayor nivel de detalle posible, cuál es la siguiente tarea a abordar en la próxima sesión de trabajo. Debe permitir a cualquier agente (sin memoria de esta conversación) continuar sin tener que re-derivar contexto. Debe incluir:
+   - Identificador y título de la tarea del plan (`[N.M] ...`).
+   - Estado real en el que quedó lo último tocado (qué está hecho, qué falta, qué quedó a medias o roto si aplica).
+   - Decisiones relevantes de `desiciones.md` que apliquen directamente a esa tarea.
+   - Cualquier bloqueo, duda o dependencia pendiente que el agente debía resolver antes de continuar.
+   - Este archivo se **sobrescribe** en cada actualización: siempre refleja el estado actual, no un historial (para eso está `tareas_realizadas.md`).
+
+Estos tres archivos deben quedar actualizados antes de dar una tarea por terminada, incluso si el usuario no lo pide explícitamente en el mensaje.
