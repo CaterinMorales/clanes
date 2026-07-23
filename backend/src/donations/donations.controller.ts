@@ -46,6 +46,13 @@ export class DonationsController {
     return this.donationsService.createDirect(body);
   }
 
+  @Get('pending')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  findPending() {
+    return this.donationsService.findPending();
+  }
+
   @Get()
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)

@@ -10,6 +10,7 @@ export interface DonationRow {
   motivo: string;
   tipo: DonationType;
   estado: DonationStatus;
+  evidenciaUrl: string | null;
 }
 
 export interface Donation {

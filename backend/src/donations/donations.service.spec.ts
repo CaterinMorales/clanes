@@ -166,6 +166,7 @@ describe('DonationsService', () => {
           motivo: 'Aporte',
           tipo: 'OPCIONAL',
           estado: 'APROBADA',
+          evidenciaUrl: null,
           user: { nombre: 'Caterin' },
         },
       ]);
@@ -187,6 +188,7 @@ describe('DonationsService', () => {
           motivo: 'Aporte',
           tipo: 'OPCIONAL',
           estado: 'APROBADA',
+          evidenciaUrl: null,
         },
       ]);
     });
@@ -215,6 +217,37 @@ describe('DonationsService', () => {
         BadRequestException,
       );
       expect(prisma.donation.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findPending', () => {
+    it('consulta solo donaciones en estado PENDIENTE, incluyendo evidenciaUrl', async () => {
+      prisma.donation.findMany.mockResolvedValue([
+        {
+          id: 'donation-1',
+          monto: 50,
+          moneda: 'PERLAS',
+          fecha: new Date('2026-01-02'),
+          motivo: 'Solicitud',
+          tipo: 'OPCIONAL',
+          estado: 'PENDIENTE',
+          evidenciaUrl: 'https://res.cloudinary.com/demo/image/upload/x.jpg',
+          user: { nombre: 'Caterin' },
+        },
+      ]);
+
+      const result = await service.findPending();
+
+      expect(prisma.donation.findMany).toHaveBeenCalledWith({
+        where: { estado: 'PENDIENTE' },
+        include: { user: { select: { nombre: true } } },
+        orderBy: { fecha: 'desc' },
+      });
+      expect(result).toHaveLength(1);
+      expect(result[0].estado).toBe('PENDIENTE');
+      expect(result[0].evidenciaUrl).toBe(
+        'https://res.cloudinary.com/demo/image/upload/x.jpg',
+      );
     });
   });
 });

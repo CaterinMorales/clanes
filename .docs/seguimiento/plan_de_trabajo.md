@@ -141,7 +141,7 @@ Formato de cada tarea:
 ## Etapa 4 — Aprobación/rechazo de solicitudes
 
 #### [4.1] Pantalla de revisión de solicitudes
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** endpoint `GET /donations/pending` (solo admin) y vista de revisión que muestra la evidencia adjunta de cada solicitud.
 - **Verificación:** el admin ve solo las donaciones en estado `pendiente`, con la imagen de evidencia visible.
 - **Prueba unitaria:** `donations.service.spec.ts` — el endpoint retorna únicamente donaciones en estado `pendiente`.

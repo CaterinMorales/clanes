@@ -112,7 +112,12 @@ export class DonationsService {
       motivo: donation.motivo,
       tipo: donation.tipo,
       estado: donation.estado,
+      evidenciaUrl: donation.evidenciaUrl,
     }));
+  }
+
+  findPending() {
+    return this.findAll({ estado: 'PENDIENTE' });
   }
 
   private validateMonto(input: {

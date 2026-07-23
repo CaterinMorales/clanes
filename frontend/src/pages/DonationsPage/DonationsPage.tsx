@@ -3,6 +3,7 @@ import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
 import { AdminDonationForm } from './AdminDonationForm';
 import { RequestDonationForm } from './RequestDonationForm';
+import { PendingDonationsReview } from './PendingDonationsReview';
 import { DonationsList } from './DonationsList';
 import styles from './DonationsPage.module.scss';
 
@@ -39,6 +40,7 @@ export function DonationsPage() {
 
       {isAdmin ? <AdminDonationForm /> : <RequestDonationForm />}
 
+      {isAdmin && <PendingDonationsReview />}
       {isAdmin && <DonationsList />}
     </div>
   );

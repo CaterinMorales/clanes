@@ -54,3 +54,7 @@ export function fetchDonations(filters: DonationFilters = {}) {
 
   return apiFetch<DonationRow[]>(`/donations${query ? `?${query}` : ''}`);
 }
+
+export function fetchPendingDonations() {
+  return apiFetch<DonationRow[]>('/donations/pending');
+}
