@@ -279,7 +279,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** no aplica (verificación de infraestructura).
 
 #### [10.4] Checklist final de despliegue en Railway
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** variables de entorno de producción (Google OAuth, Cloudinary, DB), dominio final, verificación de que el deploy automático desde `main` funciona.
 - **Verificación:** deploy en Railway accesible públicamente, login con Google funcionando en producción, subida de imagen de evidencia llegando a Cloudinary desde el entorno productivo.
 - **Prueba unitaria:** no aplica.
