@@ -237,7 +237,7 @@ Formato de cada tarea:
 ## Etapa 9 — Notificaciones dentro de la plataforma
 
 #### [9.1] Modelo `Notification` en Prisma
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** modelo con userId destinatario, tipo, mensaje, leída (boolean), referenciaId (a la entidad relacionada) y timestamp.
 - **Verificación:** `prisma studio` refleja el modelo.
 - **Prueba unitaria:** no aplica (schema).

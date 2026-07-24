@@ -54,6 +54,7 @@ model User {
   ships         Ship[]
   donations     Donation[]
   designWinners DesignWinner[]
+  notifications Notification[]
 }
 
 model Ship {
@@ -137,4 +138,24 @@ model Enemy {
   notas     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+enum NotificationType {
+  INGRESO_APROBADO
+  INGRESO_RECHAZADO
+  DONACION_APROBADA
+  DONACION_RECHAZADA
+  OBLIGACION_GENERADA
+  DISENO_DISPONIBLE
+}
+
+model Notification {
+  id           String           @id @default(cuid())
+  userId       String
+  user         User             @relation(fields: [userId], references: [id])
+  tipo         NotificationType
+  mensaje      String
+  leida        Boolean          @default(false)
+  referenciaId String?
+  createdAt    DateTime         @default(now())
 }
