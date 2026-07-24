@@ -225,7 +225,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** no aplica (schema).
 
 #### [8.2] CRUD de enemigos con permisos diferenciados
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** endpoints `GET /enemies` (todos los roles), `POST` / `PATCH` / `DELETE /enemies` (solo admin).
 - **Verificación:** un jugador puede ver el listado pero un intento de POST/PATCH/DELETE desde su cuenta es rechazado; un admin puede realizar las cuatro operaciones sin problema.
 - **Prueba unitaria:** `enemies.service.spec.ts` — CRUD básico funcionando, y guard de autorización rechazando escritura desde rol `jugador`.

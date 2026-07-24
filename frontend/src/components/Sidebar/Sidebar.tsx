@@ -18,6 +18,7 @@ const ADMIN_ITEMS: NavItem[] = [
   { to: '/multas', label: 'Multas' },
   { to: '/mis-donaciones', label: 'Mi historial de donaciones' },
   { to: '/eventos', label: 'Eventos y diseños' },
+  { to: '/enemigos', label: 'Enemigos' },
 ];
 
 const JUGADOR_ITEMS: NavItem[] = [
@@ -26,6 +27,7 @@ const JUGADOR_ITEMS: NavItem[] = [
   { to: '/donaciones', label: 'Donaciones' },
   { to: '/mis-donaciones', label: 'Mi historial de donaciones' },
   { to: '/eventos', label: 'Eventos y diseños' },
+  { to: '/enemigos', label: 'Enemigos' },
 ];
 
 export function Sidebar() {

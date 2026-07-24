@@ -11,6 +11,7 @@ import { DonationRulesModule } from './donation-rules/donation-rules.module';
 import { FinesModule } from './fines/fines.module';
 import { EventsModule } from './events/events.module';
 import { DesignsModule } from './designs/designs.module';
+import { EnemiesModule } from './enemies/enemies.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { DesignsModule } from './designs/designs.module';
     FinesModule,
     EventsModule,
     DesignsModule,
+    EnemiesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
