@@ -128,3 +128,13 @@ model DesignWinner {
 
   @@unique([designId, userId])
 }
+
+model Enemy {
+  id        String   @id @default(cuid())
+  nombre    String
+  idJugador String
+  clan      String
+  notas     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

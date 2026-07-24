@@ -219,7 +219,7 @@ Formato de cada tarea:
 ## Etapa 8 — Enemigos
 
 #### [8.1] Modelo `Enemy` en Prisma
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** modelo con nombre, ID de jugador rival, clan y notas.
 - **Verificación:** `prisma studio` refleja el modelo.
 - **Prueba unitaria:** no aplica (schema).
