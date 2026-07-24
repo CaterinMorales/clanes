@@ -56,7 +56,6 @@ export function PlayersPage() {
   const isAdmin = currentUserQuery.data?.rol === 'ADMIN';
 
   const columns: ColumnDef<PlayerRow, unknown>[] = [
-    { accessorKey: 'jugador', header: 'Jugador' },
     { accessorKey: 'nombreBarco', header: 'Barco' },
     { accessorKey: 'idCuenta', header: 'ID de cuenta' },
     {
