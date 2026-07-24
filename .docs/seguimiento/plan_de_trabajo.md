@@ -319,12 +319,18 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 - **Prueba unitaria:** `events.service.spec.ts` (donde vive `createDesign`) — persiste `imagenUrl` cuando se sube archivo, queda `null` cuando no.
 
 #### [12.2] Al marcar ganadores, solo mostrar jugadores que aún no ganaron ese diseño
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** el checklist de "Marcar ganadores" en `DesignItem.tsx` hoy se arma con `fetchPlayers()` (todos los jugadores del clan), sin excluir a quienes ya ganaron ese diseño específico — un admin puede terminar viendo y confundiéndose con jugadores ya premiados. El backend `GET /designs/:id/pending` (de `[7.3]`) ya calcula exactamente "quiénes faltan"; reusar esa misma consulta como fuente de datos del formulario de marcar ganadores, en vez de la lista completa de jugadores.
 - **Verificación:** marcar 2 de 5 jugadores como ganadores de un diseño hace que esos 2 desaparezcan inmediatamente del checklist de "marcar ganadores" del mismo diseño (no solo de la lista de "pendientes").
 - **Prueba unitaria:** no aplica nueva (la lógica de exclusión ya está cubierta por los tests de `[7.3]`); si se justifica, test de componente del checklist filtrado.
 
-**Definición de hecho de la etapa:** los diseños tienen imagen visible, y el flujo de marcar ganadores solo ofrece jugadores que realmente faltan.
+#### [12.3] Ver quiénes ya ganaron cada diseño
+- **Estado:** [ ] Pendiente
+- **Descripción:** hoy solo existe la vista de quiénes **faltan** ganar un diseño (`GET /designs/:id/pending`, `[7.3]`/`[12.2]`) — falta la vista complementaria de quiénes **ya lo ganaron**. Nuevo endpoint `GET /designs/:id/winners` (mismo patrón de guards que `GET /designs/:id/pending` — accesible a todos los roles aprobados, no solo admin) que devuelve los jugadores que ya ganaron ese diseño, identificados por nombre de barco (no el nombre real del jugador, regla de privacidad ya aplicada desde `[10.4]`) — reusa el mismo patrón de "primer barco del usuario" ya usado en `DonationsService.findAll()`/`findPending()` para armar el identificador a partir de `DesignWinner` + `User.ships`. En el frontend, `DesignItem.tsx` gana un botón "Ver ganadores" (mismo patrón toggle que "Ver pendientes", con su propia query independiente).
+- **Verificación:** marcar 2 de 5 jugadores como ganadores de un diseño hace que esos 2 aparezcan de inmediato en "Ver ganadores" (sin recargar), mientras que en "Ver pendientes" siguen apareciendo únicamente los 3 restantes.
+- **Prueba unitaria:** `designs.service.spec.ts` — `findWinners(designId)` devuelve exactamente los jugadores marcados como `DesignWinner` de ese diseño, con su `nombreBarco` correspondiente; devuelve lista vacía si todavía nadie ganó.
+
+**Definición de hecho de la etapa:** los diseños tienen imagen visible, el flujo de marcar ganadores solo ofrece jugadores que realmente faltan, y se puede consultar tanto quiénes faltan como quiénes ya ganaron cada diseño.
 
 ---
 
@@ -406,7 +412,7 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 | Notificaciones dentro de la plataforma (`desiciones.md`) | Etapa 9 |
 | Dark/light + responsive + despliegue (`desiciones.md`) | Etapa 10 |
 | Full cubiertas (oro/perlas) + visibilidad de barcos propios (v1.1) | Etapa 11 |
-| Imagen por diseño + filtro de ganadores (v1.1) | Etapa 12 |
+| Imagen por diseño + filtro/listado de ganadores (v1.1) | Etapa 12 |
 | Separación de obligatorias/multas de solicitudes pendientes (v1.1) | Etapa 13 |
 | Notificaciones: marcado masivo como leídas (v1.1) | Etapa 14 |
 | Paginación de tablas (v1.1) | Etapa 15 |
