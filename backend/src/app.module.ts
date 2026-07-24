@@ -8,6 +8,7 @@ import { ShipsModule } from './ships/ships.module';
 import { CloudinaryModule } from './cloudinary/cloudinary.module';
 import { DonationsModule } from './donations/donations.module';
 import { DonationRulesModule } from './donation-rules/donation-rules.module';
+import { FinesModule } from './fines/fines.module';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { DonationRulesModule } from './donation-rules/donation-rules.module';
     CloudinaryModule,
     DonationsModule,
     DonationRulesModule,
+    FinesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

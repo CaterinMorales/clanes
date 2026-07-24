@@ -1,39 +1,30 @@
-## Próxima tarea: [5.3] Multas dirigidas
+## Próxima tarea: [6.1] Endpoint y vista de historial propio
 
-**Descripción (de `plan_de_trabajo.md`):** endpoint `POST /fines` con monto, moneda, motivo, fecha límite, y destinatarios (todos o selección de IDs); genera una `Donation` tipo `multa` por cada destinatario.
+**Descripción (de `plan_de_trabajo.md`):** `GET /donations/me` retorna todas las donaciones del usuario autenticado (cualquier estado), incluyendo comentario admin y motivo de rechazo; vista de frontend correspondiente.
 
-**Verificación esperada:** crear una multa dirigida a 2 jugadores específicos genera exactamente 2 registros, ninguno para el resto del clan; crear una multa "a todos" genera una por cada jugador aprobado.
+**Verificación esperada:** un jugador ve su propio historial completo (aprobadas, pendientes, rechazadas con motivo visible) y no puede ver el de otros jugadores vía este endpoint.
 
-**Prueba unitaria:** `fines.service.spec.ts` — multa a selección específica vs. multa a todos, validación de fecha límite futura, validación de que la lista de destinatarios no esté vacía cuando no es "a todos".
+**Prueba unitaria:** `donations.service.spec.ts` — el endpoint filtra estrictamente por el userId del token, incluye los tres estados, y expone `motivoRechazo`/`comentarioAdmin` cuando existen.
 
-**Definición de hecho de la Etapa 5** (se cierra con esta tarea): reglas y multas generan automáticamente las solicitudes correctas según sus condiciones, con tests cubriendo cada variante de condición/destinatario.
+**Definición de hecho de la Etapa 6** (se cierra con esta tarea): un jugador de prueba con donaciones en los tres estados ve su historial completo y correcto; test en verde.
 
-### ⚠️ Falta un campo en el modelo `Donation`: "fecha límite"
+### Estado actual del backend
 
-El plan pide que la multa tenga **fecha límite de pago**, pero el modelo `Donation` actual (`backend/prisma/schema.prisma`) **no tiene ningún campo para eso** — solo tiene `fecha` (la fecha de la donación/multa en sí, ya usada por `createDirect`/`createRequest`/`DonationRulesService`). Antes de implementar el endpoint, hace falta:
-1. Agregar un campo nuevo al modelo `Donation`, ej. `fechaLimite DateTime?` (nullable, ya que las donaciones que no son multa no lo usan).
-2. Migrar (`npx prisma migrate dev --name add_fecha_limite_donation` + `npx prisma generate` explícito, como siempre).
-3. Esto es un cambio de schema que técnicamente pertenece a esta tarea [5.3] (no hay una tarea `[5.3a]` separada en el plan para esto) — hacerlo como parte del mismo trabajo, documentando en `tareas_realizadas.md` que se detectó y resolvió sobre la marcha.
-
-### Estado actual del backend (después de [5.1], [5.2])
-
-- **Patrón ya establecido 4 veces** (`UsersModule`, `ShipsModule`, `DonationsModule`, `DonationRulesModule`): nuevo `FinesModule` (`backend/src/fines/`) con `Controller` delgado + `Service`, guards `JwtAuthGuard`+`ApprovedGuard`+`RolesGuard`/`@Roles(Role.ADMIN)` (admin-only, como `POST /donation-rules`).
-- **Destinatarios "todos" vs "selección":** el body de `POST /fines` necesita algo como `{ monto, moneda, motivo, fechaLimite, destinatarios: 'TODOS' | string[] }` (o un campo `paraTodos: boolean` + `userIds?: string[]`) — definir la forma exacta al implementar, no está especificada en detalle por el plan. "Todos" significa todos los jugadores `APROBADO` (mismo patrón que `ShipsService.findPlayers()`/`DonationRulesService` para obtener esa lista), no incluye admins presumiblemente (revisar con criterio si un admin también puede recibir una multa — probablemente sí si está en la lista de jugadores, pero "todos" como concepto probablemente se refiera a "todos los jugadores aprobados", análogo a como `DonationRulesService` ya filtra por `estado: 'APROBADO'`).
-- **Validaciones pedidas explícitamente por el plan:** fecha límite debe ser **futura** (`BadRequestException` si no), lista de destinatarios no vacía cuando no es "a todos" (`BadRequestException` si el array está vacío en modo selección).
-- **Estado inicial de la `Donation` tipo `MULTA`:** el plan no lo aclara (a diferencia de `OBLIGATORIA` en `[5.2]`, que sí dice explícitamente "en estado pendiente"). Usar criterio — lo más consistente con el resto del sistema (una multa es una obligación pendiente de pago, no algo ya resuelto) es que nazca en `PENDIENTE`, igual que las `OBLIGATORIA`. Documentar la decisión en `tareas_realizadas.md`.
-- **Generar N registros, uno por destinatario:** mismo patrón que `DonationRulesService` (`tx.donation.createMany` dentro de un `$transaction`), pero sin el paso de "calcular quién califica" — acá los destinatarios ya vienen dados (todos los aprobados, o la lista explícita).
+- **Patrón ya establecido**: `DonationsController`/`DonationsService` (`backend/src/donations/`) ya tienen `findAll(filters)` (admin-only, `[3.6]`) y `findPending()` (admin-only, `[4.1]`). `findMe(userId)` es análogo pero **sin guard de rol** (cualquier usuario `APROBADO` puede ver su propio historial, no solo admin) y **filtrado por `where: { userId }`** en vez de por `tipo`/`estado`. Extraer el `userId` del JWT igual que ya se hace en `POST /donations/request` (`[3.5]`) — revisar cómo ese endpoint obtiene el `userId` del request (`@Req()` + `req.user.id` o similar) y reusar el mismo patrón.
+- **Debe incluir los 3 estados** (`PENDIENTE`, `APROBADA`, `RECHAZADA`), sin filtro de estado — a diferencia de `findPending()` que sí filtra.
+- **Debe exponer `motivoRechazo` y `comentarioAdmin`** — repasar si `findAll()` ya los devuelve en su `select`/mapeo actual (`evidenciaUrl` se agregó en `[4.1]`, revisar si esos dos campos quedaron afuera del mapeo y hace falta agregarlos también acá).
+- Guard: solo `JwtAuthGuard`+`ApprovedGuard` (sin `RolesGuard`, ya que aplica a jugador y admin por igual — cualquiera ve su propio historial).
 
 ### Estado actual del frontend
 
-- **`DonationRulesPage` ya existe** (`/reglas-donacion`, `[5.2]`) como referencia de patrón para un formulario similar. Evaluar si esta tarea [5.3] merece su propia página (`FinesPage`, `/multas`) o si comparte pantalla con reglas (ambas son "cosas que el admin configura para generar donaciones automáticamente a varios jugadores a la vez") — dado que ya se separó `DonationRulesPage` de `DonationsPage` por la misma razón conceptual, probablemente lo más consistente sea una página aparte también para multas, o fusionar reglas+multas en una sola sección con pestañas si empieza a sentirse repetitivo. Usar criterio.
-- El selector de destinatarios "todos vs selección" necesita una UI nueva no usada hasta ahora en el proyecto — un checkbox "aplicar a todos" que oculta/muestra un multi-select de jugadores (reutilizar `fetchPlayers`/dedupe por `userId`, mismo patrón que `AdminDonationForm`).
-- Agregar el link correspondiente a `ADMIN_ITEMS` en el `Sidebar` cuando exista la pantalla.
+- Nueva vista, ej. `MyDonationsPage` (`/mis-donaciones` o similar) — revisar si tiene sentido reusar el componente `DonationsList` (`DataTable`, `[3.6]`) pasándole otra fuente de datos, o si conviene una tabla/lista distinta ya que acá interesa mostrar `motivoRechazo`/`comentarioAdmin` que `DonationsList` actual no muestra.
+- Agregar el link a **ambos** `ADMIN_ITEMS` y `JUGADOR_ITEMS` en el `Sidebar` (a diferencia de `/reglas-donacion` y `/multas` que son admin-only, esta pantalla es para todos los roles).
 
 ### Pendientes/dudas heredadas de etapas anteriores (no bloquean esta tarea)
 
 - **Bootstrap del primer admin:** sigue sin automatizarse (manual por `psql`/Prisma Studio).
 - **Verificación visual real en navegador:** ninguna pantalla del proyecto se probó visualmente en un browser real en esta sesión (agente sin herramienta de browser). Si el usuario ya las probó y encontró algo raro, resolverlo antes de seguir sumando pantallas.
 - **Regla de `agents.md` (deploy):** antes de pushear cualquier cambio de `backend/`, reconstruir la imagen Docker localmente (`--no-cache` si se tocó Dockerfile/lockfile/config de build) y confirmar arranque real contra DB. Ver `.docs/errores_constantes/` antes de re-investigar cualquier fallo de deploy ya visto.
-- **Procesos `nest start --watch` duplicados / caché incremental stale / `EADDRINUSE`:** sigue siendo un riesgo recurrente en esta sesión larga. Antes de levantar el backend: matar cualquier proceso `nest.js`/`start:dev`/`dist/main` que ya esté corriendo (`Get-CimInstance Win32_Process -Filter "Name = 'node.exe'"` en PowerShell) y borrar `dist/`/`tsconfig.build.tsbuildinfo` antes de arrancar limpio.
+- **Procesos `nest start --watch` duplicados / caché incremental stale / `EADDRINUSE`:** sigue siendo un riesgo recurrente en esta sesión larga. Antes de levantar el backend: matar cualquier proceso `nest.js`/`start:dev`/`dist/main` que ya esté corriendo (`Get-CimInstance Win32_Process -Filter "Name = 'node.exe'"` en PowerShell) y borrar `dist/`/`tsconfig.build.tsbuildinfo` antes de arrancar limpio. **No matar procesos que el usuario haya levantado él mismo** para su propio uso — confirmar antes si no se está seguro de quién los levantó.
 - **Al probar con `curl` en Windows/Git Bash:** rutas relativas para archivos temporales, nunca `/tmp/...` (falla con `ENOENT` tanto para `node.exe` nativo como para lectura de archivos de salida de `curl`).
-- **Pendiente de commit/push:** `[3.3]` a `[5.2]` quedan sin commitear al cierre de esta sesión — confirmar con el usuario antes de subir (regla de `agents.md`, autorización explícita cada vez). Solo `[2.3]`, el fix de CORS, `[3.1]` y `[3.2]` ya están subidos.
+- **Pendiente de commit/push:** `[3.3]` a `[5.3]` quedan sin commitear al cierre de esta sesión — confirmar con el usuario antes de subir (regla de `agents.md`, autorización explícita cada vez). Solo `[2.3]`, el fix de CORS, `[3.1]` y `[3.2]` ya están subidos.

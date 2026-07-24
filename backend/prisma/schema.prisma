@@ -75,6 +75,7 @@ model Donation {
   monto           Decimal        @db.Decimal(12, 2)
   moneda          String
   fecha           DateTime       @default(now())
+  fechaLimite     DateTime?
   motivo          String
   tipo            DonationType
   estado          DonationStatus @default(PENDIENTE)

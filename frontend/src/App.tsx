@@ -6,6 +6,7 @@ import { DeclareShipsPage } from './pages/DeclareShipsPage/DeclareShipsPage';
 import { PlayersPage } from './pages/PlayersPage/PlayersPage';
 import { DonationsPage } from './pages/DonationsPage/DonationsPage';
 import { DonationRulesPage } from './pages/DonationRulesPage/DonationRulesPage';
+import { FinesPage } from './pages/FinesPage/FinesPage';
 import { RequireAuth } from './components/RequireAuth/RequireAuth';
 import { AppLayout } from './components/AppLayout/AppLayout';
 
@@ -60,6 +61,16 @@ function App() {
           <RequireAuth>
             <AppLayout>
               <DonationRulesPage />
+            </AppLayout>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/multas"
+        element={
+          <RequireAuth>
+            <AppLayout>
+              <FinesPage />
             </AppLayout>
           </RequireAuth>
         }

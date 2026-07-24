@@ -15,6 +15,7 @@ const ADMIN_ITEMS: NavItem[] = [
   { to: '/jugadores', label: 'Jugadores del clan' },
   { to: '/donaciones', label: 'Donaciones' },
   { to: '/reglas-donacion', label: 'Reglas de donación' },
+  { to: '/multas', label: 'Multas' },
 ];
 
 const JUGADOR_ITEMS: NavItem[] = [

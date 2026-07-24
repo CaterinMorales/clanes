@@ -171,7 +171,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** `donation-rules.service.spec.ts` — casos para las tres condiciones (`igual`, `mayor_igual`, `menor_igual`) con un dataset de jugadores de niveles variados; verifica el conjunto exacto de donaciones generadas.
 
 #### [5.3] Multas dirigidas
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** endpoint `POST /fines` con monto, moneda, motivo, fecha límite, y destinatarios (todos o selección de IDs); genera una `Donation` tipo `multa` por cada destinatario.
 - **Verificación:** crear una multa dirigida a 2 jugadores específicos genera exactamente 2 registros, ninguno para el resto del clan; crear una multa "a todos" genera una por cada jugador aprobado.
 - **Prueba unitaria:** `fines.service.spec.ts` — multa a selección específica vs. multa a todos, validación de fecha límite futura, validación de que la lista de destinatarios no esté vacía cuando no es "a todos".
