@@ -159,7 +159,7 @@ Formato de cada tarea:
 ## Etapa 5 — Reglas obligatorias y multas
 
 #### [5.1] Modelo `DonationRule` en Prisma
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** modelo con monto, moneda, motivo, condición de nivel (`igual`/`mayor_igual`/`menor_igual`) y valor de nivel de referencia.
 - **Verificación:** `prisma studio` refleja el modelo correctamente.
 - **Prueba unitaria:** no aplica (schema).
