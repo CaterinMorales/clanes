@@ -273,7 +273,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** no aplica (verificación visual manual; opcionalmente snapshot test de clases aplicadas según breakpoint si se usan clases condicionales en JS).
 
 #### [10.3] Build unificado servido por NestJS
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** configurar `@nestjs/serve-static` para servir el `dist` de Vite, y ajustar el pipeline de build para que un solo comando genere ambos artefactos.
 - **Verificación:** correr el build de producción localmente y confirmar que accediendo a la URL del backend se sirve la SPA, y que las rutas de API bajo `/api` siguen respondiendo.
 - **Prueba unitaria:** no aplica (verificación de infraestructura).

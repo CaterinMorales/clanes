@@ -7,6 +7,9 @@ async function bootstrap() {
   app.enableCors({
     origin: process.env.FRONTEND_URL ?? 'http://localhost:5173',
   });
+  app.setGlobalPrefix('api', {
+    exclude: ['auth/google', 'auth/google/callback'],
+  });
   await app.listen(process.env.PORT ?? 3000);
 }
 bootstrap();

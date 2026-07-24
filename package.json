@@ -1,0 +1,7 @@
+{
+  "name": "clanes",
+  "private": true,
+  "scripts": {
+    "build": "npm --prefix frontend run build && npm --prefix backend run build && node scripts/copy-frontend-dist.js"
+  }
+}
