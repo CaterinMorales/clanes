@@ -3,7 +3,7 @@ export type DonationStatus = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA';
 
 export interface DonationRow {
   id: string;
-  jugador: string;
+  barco: string;
   monto: string;
   moneda: string;
   fecha: string;

@@ -169,8 +169,20 @@ describe('DonationsService', () => {
     });
   });
 
+  const shipsInclude = {
+    user: {
+      select: {
+        ships: {
+          orderBy: { createdAt: 'asc' },
+          take: 1,
+          select: { nombre: true },
+        },
+      },
+    },
+  };
+
   describe('findAll', () => {
-    it('sin filtros, devuelve todas las donaciones con el nombre del jugador', async () => {
+    it('sin filtros, devuelve todas las donaciones con el nombre del barco (no del jugador)', async () => {
       prisma.donation.findMany.mockResolvedValue([
         {
           id: 'donation-1',
@@ -183,7 +195,7 @@ describe('DonationsService', () => {
           evidenciaUrl: null,
           comentarioAdmin: null,
           motivoRechazo: null,
-          user: { nombre: 'Caterin' },
+          user: { ships: [{ nombre: 'El Halcón' }] },
         },
       ]);
 
@@ -191,13 +203,13 @@ describe('DonationsService', () => {
 
       expect(prisma.donation.findMany).toHaveBeenCalledWith({
         where: {},
-        include: { user: { select: { nombre: true } } },
+        include: shipsInclude,
         orderBy: { fecha: 'desc' },
       });
       expect(result).toEqual([
         {
           id: 'donation-1',
-          jugador: 'Caterin',
+          barco: 'El Halcón',
           monto: 100,
           moneda: 'ORO',
           fecha: new Date('2026-01-01'),
@@ -211,6 +223,28 @@ describe('DonationsService', () => {
       ]);
     });
 
+    it('usa "—" cuando el jugador no tiene barcos declarados', async () => {
+      prisma.donation.findMany.mockResolvedValue([
+        {
+          id: 'donation-1',
+          monto: 100,
+          moneda: 'ORO',
+          fecha: new Date('2026-01-01'),
+          motivo: 'Aporte',
+          tipo: 'OPCIONAL',
+          estado: 'APROBADA',
+          evidenciaUrl: null,
+          comentarioAdmin: null,
+          motivoRechazo: null,
+          user: { ships: [] },
+        },
+      ]);
+
+      const result = await service.findAll({});
+
+      expect(result[0].barco).toBe('—');
+    });
+
     it('combina filtro de tipo y estado en el where', async () => {
       prisma.donation.findMany.mockResolvedValue([]);
 
@@ -218,7 +252,7 @@ describe('DonationsService', () => {
 
       expect(prisma.donation.findMany).toHaveBeenCalledWith({
         where: { tipo: 'MULTA', estado: 'PENDIENTE' },
-        include: { user: { select: { nombre: true } } },
+        include: shipsInclude,
         orderBy: { fecha: 'desc' },
       });
     });
@@ -250,7 +284,7 @@ describe('DonationsService', () => {
           tipo: 'OPCIONAL',
           estado: 'PENDIENTE',
           evidenciaUrl: 'https://res.cloudinary.com/demo/image/upload/x.jpg',
-          user: { nombre: 'Caterin' },
+          user: { ships: [{ nombre: 'El Halcón' }] },
         },
       ]);
 
@@ -258,7 +292,7 @@ describe('DonationsService', () => {
 
       expect(prisma.donation.findMany).toHaveBeenCalledWith({
         where: { estado: 'PENDIENTE' },
-        include: { user: { select: { nombre: true } } },
+        include: shipsInclude,
         orderBy: { fecha: 'desc' },
       });
       expect(result).toHaveLength(1);

@@ -51,7 +51,6 @@ export class DesignsService {
       }),
       this.prisma.ship.findMany({
         where: { user: { estado: 'APROBADO' } },
-        include: { user: { select: { nombre: true } } },
       }),
     ]);
 
@@ -59,7 +58,7 @@ export class DesignsService {
 
     const maxPorUsuario = new Map<
       string,
-      { nombre: string; nivelMapa: number }
+      { nombreBarco: string; nivelMapa: number }
     >();
     for (const ship of ships) {
       if (ganadoresIds.has(ship.userId)) {
@@ -68,7 +67,7 @@ export class DesignsService {
       const actual = maxPorUsuario.get(ship.userId);
       if (!actual || ship.nivelMapa > actual.nivelMapa) {
         maxPorUsuario.set(ship.userId, {
-          nombre: ship.user.nombre,
+          nombreBarco: ship.nombre,
           nivelMapa: ship.nivelMapa,
         });
       }

@@ -47,7 +47,10 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
 
   const jugadoresUnicos = Array.from(
     new Map(
-      (playersQuery.data ?? []).map((player) => [player.userId, player.jugador]),
+      (playersQuery.data ?? []).map((player) => [
+        player.userId,
+        player.nombreBarco,
+      ]),
     ),
   );
 
@@ -85,7 +88,7 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
             <ol>
               {pendingQuery.data.map((jugador) => (
                 <li key={jugador.userId}>
-                  {jugador.nombre} — nivel {jugador.nivelMapa}
+                  {jugador.nombreBarco} — nivel {jugador.nivelMapa}
                 </li>
               ))}
             </ol>
@@ -96,7 +99,7 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
       {isAdmin && showWinnersForm && (
         <div className={styles.winnersForm}>
           <div className={styles.playersList}>
-            {jugadoresUnicos.map(([userId, nombre]) => (
+            {jugadoresUnicos.map(([userId, nombreBarco]) => (
               <label key={userId} className={styles.checkboxLabel}>
                 <input
                   type="checkbox"
@@ -109,7 +112,7 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
                     );
                   }}
                 />
-                {nombre}
+                {nombreBarco}
               </label>
             ))}
           </div>

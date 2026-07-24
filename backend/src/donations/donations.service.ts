@@ -103,13 +103,23 @@ export class DonationsService {
         ...(filters.tipo ? { tipo: filters.tipo as DonationType } : {}),
         ...(filters.estado ? { estado: filters.estado as DonationStatus } : {}),
       },
-      include: { user: { select: { nombre: true } } },
+      include: {
+        user: {
+          select: {
+            ships: {
+              orderBy: { createdAt: 'asc' },
+              take: 1,
+              select: { nombre: true },
+            },
+          },
+        },
+      },
       orderBy: { fecha: 'desc' },
     });
 
     return donations.map((donation) => ({
       id: donation.id,
-      jugador: donation.user.nombre,
+      barco: donation.user.ships[0]?.nombre ?? '—',
       monto: donation.monto,
       moneda: donation.moneda,
       fecha: donation.fecha,

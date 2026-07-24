@@ -44,7 +44,7 @@ export function createDesign(eventId: string, data: CreateDesignInput) {
 
 export interface PendingPlayer {
   userId: string;
-  nombre: string;
+  nombreBarco: string;
   nivelMapa: number;
 }
 

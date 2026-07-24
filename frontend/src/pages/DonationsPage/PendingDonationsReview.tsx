@@ -58,13 +58,13 @@ export function PendingDonationsReview() {
                 >
                   <img
                     src={donation.evidenciaUrl}
-                    alt={`Evidencia de la donación de ${donation.jugador}`}
+                    alt={`Evidencia de la donación de ${donation.barco}`}
                     className={styles.reviewImage}
                   />
                 </a>
               )}
               <div className={styles.reviewInfo}>
-                <p className={styles.reviewPlayer}>{donation.jugador}</p>
+                <p className={styles.reviewPlayer}>{donation.barco}</p>
                 <p>
                   {donation.monto} {donation.moneda}
                 </p>
@@ -77,7 +77,7 @@ export function PendingDonationsReview() {
                   <ConfirmDialog
                     trigger={<button type="button">Aprobar</button>}
                     title="Aprobar donación"
-                    description={`¿Confirmás aprobar la donación de ${donation.jugador}?`}
+                    description={`¿Confirmás aprobar la donación de ${donation.barco}?`}
                     confirmLabel="Aprobar"
                     onConfirm={() => approveMutation.mutate(donation.id)}
                   />
@@ -101,7 +101,7 @@ export function PendingDonationsReview() {
                       </button>
                     }
                     title="Rechazar donación"
-                    description={`¿Confirmás rechazar la donación de ${donation.jugador}? Motivo: "${motivo}"`}
+                    description={`¿Confirmás rechazar la donación de ${donation.barco}? Motivo: "${motivo}"`}
                     confirmLabel="Rechazar"
                     variant="danger"
                     onConfirm={() =>

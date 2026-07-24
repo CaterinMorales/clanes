@@ -120,7 +120,7 @@ describe('ShipsService', () => {
   });
 
   describe('findPlayers', () => {
-    it('devuelve una fila por barco, solo de jugadores APROBADOS', async () => {
+    it('devuelve una fila por barco, solo de jugadores APROBADOS, sin exponer el nombre del jugador', async () => {
       prisma.ship.findMany.mockResolvedValue([
         {
           id: 'ship-1',
@@ -130,7 +130,6 @@ describe('ShipsService', () => {
           nivelMapa: 12,
           fullCanones: true,
           fullMastiles: false,
-          user: { nombre: 'Caterin' },
         },
       ]);
 
@@ -138,14 +137,12 @@ describe('ShipsService', () => {
 
       expect(prisma.ship.findMany).toHaveBeenCalledWith({
         where: { user: { estado: 'APROBADO' } },
-        include: { user: { select: { nombre: true } } },
         orderBy: { createdAt: 'asc' },
       });
       expect(result).toEqual([
         {
           id: 'ship-1',
           userId: 'user-1',
-          jugador: 'Caterin',
           idCuenta: 'cuenta-1',
           nombreBarco: 'El Halcón',
           nivelMapa: 12,

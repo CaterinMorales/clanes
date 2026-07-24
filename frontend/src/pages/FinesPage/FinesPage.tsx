@@ -87,7 +87,10 @@ export function FinesPage() {
 
   const jugadoresUnicos = Array.from(
     new Map(
-      (playersQuery.data ?? []).map((player) => [player.userId, player.jugador]),
+      (playersQuery.data ?? []).map((player) => [
+        player.userId,
+        player.nombreBarco,
+      ]),
     ),
   );
 

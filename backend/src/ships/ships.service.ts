@@ -63,14 +63,12 @@ export class ShipsService {
   async findPlayers() {
     const ships = await this.prisma.ship.findMany({
       where: { user: { estado: 'APROBADO' } },
-      include: { user: { select: { nombre: true } } },
       orderBy: { createdAt: 'asc' },
     });
 
     return ships.map((ship) => ({
       id: ship.id,
       userId: ship.userId,
-      jugador: ship.user.nombre,
       idCuenta: ship.idCuenta,
       nombreBarco: ship.nombre,
       nivelMapa: ship.nivelMapa,

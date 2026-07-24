@@ -10,7 +10,7 @@ const TIPOS: DonationType[] = ['OPCIONAL', 'OBLIGATORIA', 'MULTA'];
 const ESTADOS: DonationStatus[] = ['PENDIENTE', 'APROBADA', 'RECHAZADA'];
 
 const columns: ColumnDef<DonationRow, unknown>[] = [
-  { accessorKey: 'jugador', header: 'Jugador' },
+  { accessorKey: 'barco', header: 'Barco' },
   { accessorKey: 'monto', header: 'Monto' },
   { accessorKey: 'moneda', header: 'Moneda' },
   {

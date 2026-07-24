@@ -87,19 +87,19 @@ describe('DesignsService', () => {
         { userId: 'jugador-2' },
       ]);
       prisma.ship.findMany.mockResolvedValue([
-        { userId: 'jugador-1', nivelMapa: 30, user: { nombre: 'Uno' } },
-        { userId: 'jugador-2', nivelMapa: 25, user: { nombre: 'Dos' } },
-        { userId: 'jugador-3', nivelMapa: 10, user: { nombre: 'Tres' } },
-        { userId: 'jugador-4', nivelMapa: 40, user: { nombre: 'Cuatro' } },
-        { userId: 'jugador-5', nivelMapa: 20, user: { nombre: 'Cinco' } },
+        { userId: 'jugador-1', nivelMapa: 30, nombre: 'Barco Uno' },
+        { userId: 'jugador-2', nivelMapa: 25, nombre: 'Barco Dos' },
+        { userId: 'jugador-3', nivelMapa: 10, nombre: 'Barco Tres' },
+        { userId: 'jugador-4', nivelMapa: 40, nombre: 'Barco Cuatro' },
+        { userId: 'jugador-5', nivelMapa: 20, nombre: 'Barco Cinco' },
       ]);
 
       const result = await service.findPending('design-1');
 
       expect(result).toEqual([
-        { userId: 'jugador-4', nombre: 'Cuatro', nivelMapa: 40 },
-        { userId: 'jugador-5', nombre: 'Cinco', nivelMapa: 20 },
-        { userId: 'jugador-3', nombre: 'Tres', nivelMapa: 10 },
+        { userId: 'jugador-4', nombreBarco: 'Barco Cuatro', nivelMapa: 40 },
+        { userId: 'jugador-5', nombreBarco: 'Barco Cinco', nivelMapa: 20 },
+        { userId: 'jugador-3', nombreBarco: 'Barco Tres', nivelMapa: 10 },
       ]);
     });
 
@@ -107,14 +107,14 @@ describe('DesignsService', () => {
       prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
       prisma.designWinner.findMany.mockResolvedValue([]);
       prisma.ship.findMany.mockResolvedValue([
-        { userId: 'jugador-1', nivelMapa: 5, user: { nombre: 'Uno' } },
-        { userId: 'jugador-1', nivelMapa: 20, user: { nombre: 'Uno' } },
+        { userId: 'jugador-1', nivelMapa: 5, nombre: 'Barco Chico' },
+        { userId: 'jugador-1', nivelMapa: 20, nombre: 'Barco Grande' },
       ]);
 
       const result = await service.findPending('design-1');
 
       expect(result).toEqual([
-        { userId: 'jugador-1', nombre: 'Uno', nivelMapa: 20 },
+        { userId: 'jugador-1', nombreBarco: 'Barco Grande', nivelMapa: 20 },
       ]);
     });
 
