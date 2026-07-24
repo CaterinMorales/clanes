@@ -1,23 +1,25 @@
-## Próxima tarea: [7.2] Alta de eventos y diseños
+## Próxima tarea: [7.3] Marcado de ganadores y cálculo de pendientes
 
-**Descripción (de `plan_de_trabajo.md`):** endpoints admin `POST /events` y `POST /events/:id/designs` para crear evento y sus diseños asociados.
+**Descripción (de `plan_de_trabajo.md`):** endpoint `POST /designs/:id/winners` (marca uno o varios jugadores como ganadores) y `GET /designs/:id/pending` que calcula los jugadores que faltan, ordenados por nivel de mapa.
 
-**Verificación esperada:** crear un evento con 3 diseños los muestra correctamente agrupados bajo ese evento en el listado.
+**Verificación esperada:** al marcar 2 de 5 jugadores como ganadores de un diseño, el endpoint de pendientes retorna los 3 restantes ordenados de mayor a menor nivel de mapa.
 
-**Prueba unitaria:** `events.service.spec.ts` — creación de evento, alta de diseños asociados, validación de que el evento exista antes de agregar diseños.
+**Prueba unitaria:** `designs.service.spec.ts` — dataset de jugadores con niveles variados, verifica que el listado de pendientes excluye ganadores y respeta el orden por nivel.
 
-### Estado actual del backend (después de [7.1])
+**Definición de hecho de la Etapa 7** (se cierra con esta tarea): flujo completo de crear evento → diseños → marcar ganadores → ver pendientes ordenados, verificado y con tests en verde.
 
-- **Modelos ya existen** (`backend/prisma/schema.prisma`, `[7.1]`): `Event` (id, nombre, fechaInicio, fechaFin?, timestamps), `Design` (id, eventId, nombre, timestamps), `DesignWinner` (id, designId, userId, createdAt, `@@unique([designId, userId])`). `User` ya tiene la contraparte `designWinners DesignWinner[]`.
-- **Patrón ya establecido 5 veces** (`UsersModule`, `ShipsModule`, `DonationsModule`, `DonationRulesModule`, `FinesModule`): nuevo `EventsModule` (`backend/src/events/`) con `Controller` delgado + `Service`, guards `JwtAuthGuard`+`ApprovedGuard`+`RolesGuard`/`@Roles(Role.ADMIN)` (admin-only, ya que la creación de eventos/diseños es exclusiva de administración según `funcionalidades.md` #11 — "los administradores pueden crear eventos").
-- **`POST /events`**: body con `nombre`, `fechaInicio`, `fechaFin?` — validar que `nombre` no esté vacío, que `fechaInicio` sea una fecha válida, y (usar criterio) si `fechaFin` viene informada, que sea posterior a `fechaInicio`.
-- **`POST /events/:id/designs`**: body con `nombre` del diseño — validar que `nombre` no esté vacío y que el `Event` referenciado por `:id` exista (`NotFoundException` si no, mismo patrón que `createDirect` de `[3.4]` valida que el `userId` destinatario exista).
-- Esta tarea es solo alta (crear), no incluye listado agrupado — revisar si el plan espera también un `GET /events` (con sus diseños anidados vía `include`) para que la verificación ("los muestra correctamente agrupados bajo ese evento en el listado") tenga sentido, ya que sin un endpoint de lectura no hay forma de verificar el agrupamiento. Probablemente haga falta agregar `GET /events` aunque no esté explícitamente nombrado en la descripción de la tarea — mismo criterio ya aplicado en sesiones anteriores cuando el plan da por sentado un endpoint de lectura sin nombrarlo.
+### Estado actual del backend (después de [7.1], [7.2])
+
+- **Modelos ya existen** (`backend/prisma/schema.prisma`): `Design` (id, eventId, nombre) y `DesignWinner` (id, designId, userId, createdAt, `@@unique([designId, userId])` — ya impide marcar dos veces al mismo jugador como ganador del mismo diseño, aprovechar esa constraint en vez de validarlo a mano en el service).
+- Esta tarea vive en un módulo nuevo, ej. `DesignsModule` (`backend/src/designs/`, separado de `EventsModule` ya que opera sobre `Design`/`DesignWinner`, no sobre `Event`) — o evaluar si conviene extenderla dentro de `EventsModule`/`EventsController` ya que `EventsService` ya tiene acceso a `prisma.design`. Usar criterio; dado que el resto del proyecto separa por entidad principal (`ShipsModule` vs `UsersModule`, `DonationsModule` vs `DonationRulesModule`/`FinesModule`), probablemente sea más consistente un módulo `DesignsModule` aparte.
+- **`POST /designs/:id/winners`** (admin-only, mismo patrón `RolesGuard`+`@Roles(Role.ADMIN)` que `POST /events`): body con `userIds: string[]` — validar que el `Design` exista (`NotFoundException` si no) y que los `userIds` correspondan a jugadores `APROBADO` existentes (mismo patrón de validación ya usado en `FinesService.resolveDestinatarios`, `[5.3]`). Crear un `DesignWinner` por cada `userId` (usar `createMany` con `skipDuplicates: true` para tolerar volver a marcar a alguien ya ganador sin romper, dado que hay constraint única — decisión a confirmar con criterio, el plan no lo aclara).
+- **`GET /designs/:id/pending`** (accesible a todos los roles aprobados, como `GET /events` — es información de consulta, no de administración exclusiva): calcular los jugadores `APROBADO` que **no** están en `DesignWinner` para ese diseño, ordenados por nivel de mapa **descendente** ("ordenado por nivel de mapa para facilitar la priorización" — mayor a menor según la verificación esperada). Reusar el mismo patrón de `DonationRulesService.findJugadoresQueCumplen` (`[5.2]`) para calcular el nivel máximo por jugador entre sus barcos, ya que un jugador puede tener más de uno.
+- Validar que el `Design` exista en ambos endpoints (`NotFoundException` si no).
 
 ### Estado actual del frontend
 
-- Nueva pantalla de administración para crear eventos y, dentro de cada evento, agregar diseños — evaluar si conviene una sola pantalla (`EventsPage`, `/eventos`) con un formulario de alta de evento + una lista de eventos existentes donde cada uno se expande para agregar/ver sus diseños, siguiendo el patrón ya usado en `DonationRulesPage`/`FinesPage` (formulario simple + feedback de resultado).
-- Agregar el link a `ADMIN_ITEMS` en el `Sidebar` (no a `JUGADOR_ITEMS` — el alta es admin-only; la vista de solo-lectura para jugadores, si el plan la pide, sería parte de `[7.3]` o una tarea futura, revisar cuando se llegue).
+- Extender `EventDesigns` (`frontend/src/pages/EventsPage/EventDesigns.tsx`, ya existe desde `[7.2]`) con, por cada diseño: un botón/selector para marcar ganadores (multi-select de jugadores, mismo patrón dedupe-por-`userId` ya usado en `FinesPage`/`AdminDonationForm`) y una vista de "pendientes" (lista ordenada por nivel, quizás colapsable para no saturar la tarjeta del evento).
+- Evaluar si conviene mostrar la lista de pendientes solo a demanda (botón "Ver pendientes") en vez de cargarla siempre, para no disparar un fetch por cada diseño de cada evento apenas se entra a la pantalla.
 
 ### Pendientes/dudas heredadas de etapas anteriores (no bloquean esta tarea)
 
@@ -27,4 +29,4 @@
 - **Procesos `nest start --watch` duplicados / caché incremental stale / `EADDRINUSE`:** sigue siendo un riesgo recurrente en esta sesión larga. Antes de levantar el backend: matar cualquier proceso `nest.js`/`start:dev`/`dist/main` que ya esté corriendo (`Get-CimInstance Win32_Process -Filter "Name = 'node.exe'"` en PowerShell) y borrar `dist/`/`tsconfig.build.tsbuildinfo` antes de arrancar limpio. **No matar procesos que el usuario haya levantado él mismo** para su propio uso — confirmar antes si no se está seguro de quién los levantó.
 - **`psql` no está en el PATH de este entorno:** usar un script `node -e` con el paquete `pg` (dependencia transitiva vía `@prisma/adapter-pg`) para queries/inserts/deletes ad-hoc de verificación manual.
 - **Generar un JWT de prueba sin pasar por el login real de Google:** `node -e` con el paquete `jsonwebtoken`, firmando `{ sub: '<userId>' }` con el mismo `JWT_SECRET` del `.env` — patrón ya usado y verificado para probar endpoints protegidos manualmente.
-- **Pendiente de commit/push:** `[3.3]` a `[7.1]` quedan sin commitear al cierre de esta sesión — confirmar con el usuario antes de subir (regla de `agents.md`, autorización explícita cada vez). Solo `[2.3]`, el fix de CORS, `[3.1]` y `[3.2]` ya están subidos.
+- **Pendiente de commit/push:** `[3.3]` a `[7.2]` quedan sin commitear al cierre de esta sesión — confirmar con el usuario antes de subir (regla de `agents.md`, autorización explícita cada vez). Solo `[2.3]`, el fix de CORS, `[3.1]` y `[3.2]` ya están subidos.

@@ -9,6 +9,7 @@ import { CloudinaryModule } from './cloudinary/cloudinary.module';
 import { DonationsModule } from './donations/donations.module';
 import { DonationRulesModule } from './donation-rules/donation-rules.module';
 import { FinesModule } from './fines/fines.module';
+import { EventsModule } from './events/events.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { FinesModule } from './fines/fines.module';
     DonationsModule,
     DonationRulesModule,
     FinesModule,
+    EventsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

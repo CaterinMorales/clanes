@@ -1,0 +1,158 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { EventsService } from './events.service';
+import { PrismaService } from '../prisma/prisma.service';
+
+describe('EventsService', () => {
+  let service: EventsService;
+  let prisma: {
+    event: { create: jest.Mock; findUnique: jest.Mock; findMany: jest.Mock };
+    design: { create: jest.Mock };
+  };
+
+  beforeEach(async () => {
+    prisma = {
+      event: {
+        create: jest.fn(),
+        findUnique: jest.fn(),
+        findMany: jest.fn(),
+      },
+      design: { create: jest.fn() },
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [EventsService, { provide: PrismaService, useValue: prisma }],
+    }).compile();
+
+    service = module.get<EventsService>(EventsService);
+  });
+
+  describe('create', () => {
+    const validInput = {
+      nombre: 'Torneo de verano',
+      fechaInicio: '2026-08-01T00:00:00.000Z',
+      fechaFin: '2026-08-15T00:00:00.000Z',
+    };
+
+    it('crea el evento con las fechas correctas', async () => {
+      prisma.event.create.mockResolvedValue({ id: 'event-1', ...validInput });
+
+      const result = await service.create(validInput);
+
+      expect(prisma.event.create).toHaveBeenCalledWith({
+        data: {
+          nombre: 'Torneo de verano',
+          fechaInicio: new Date(validInput.fechaInicio),
+          fechaFin: new Date(validInput.fechaFin),
+        },
+      });
+      expect(result.id).toBe('event-1');
+    });
+
+    it('permite crear un evento sin fechaFin', async () => {
+      prisma.event.create.mockResolvedValue({ id: 'event-1' });
+
+      await service.create({ ...validInput, fechaFin: undefined });
+
+      expect(prisma.event.create).toHaveBeenCalledWith({
+        data: {
+          nombre: 'Torneo de verano',
+          fechaInicio: new Date(validInput.fechaInicio),
+          fechaFin: undefined,
+        },
+      });
+    });
+
+    it('rechaza si el nombre está vacío', async () => {
+      await expect(
+        service.create({ ...validInput, nombre: '  ' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.event.create).not.toHaveBeenCalled();
+    });
+
+    it('rechaza una fechaInicio inválida', async () => {
+      await expect(
+        service.create({ ...validInput, fechaInicio: 'no-es-una-fecha' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.event.create).not.toHaveBeenCalled();
+    });
+
+    it('rechaza una fechaFin inválida', async () => {
+      await expect(
+        service.create({ ...validInput, fechaFin: 'no-es-una-fecha' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.event.create).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si fechaFin es anterior a fechaInicio', async () => {
+      await expect(
+        service.create({
+          ...validInput,
+          fechaInicio: '2026-08-15T00:00:00.000Z',
+          fechaFin: '2026-08-01T00:00:00.000Z',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.event.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createDesign', () => {
+    it('crea el diseño asociado al evento existente', async () => {
+      prisma.event.findUnique.mockResolvedValue({ id: 'event-1' });
+      prisma.design.create.mockResolvedValue({
+        id: 'design-1',
+        eventId: 'event-1',
+        nombre: 'Skin dorado',
+      });
+
+      const result = await service.createDesign('event-1', {
+        nombre: 'Skin dorado',
+      });
+
+      expect(prisma.design.create).toHaveBeenCalledWith({
+        data: { eventId: 'event-1', nombre: 'Skin dorado' },
+      });
+      expect(result.eventId).toBe('event-1');
+    });
+
+    it('rechaza si el evento no existe', async () => {
+      prisma.event.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.createDesign('no-existe', { nombre: 'Skin dorado' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.design.create).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si el nombre del diseño está vacío', async () => {
+      await expect(
+        service.createDesign('event-1', { nombre: '' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.event.findUnique).not.toHaveBeenCalled();
+      expect(prisma.design.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findAll', () => {
+    it('trae los eventos con sus diseños agrupados', async () => {
+      prisma.event.findMany.mockResolvedValue([
+        {
+          id: 'event-1',
+          nombre: 'Torneo de verano',
+          designs: [
+            { id: 'design-1', nombre: 'Skin dorado' },
+            { id: 'design-2', nombre: 'Skin plateado' },
+          ],
+        },
+      ]);
+
+      const result = await service.findAll();
+
+      expect(prisma.event.findMany).toHaveBeenCalledWith({
+        include: { designs: true },
+        orderBy: { fechaInicio: 'desc' },
+      });
+      expect(result[0].designs).toHaveLength(2);
+    });
+  });
+});

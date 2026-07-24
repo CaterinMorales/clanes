@@ -201,7 +201,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** no aplica (schema).
 
 #### [7.2] Alta de eventos y diseños
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** endpoints admin `POST /events` y `POST /events/:id/designs` para crear evento y sus diseños asociados.
 - **Verificación:** crear un evento con 3 diseños los muestra correctamente agrupados bajo ese evento en el listado.
 - **Prueba unitaria:** `events.service.spec.ts` — creación de evento, alta de diseños asociados, validación de que el evento exista antes de agregar diseños.

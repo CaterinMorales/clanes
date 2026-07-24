@@ -8,6 +8,7 @@ import { DonationsPage } from './pages/DonationsPage/DonationsPage';
 import { DonationRulesPage } from './pages/DonationRulesPage/DonationRulesPage';
 import { FinesPage } from './pages/FinesPage/FinesPage';
 import { MyDonationsPage } from './pages/MyDonationsPage/MyDonationsPage';
+import { EventsPage } from './pages/EventsPage/EventsPage';
 import { RequireAuth } from './components/RequireAuth/RequireAuth';
 import { AppLayout } from './components/AppLayout/AppLayout';
 
@@ -82,6 +83,16 @@ function App() {
           <RequireAuth>
             <AppLayout>
               <MyDonationsPage />
+            </AppLayout>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/eventos"
+        element={
+          <RequireAuth>
+            <AppLayout>
+              <EventsPage />
             </AppLayout>
           </RequireAuth>
         }
