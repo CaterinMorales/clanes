@@ -1,8 +1,8 @@
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation } from '@tanstack/react-query';
-import { createShips } from '../../features/ships/api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createShips, fetchMyShips } from '../../features/ships/api';
 import { ApiError } from '../../lib/api';
 import styles from './DeclareShipsPage.module.scss';
 
@@ -18,6 +18,14 @@ const formSchema = z.object({
 type FormValues = z.infer<typeof formSchema>;
 
 export function DeclareShipsPage() {
+  const queryClient = useQueryClient();
+
+  const myShipsQuery = useQuery({
+    queryKey: ['ships-me'],
+    queryFn: fetchMyShips,
+    retry: false,
+  });
+
   const {
     control,
     register,
@@ -32,6 +40,9 @@ export function DeclareShipsPage() {
 
   const mutation = useMutation({
     mutationFn: (values: FormValues) => createShips(values.ships),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['ships-me'] });
+    },
   });
 
   if (mutation.isSuccess) {
@@ -46,10 +57,51 @@ export function DeclareShipsPage() {
     );
   }
 
+  const misBarcos = myShipsQuery.data ?? [];
+
   return (
     <div className={styles.wrapper}>
       <header className={styles.header}>
-        <h1>Declará tu(s) barco(s)</h1>
+        <h1>Mis barcos</h1>
+      </header>
+
+      {myShipsQuery.isSuccess && (
+        <section className={styles.myShipsSection}>
+          {misBarcos.length === 0 ? (
+            <p className={styles.message}>
+              Todavía no declaraste ningún barco.
+            </p>
+          ) : (
+            <div className={styles.shipsGrid}>
+              {misBarcos.map((ship) => (
+                <div key={ship.id} className={styles.shipCard}>
+                  <p className={styles.shipName}>{ship.nombreBarco}</p>
+                  <p className={styles.shipMeta}>
+                    ID de cuenta: {ship.idCuenta}
+                  </p>
+                  <p className={styles.shipMeta}>
+                    Nivel de mapa: {ship.nivelMapa}
+                  </p>
+                  <ul className={styles.shipFlags}>
+                    <li>Full cañones: {ship.fullCanones ? 'Sí' : 'No'}</li>
+                    <li>Full mástiles: {ship.fullMastiles ? 'Sí' : 'No'}</li>
+                    <li>
+                      Full cubiertas oro: {ship.fullCubiertasOro ? 'Sí' : 'No'}
+                    </li>
+                    <li>
+                      Full cubiertas perlas:{' '}
+                      {ship.fullCubiertasPerlas ? 'Sí' : 'No'}
+                    </li>
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      <header className={styles.header}>
+        <h2>Declarar {misBarcos.length > 0 ? 'otro' : 'tu(s)'} barco(s)</h2>
       </header>
 
       <p className={styles.message}>

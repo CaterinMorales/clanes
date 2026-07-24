@@ -9,3 +9,14 @@ export interface Ship {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface MyShip {
+  id: string;
+  idCuenta: string;
+  nombreBarco: string;
+  nivelMapa: number;
+  fullCanones: boolean;
+  fullMastiles: boolean;
+  fullCubiertasOro: boolean;
+  fullCubiertasPerlas: boolean;
+}
