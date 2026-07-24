@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
 import { FinesService } from './fines.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 describe('FinesService', () => {
   let service: FinesService;
@@ -12,6 +13,7 @@ describe('FinesService', () => {
   let tx: {
     donation: { createMany: jest.Mock };
   };
+  let notificationsService: { create: jest.Mock; createMany: jest.Mock };
 
   const fechaFutura = new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString();
   const fechaPasada = new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString();
@@ -36,9 +38,14 @@ describe('FinesService', () => {
         callback(tx),
       ),
     };
+    notificationsService = { create: jest.fn(), createMany: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [FinesService, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        FinesService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: NotificationsService, useValue: notificationsService },
+      ],
     }).compile();
 
     service = module.get<FinesService>(FinesService);
@@ -120,6 +127,28 @@ describe('FinesService', () => {
         select: { id: true },
       });
       expect(result.multasGeneradas).toBe(3);
+    });
+  });
+
+  describe('notificaciones', () => {
+    it('crea una notificación OBLIGACION_GENERADA para cada destinatario', async () => {
+      prisma.user.findMany.mockResolvedValue([
+        { id: 'jugador-1' },
+        { id: 'jugador-2' },
+      ]);
+
+      await service.create(validInput);
+
+      expect(notificationsService.createMany).toHaveBeenCalledWith([
+        expect.objectContaining({
+          userId: 'jugador-1',
+          tipo: 'OBLIGACION_GENERADA',
+        }),
+        expect.objectContaining({
+          userId: 'jugador-2',
+          tipo: 'OBLIGACION_GENERADA',
+        }),
+      ]);
     });
   });
 

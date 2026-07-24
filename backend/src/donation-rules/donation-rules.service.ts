@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NivelCondicion } from '../generated/prisma/enums';
+import { NotificationsService } from '../notifications/notifications.service';
 
 export interface CreateDonationRuleInput {
   monto: number;
@@ -14,7 +15,10 @@ const CONDICIONES_VALIDAS = Object.values(NivelCondicion);
 
 @Injectable()
 export class DonationRulesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   async create(input: CreateDonationRuleInput) {
     this.validate(input);
@@ -24,7 +28,7 @@ export class DonationRulesService {
       input.nivel,
     );
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const rule = await tx.donationRule.create({
         data: {
           monto: input.monto,
@@ -50,6 +54,25 @@ export class DonationRulesService {
 
       return { rule, donacionesGeneradas: jugadoresQueCumplen.length };
     });
+
+    if (jugadoresQueCumplen.length > 0) {
+      await this.notifyObligacionGenerada(
+        jugadoresQueCumplen,
+        input.motivo.trim(),
+      );
+    }
+
+    return result;
+  }
+
+  private async notifyObligacionGenerada(userIds: string[], motivo: string) {
+    await this.notificationsService.createMany(
+      userIds.map((userId) => ({
+        userId,
+        tipo: 'OBLIGACION_GENERADA' as const,
+        mensaje: `Se generó una donación obligatoria pendiente: ${motivo}.`,
+      })),
+    );
   }
 
   /**

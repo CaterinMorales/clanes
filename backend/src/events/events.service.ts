@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 export interface CreateEventInput {
   nombre: string;
@@ -17,7 +18,10 @@ export interface CreateDesignInput {
 
 @Injectable()
 export class EventsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   async create(input: CreateEventInput) {
     const { fechaInicio, fechaFin } = this.validateEvent(input);
@@ -43,12 +47,27 @@ export class EventsService {
       throw new NotFoundException('Evento no encontrado.');
     }
 
-    return this.prisma.design.create({
+    const design = await this.prisma.design.create({
       data: {
         eventId,
         nombre: input.nombre.trim(),
       },
     });
+
+    const jugadores = await this.prisma.user.findMany({
+      where: { estado: 'APROBADO' },
+      select: { id: true },
+    });
+    await this.notificationsService.createMany(
+      jugadores.map((jugador) => ({
+        userId: jugador.id,
+        tipo: 'DISENO_DISPONIBLE' as const,
+        mensaje: `Nuevo diseño disponible: ${design.nombre}.`,
+        referenciaId: design.id,
+      })),
+    );
+
+    return design;
   }
 
   findAll() {

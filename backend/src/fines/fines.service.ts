@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 export interface CreateFineInput {
   monto: number;
@@ -12,14 +13,17 @@ export interface CreateFineInput {
 
 @Injectable()
 export class FinesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   async create(input: CreateFineInput) {
     const fechaLimite = this.validate(input);
 
     const destinatarios = await this.resolveDestinatarios(input);
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       await tx.donation.createMany({
         data: destinatarios.map((userId) => ({
           userId,
@@ -34,6 +38,18 @@ export class FinesService {
 
       return { multasGeneradas: destinatarios.length };
     });
+
+    if (destinatarios.length > 0) {
+      await this.notificationsService.createMany(
+        destinatarios.map((userId) => ({
+          userId,
+          tipo: 'OBLIGACION_GENERADA' as const,
+          mensaje: `Se te aplicó una multa pendiente: ${input.motivo.trim()}.`,
+        })),
+      );
+    }
+
+    return result;
   }
 
   private async resolveDestinatarios(input: CreateFineInput) {

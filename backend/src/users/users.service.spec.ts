@@ -2,12 +2,14 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 describe('UsersService', () => {
   let service: UsersService;
   let prisma: {
     user: { findMany: jest.Mock; findUnique: jest.Mock; update: jest.Mock };
   };
+  let notificationsService: { create: jest.Mock; createMany: jest.Mock };
 
   beforeEach(async () => {
     prisma = {
@@ -17,9 +19,14 @@ describe('UsersService', () => {
         update: jest.fn(),
       },
     };
+    notificationsService = { create: jest.fn(), createMany: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [UsersService, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        UsersService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: NotificationsService, useValue: notificationsService },
+      ],
     }).compile();
 
     service = module.get<UsersService>(UsersService);
@@ -63,6 +70,23 @@ describe('UsersService', () => {
       );
       expect(prisma.user.update).not.toHaveBeenCalled();
     });
+
+    it('crea una notificación INGRESO_APROBADO para el usuario', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+      prisma.user.update.mockResolvedValue({
+        id: 'user-1',
+        estado: 'APROBADO',
+      });
+
+      await service.approve('user-1');
+
+      expect(notificationsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'user-1',
+          tipo: 'INGRESO_APROBADO',
+        }),
+      );
+    });
   });
 
   describe('reject', () => {
@@ -89,6 +113,23 @@ describe('UsersService', () => {
         NotFoundException,
       );
       expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('crea una notificación INGRESO_RECHAZADO para el usuario', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+      prisma.user.update.mockResolvedValue({
+        id: 'user-1',
+        estado: 'RECHAZADO',
+      });
+
+      await service.reject('user-1');
+
+      expect(notificationsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'user-1',
+          tipo: 'INGRESO_RECHAZADO',
+        }),
+      );
     });
   });
 });

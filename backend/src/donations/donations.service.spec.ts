@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { DonationsService } from './donations.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 describe('DonationsService', () => {
   let service: DonationsService;
@@ -14,6 +15,7 @@ describe('DonationsService', () => {
     };
     user: { findUnique: jest.Mock };
   };
+  let notificationsService: { create: jest.Mock; createMany: jest.Mock };
 
   beforeEach(async () => {
     prisma = {
@@ -25,11 +27,13 @@ describe('DonationsService', () => {
       },
       user: { findUnique: jest.fn() },
     };
+    notificationsService = { create: jest.fn(), createMany: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DonationsService,
         { provide: PrismaService, useValue: prisma },
+        { provide: NotificationsService, useValue: notificationsService },
       ],
     }).compile();
 
@@ -336,6 +340,8 @@ describe('DonationsService', () => {
     it('cambia el estado a APROBADA', async () => {
       prisma.donation.findUnique.mockResolvedValue({
         id: 'donation-1',
+        userId: 'user-1',
+        motivo: 'Aporte al evento',
         estado: 'PENDIENTE',
       });
       prisma.donation.update.mockResolvedValue({
@@ -350,6 +356,28 @@ describe('DonationsService', () => {
         data: { estado: 'APROBADA' },
       });
       expect(result.estado).toBe('APROBADA');
+    });
+
+    it('crea una notificación DONACION_APROBADA para el dueño de la donación', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        userId: 'user-1',
+        motivo: 'Aporte al evento',
+        estado: 'PENDIENTE',
+      });
+      prisma.donation.update.mockResolvedValue({
+        id: 'donation-1',
+        estado: 'APROBADA',
+      });
+
+      await service.approve('donation-1');
+
+      expect(notificationsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'user-1',
+          tipo: 'DONACION_APROBADA',
+        }),
+      );
     });
 
     it('lanza NotFoundException si la donación no existe', async () => {
@@ -378,6 +406,8 @@ describe('DonationsService', () => {
     it('cambia el estado a RECHAZADA y persiste motivoRechazo', async () => {
       prisma.donation.findUnique.mockResolvedValue({
         id: 'donation-1',
+        userId: 'user-1',
+        motivo: 'Solicitud voluntaria',
         estado: 'PENDIENTE',
       });
       prisma.donation.update.mockResolvedValue({
@@ -394,6 +424,31 @@ describe('DonationsService', () => {
       });
       expect(result.estado).toBe('RECHAZADA');
       expect(result.motivoRechazo).toBe('Evidencia poco clara');
+    });
+
+    it('crea una notificación DONACION_RECHAZADA con el motivo incluido en el mensaje', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        userId: 'user-1',
+        motivo: 'Solicitud voluntaria',
+        estado: 'PENDIENTE',
+      });
+      prisma.donation.update.mockResolvedValue({
+        id: 'donation-1',
+        estado: 'RECHAZADA',
+        motivoRechazo: 'Evidencia poco clara',
+      });
+
+      await service.reject('donation-1', 'Evidencia poco clara');
+
+      expect(notificationsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'user-1',
+          tipo: 'DONACION_RECHAZADA',
+          mensaje:
+            'Tu donación de Solicitud voluntaria fue rechazada. Motivo: Evidencia poco clara',
+        }),
+      );
     });
 
     it('rechaza sin motivoRechazo', async () => {

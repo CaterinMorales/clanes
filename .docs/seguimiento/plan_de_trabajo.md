@@ -243,7 +243,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** no aplica (schema).
 
 #### [9.2] Generación de notificaciones en los eventos definidos
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** hook/servicio que crea una `Notification` en: aprobación/rechazo de ingreso, aprobación/rechazo de solicitud de donación, creación de regla/multa que afecta al usuario, nuevo diseño disponible.
 - **Verificación:** al rechazar una solicitud de donación de un jugador, aparece una notificación nueva asociada a ese jugador con el motivo incluido en el mensaje.
 - **Prueba unitaria:** `notifications.service.spec.ts` — para cada uno de los 4 disparadores, verificar que se crea exactamente una notificación con el userId y contenido esperado.

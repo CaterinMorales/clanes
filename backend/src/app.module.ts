@@ -12,6 +12,7 @@ import { FinesModule } from './fines/fines.module';
 import { EventsModule } from './events/events.module';
 import { DesignsModule } from './designs/designs.module';
 import { EnemiesModule } from './enemies/enemies.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { EnemiesModule } from './enemies/enemies.module';
     EventsModule,
     DesignsModule,
     EnemiesModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

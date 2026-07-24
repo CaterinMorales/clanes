@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { DonationType, DonationStatus } from '../generated/prisma/enums';
+import { NotificationsService } from '../notifications/notifications.service';
 
 export interface CreateDonationInput {
   userId: string;
@@ -30,7 +31,10 @@ const ESTADOS_VALIDOS = Object.values(DonationStatus);
 
 @Injectable()
 export class DonationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   async createDirect(input: CreateDonationInput) {
     if (!input.userId) {
@@ -143,11 +147,18 @@ export class DonationsService {
   }
 
   async approve(id: string) {
-    await this.ensurePending(id);
-    return this.prisma.donation.update({
+    const existing = await this.ensurePending(id);
+    const donation = await this.prisma.donation.update({
       where: { id },
       data: { estado: 'APROBADA' },
     });
+    await this.notificationsService.create({
+      userId: existing.userId,
+      tipo: 'DONACION_APROBADA',
+      mensaje: `Tu donación de ${existing.motivo} fue aprobada.`,
+      referenciaId: donation.id,
+    });
+    return donation;
   }
 
   async reject(id: string, motivoRechazo: string) {
@@ -156,11 +167,18 @@ export class DonationsService {
         'Debe indicar un motivo para rechazar la solicitud.',
       );
     }
-    await this.ensurePending(id);
-    return this.prisma.donation.update({
+    const existing = await this.ensurePending(id);
+    const donation = await this.prisma.donation.update({
       where: { id },
       data: { estado: 'RECHAZADA', motivoRechazo: motivoRechazo.trim() },
     });
+    await this.notificationsService.create({
+      userId: existing.userId,
+      tipo: 'DONACION_RECHAZADA',
+      mensaje: `Tu donación de ${existing.motivo} fue rechazada. Motivo: ${motivoRechazo.trim()}`,
+      referenciaId: donation.id,
+    });
+    return donation;
   }
 
   private async ensurePending(id: string) {
@@ -173,6 +191,7 @@ export class DonationsService {
         'Solo se pueden aprobar o rechazar solicitudes pendientes.',
       );
     }
+    return donation;
   }
 
   private validateMonto(input: {

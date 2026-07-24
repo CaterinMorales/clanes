@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
 import { DonationRulesService } from './donation-rules.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 describe('DonationRulesService', () => {
   let service: DonationRulesService;
@@ -13,6 +14,7 @@ describe('DonationRulesService', () => {
     donationRule: { create: jest.Mock };
     donation: { createMany: jest.Mock };
   };
+  let notificationsService: { create: jest.Mock; createMany: jest.Mock };
 
   const validInput = {
     monto: 100,
@@ -36,11 +38,13 @@ describe('DonationRulesService', () => {
         callback(tx),
       ),
     };
+    notificationsService = { create: jest.fn(), createMany: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DonationRulesService,
         { provide: PrismaService, useValue: prisma },
+        { provide: NotificationsService, useValue: notificationsService },
       ],
     }).compile();
 
@@ -150,6 +154,35 @@ describe('DonationRulesService', () => {
     await service.create({ ...validInput, condicion: 'IGUAL', nivel: 999 });
 
     expect(tx.donation.createMany).not.toHaveBeenCalled();
+  });
+
+  it('crea una notificación OBLIGACION_GENERADA para cada jugador que califica', async () => {
+    mockShips();
+
+    await service.create({
+      ...validInput,
+      condicion: 'MAYOR_IGUAL',
+      nivel: 20,
+    });
+
+    expect(notificationsService.createMany).toHaveBeenCalledWith([
+      expect.objectContaining({
+        userId: 'jugador-1',
+        tipo: 'OBLIGACION_GENERADA',
+      }),
+      expect.objectContaining({
+        userId: 'jugador-2',
+        tipo: 'OBLIGACION_GENERADA',
+      }),
+    ]);
+  });
+
+  it('no notifica si ningún jugador califica', async () => {
+    mockShips();
+
+    await service.create({ ...validInput, condicion: 'IGUAL', nivel: 999 });
+
+    expect(notificationsService.createMany).not.toHaveBeenCalled();
   });
 
   it('crea la DonationRule con los datos normalizados', async () => {

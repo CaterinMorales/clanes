@@ -2,13 +2,16 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { EventsService } from './events.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 describe('EventsService', () => {
   let service: EventsService;
   let prisma: {
     event: { create: jest.Mock; findUnique: jest.Mock; findMany: jest.Mock };
     design: { create: jest.Mock };
+    user: { findMany: jest.Mock };
   };
+  let notificationsService: { create: jest.Mock; createMany: jest.Mock };
 
   beforeEach(async () => {
     prisma = {
@@ -18,10 +21,16 @@ describe('EventsService', () => {
         findMany: jest.fn(),
       },
       design: { create: jest.fn() },
+      user: { findMany: jest.fn().mockResolvedValue([]) },
     };
+    notificationsService = { create: jest.fn(), createMany: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [EventsService, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        EventsService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: NotificationsService, useValue: notificationsService },
+      ],
     }).compile();
 
     service = module.get<EventsService>(EventsService);
@@ -130,6 +139,36 @@ describe('EventsService', () => {
       ).rejects.toThrow(BadRequestException);
       expect(prisma.event.findUnique).not.toHaveBeenCalled();
       expect(prisma.design.create).not.toHaveBeenCalled();
+    });
+
+    it('crea una notificación DISENO_DISPONIBLE para cada jugador APROBADO', async () => {
+      prisma.event.findUnique.mockResolvedValue({ id: 'event-1' });
+      prisma.design.create.mockResolvedValue({
+        id: 'design-1',
+        eventId: 'event-1',
+        nombre: 'Skin dorado',
+      });
+      prisma.user.findMany.mockResolvedValue([
+        { id: 'jugador-1' },
+        { id: 'jugador-2' },
+      ]);
+
+      await service.createDesign('event-1', { nombre: 'Skin dorado' });
+
+      expect(prisma.user.findMany).toHaveBeenCalledWith({
+        where: { estado: 'APROBADO' },
+        select: { id: true },
+      });
+      expect(notificationsService.createMany).toHaveBeenCalledWith([
+        expect.objectContaining({
+          userId: 'jugador-1',
+          tipo: 'DISENO_DISPONIBLE',
+        }),
+        expect.objectContaining({
+          userId: 'jugador-2',
+          tipo: 'DISENO_DISPONIBLE',
+        }),
+      ]);
     });
   });
 
