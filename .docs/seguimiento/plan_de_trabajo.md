@@ -301,7 +301,7 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 - **Prueba unitaria:** `ships.service.spec.ts` — actualiza `fullCubiertasOro`/`fullCubiertasPerlas` correctamente; caso explícito de jugador recibiendo 403 al intentar el PATCH.
 
 #### [11.2] Ver mis barcos ya declarados en "Mis barcos"
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** hoy `DeclareShipsPage` (`/barcos`) solo muestra el formulario de alta, sin listar los barcos que el usuario ya declaró — un jugador que vuelve a entrar puede pensar que no cargó ningún barco. Nuevo endpoint `GET /ships/me` (mismo patrón sin `RolesGuard` que `GET /donations/me` de `[6.1]` — cualquier usuario ve los suyos) que devuelve los barcos del usuario autenticado con nivel/full cañones/mástiles/cubiertas. En el frontend, la pantalla muestra primero una tabla/lista de los barcos ya declarados (solo lectura — la edición de nivel/checks sigue siendo admin-only vía `PlayersPage`) y debajo el formulario existente para agregar más.
 - **Verificación:** un jugador con barcos ya declarados entra a "Mis barcos" y los ve listados de inmediato, sin necesidad de recargar ni de volver a declarar; uno sin barcos ve la lista vacía y el formulario de alta debajo.
 - **Prueba unitaria:** `ships.service.spec.ts` — `findMine(userId)` filtra estrictamente por el userId del token.
@@ -313,7 +313,7 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 ## Etapa 12 — Eventos y diseños: imagen y filtro de ganadores
 
 #### [12.1] Imagen por diseño
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** agregar `imagenUrl String?` al modelo `Design`. `POST /events/:id/designs` pasa a aceptar `multipart/form-data` con un archivo opcional `imagen` (mismo patrón `FileInterceptor`+`CloudinaryService.uploadImage` ya usado en `POST /donations/request`), subiendo a una carpeta propia en Cloudinary (ej. `clanes/disenos`) y persistiendo la URL. En frontend, el formulario "Agregar diseño" (`EventDesigns.tsx`) gana un input de archivo, y `DesignItem.tsx` muestra la imagen como miniatura clickeable (mismo patrón ya usado en `PendingDonationsReview` para evidencias).
 - **Verificación:** crear un diseño con imagen la muestra correctamente en la tarjeta del evento; crear uno sin imagen no rompe nada (`imagenUrl` null, sin miniatura).
 - **Prueba unitaria:** `events.service.spec.ts` (donde vive `createDesign`) — persiste `imagenUrl` cuando se sube archivo, queda `null` cuando no.
@@ -378,7 +378,13 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 - **Verificación:** como admin, cargar las 4 URLs las refleja de inmediato en la página de inicio con links funcionales; dejar alguna vacía hace que esa red social no se muestre; un jugador ve la página de inicio con los anuncios y las redes sociales, sin poder editarlas.
 - **Prueba unitaria:** `clan-settings.service.spec.ts` — actualiza solo los campos indicados, expone `null`/vacío correctamente cuando no está configurado.
 
-**Definición de hecho de la etapa:** existe una página de inicio con anuncios oficiales del clan y sus redes sociales, editable solo por administradores y visible para todos los jugadores aprobados.
+#### [16.3] Cuenta regresiva de eventos en la página de inicio, con fecha y hora en UTC explícitas al crear el evento
+- **Estado:** [ ] Pendiente
+- **Descripción:** depende de `[16.2]` (la `HomePage` tiene que existir primero). Hoy el formulario de alta de evento (`EventsPage.tsx`, `[7.2]`) solo captura fecha (sin hora — arma `fechaInicio`/`fechaFin` fijando `T00:00:00`/`T23:59:59` del día elegido). Se extiende para capturar fecha **y hora** de inicio y de fin, y se arma el ISO string **explícitamente en UTC** (agregando `Z` al construir la fecha a partir de los inputs, sin dejar que el navegador la interprete en la zona horaria local del admin que está cargando el evento) — así la hora que se guarda es siempre la misma sin importar desde qué zona horaria se cree el evento. Sin cambios de schema en el backend (`fechaInicio`/`fechaFin` ya son `DateTime` completos desde `[7.1]`, no solo fecha); revisar que `EventsService.validateEvent()` siga aceptando el ISO con hora sin problemas (ya debería, usa `new Date(input.fechaInicio)`). En la `HomePage` (`[16.2]`), agregar una cuenta regresiva en vivo (actualizada cada segundo, calculada en el cliente) mostrando el tiempo restante para el inicio del próximo evento (o el tiempo restante hasta el fin, si el evento ya está en curso) — comparando `Date.now()` contra `fechaInicio`/`fechaFin` (ya vienen en UTC desde el backend, sin conversión adicional necesaria).
+- **Verificación:** crear un evento con fecha y hora específica (ej. hoy a las 15:00 UTC) hace que la cuenta regresiva en la página de inicio muestre el tiempo restante correcto, sin importar la zona horaria del navegador de quien la mire; al llegar la hora de inicio, la cuenta regresiva cambia automáticamente a mostrar el tiempo restante hasta el fin del evento.
+- **Prueba unitaria:** no aplica a nivel backend (sin cambios de schema/servicio más allá de los ya cubiertos por `[7.1]`/`[7.2]`); test de componente (Testing Library, patrón ya establecido en `[10.1]`) de la cuenta regresiva, verificando que calcula el tiempo restante correctamente contra una fecha mockeada y que cambia de "inicio" a "fin" al cruzar `fechaInicio`.
+
+**Definición de hecho de la etapa:** existe una página de inicio con anuncios oficiales del clan, sus redes sociales, y una cuenta regresiva en vivo del próximo evento con fecha/hora UTC explícita, editable solo por administradores y visible para todos los jugadores aprobados.
 
 ---
 
@@ -404,4 +410,4 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 | Separación de obligatorias/multas de solicitudes pendientes (v1.1) | Etapa 13 |
 | Notificaciones: marcado masivo como leídas (v1.1) | Etapa 14 |
 | Paginación de tablas (v1.1) | Etapa 15 |
-| Página de inicio: anuncios y redes sociales (v1.1) | Etapa 16 |
+| Página de inicio: anuncios, redes sociales y cuenta regresiva de eventos (v1.1) | Etapa 16 |

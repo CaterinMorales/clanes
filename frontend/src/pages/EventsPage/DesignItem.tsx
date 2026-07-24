@@ -57,7 +57,23 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
   return (
     <li className={styles.designItem}>
       <div className={styles.designHeader}>
-        <span>{design.nombre}</span>
+        <div className={styles.designTitle}>
+          {design.imagenUrl && (
+            <a
+              href={design.imagenUrl}
+              target="_blank"
+              rel="noreferrer"
+              className={styles.designImageLink}
+            >
+              <img
+                src={design.imagenUrl}
+                alt={`Imagen del diseño ${design.nombre}`}
+                className={styles.designImage}
+              />
+            </a>
+          )}
+          <span>{design.nombre}</span>
+        </div>
         <div className={styles.designActions}>
           <button
             type="button"

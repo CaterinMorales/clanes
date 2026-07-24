@@ -14,6 +14,7 @@ export interface CreateEventInput {
 
 export interface CreateDesignInput {
   nombre: string;
+  imagenUrl?: string;
 }
 
 @Injectable()
@@ -51,6 +52,7 @@ export class EventsService {
       data: {
         eventId,
         nombre: input.nombre.trim(),
+        imagenUrl: input.imagenUrl,
       },
     });
 

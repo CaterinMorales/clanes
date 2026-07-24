@@ -157,6 +157,49 @@ describe('ShipsService', () => {
     });
   });
 
+  describe('findMine', () => {
+    it('filtra estrictamente por el userId indicado, sin filtrar por estado del usuario', async () => {
+      prisma.ship.findMany.mockResolvedValue([]);
+
+      await service.findMine('user-1');
+
+      expect(prisma.ship.findMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1' },
+        orderBy: { createdAt: 'asc' },
+      });
+    });
+
+    it('devuelve los barcos del usuario con todos sus campos de estado', async () => {
+      prisma.ship.findMany.mockResolvedValue([
+        {
+          id: 'ship-1',
+          idCuenta: 'cuenta-1',
+          nombre: 'El Halcón',
+          nivelMapa: 12,
+          fullCanones: true,
+          fullMastiles: false,
+          fullCubiertasOro: true,
+          fullCubiertasPerlas: false,
+        },
+      ]);
+
+      const result = await service.findMine('user-1');
+
+      expect(result).toEqual([
+        {
+          id: 'ship-1',
+          idCuenta: 'cuenta-1',
+          nombreBarco: 'El Halcón',
+          nivelMapa: 12,
+          fullCanones: true,
+          fullMastiles: false,
+          fullCubiertasOro: true,
+          fullCubiertasPerlas: false,
+        },
+      ]);
+    });
+  });
+
   describe('updateShip', () => {
     it('actualiza nivelMapa y los checks de un barco existente', async () => {
       prisma.ship.findUnique.mockResolvedValue({ id: 'ship-1' });

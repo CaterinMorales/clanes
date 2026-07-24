@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   Param,
   Patch,
   Post,
@@ -32,6 +33,11 @@ export class ShipsController {
   @Post()
   create(@Req() req: RequestWithUser, @Body() body: CreateShipsBody) {
     return this.shipsService.createMany(req.user.id, body?.ships ?? []);
+  }
+
+  @Get('me')
+  findMine(@Req() req: RequestWithUser) {
+    return this.shipsService.findMine(req.user.id);
   }
 
   @Patch(':id')
