@@ -58,3 +58,18 @@ Cada vez que un agente ejecuta una tarea del plan, debe dejar el proyecto en un 
    - Este archivo se **sobrescribe** en cada actualización: siempre refleja el estado actual, no un historial (para eso está `tareas_realizadas.md`).
 
 Estos tres archivos deben quedar actualizados antes de dar una tarea por terminada, incluso si el usuario no lo pide explícitamente en el mensaje.
+
+## Versionado del proyecto (MVP y versiones futuras)
+
+El proyecto avanza en **versiones**. La primera es el MVP (v1.0), que corresponde a las Etapas 0 a 10 de `seguimiento/plan_de_trabajo.md`. Después del MVP van a salir versiones nuevas con más funcionalidades — el objetivo de esta regla es no perder el registro de qué se hizo en cada una.
+
+**Las etapas de la próxima versión se pueden ir agregando a `plan_de_trabajo.md` antes de que la versión actual esté formalmente cerrada** — no hace falta esperar. Se agregan al final del archivo, **continuando la numeración de etapas** (ej. si el MVP llega hasta la Etapa 10, la siguiente versión arranca en la Etapa 11), bajo un encabezado que identifique a qué versión pertenecen (ej. `## Versión 1.1`), con el mismo formato de tarea de siempre (Estado, Descripción, Verificación, Prueba unitaria). Es normal que el archivo tenga, a la vez, etapas ya cerradas de la versión anterior y etapas en preparación/progreso de la siguiente.
+
+**Ningún agente decide por su cuenta que una versión está cerrada** — eso lo confirma el usuario explícitamente, e indica hasta qué etapa llega esa versión. Cuando el usuario confirma el cierre de una versión, el agente debe:
+
+1. Extraer del `plan_de_trabajo.md` **solo las etapas de la versión que se cierra** (no el archivo completo — puede haber etapas de la próxima versión ya mezcladas ahí) y copiarlas tal cual a `seguimiento/versiones/vX.Y-<nombre-corto>.md`, como snapshot congelado. Ese archivo no se vuelve a editar después de archivado — es un registro histórico.
+2. Agregar una fila en `seguimiento/versiones/README.md` indexando la versión: número, nombre corto, etapas incluidas, fecha de cierre, link al snapshot.
+3. En `plan_de_trabajo.md`, **quitar las etapas ya archivadas** (quedaron guardadas en el snapshot) y dejar solo las etapas de la versión en curso — las que ya estaban en preparación siguen ahí tal cual, sin reescribirlas.
+4. `tareas_realizadas.md` y `siguiente_tarea.md` **no se tocan** por el versionado en sí — siguen funcionando exactamente igual entre versiones (log cronológico continuo y puntero al estado actual, respectivamente), sin importar en qué versión esté el proyecto.
+
+`seguimiento/versiones/` no es parte de la lectura obligatoria de la sección "Instrucciones para agentes" de arriba — es un archivo histórico, se consulta solo si hace falta ver qué incluyó una versión anterior.

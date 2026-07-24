@@ -288,6 +288,100 @@ Formato de cada tarea:
 
 ---
 
+# Versión 1.1 — Mejoras post-MVP
+
+Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de mejoras y funcionalidades nuevas pedidas por el usuario. Continúan la numeración de etapas donde quedó la v1.0 (ver regla de versionado en `.docs/agents.md`).
+
+## Etapa 11 — Barcos: nuevas características y visibilidad propia
+
+#### [11.1] Campo "full cubiertas" (oro/perlas) en barcos, edición admin-only
+- **Estado:** [ ] Pendiente
+- **Descripción:** agregar dos columnas booleanas al modelo `Ship` — `fullCubiertasOro` y `fullCubiertasPerlas` (mismo patrón que `fullCanones`/`fullMastiles`, default `false`). Extender `PATCH /ships/:id` (ya admin-only, sin cambios de guard necesarios) para aceptarlas. En `PlayersPage`, agregar las dos columnas nuevas con el mismo patrón de edición condicional por rol ya usado en full cañones/mástiles (checkbox editable solo si `isAdmin`, texto Sí/No de solo lectura si no). Esta tarea también reafirma con un test explícito que un jugador no puede editar ningún campo de barco vía `PATCH /ships/:id` — el guard (`RolesGuard`+`@Roles(ADMIN)`) ya existe desde `[2.3]`, pero no había un test que lo dejara asentado de forma explícita para los campos de "full".
+- **Verificación:** como admin, tildar "full cubiertas oro"/"full cubiertas perlas" en un barco se refleja al instante en la tabla; como jugador, esos mismos campos aparecen de solo lectura sin controles editables, y un intento directo de `PATCH /ships/:id` con esos campos devuelve 403.
+- **Prueba unitaria:** `ships.service.spec.ts` — actualiza `fullCubiertasOro`/`fullCubiertasPerlas` correctamente; caso explícito de jugador recibiendo 403 al intentar el PATCH.
+
+#### [11.2] Ver mis barcos ya declarados en "Mis barcos"
+- **Estado:** [ ] Pendiente
+- **Descripción:** hoy `DeclareShipsPage` (`/barcos`) solo muestra el formulario de alta, sin listar los barcos que el usuario ya declaró — un jugador que vuelve a entrar puede pensar que no cargó ningún barco. Nuevo endpoint `GET /ships/me` (mismo patrón sin `RolesGuard` que `GET /donations/me` de `[6.1]` — cualquier usuario ve los suyos) que devuelve los barcos del usuario autenticado con nivel/full cañones/mástiles/cubiertas. En el frontend, la pantalla muestra primero una tabla/lista de los barcos ya declarados (solo lectura — la edición de nivel/checks sigue siendo admin-only vía `PlayersPage`) y debajo el formulario existente para agregar más.
+- **Verificación:** un jugador con barcos ya declarados entra a "Mis barcos" y los ve listados de inmediato, sin necesidad de recargar ni de volver a declarar; uno sin barcos ve la lista vacía y el formulario de alta debajo.
+- **Prueba unitaria:** `ships.service.spec.ts` — `findMine(userId)` filtra estrictamente por el userId del token.
+
+**Definición de hecho de la etapa:** los barcos tienen la característica "full cubiertas" (oro/perlas) editable solo por admin, y cualquier jugador puede ver de inmediato los barcos que ya declaró.
+
+---
+
+## Etapa 12 — Eventos y diseños: imagen y filtro de ganadores
+
+#### [12.1] Imagen por diseño
+- **Estado:** [ ] Pendiente
+- **Descripción:** agregar `imagenUrl String?` al modelo `Design`. `POST /events/:id/designs` pasa a aceptar `multipart/form-data` con un archivo opcional `imagen` (mismo patrón `FileInterceptor`+`CloudinaryService.uploadImage` ya usado en `POST /donations/request`), subiendo a una carpeta propia en Cloudinary (ej. `clanes/disenos`) y persistiendo la URL. En frontend, el formulario "Agregar diseño" (`EventDesigns.tsx`) gana un input de archivo, y `DesignItem.tsx` muestra la imagen como miniatura clickeable (mismo patrón ya usado en `PendingDonationsReview` para evidencias).
+- **Verificación:** crear un diseño con imagen la muestra correctamente en la tarjeta del evento; crear uno sin imagen no rompe nada (`imagenUrl` null, sin miniatura).
+- **Prueba unitaria:** `events.service.spec.ts` (donde vive `createDesign`) — persiste `imagenUrl` cuando se sube archivo, queda `null` cuando no.
+
+#### [12.2] Al marcar ganadores, solo mostrar jugadores que aún no ganaron ese diseño
+- **Estado:** [ ] Pendiente
+- **Descripción:** el checklist de "Marcar ganadores" en `DesignItem.tsx` hoy se arma con `fetchPlayers()` (todos los jugadores del clan), sin excluir a quienes ya ganaron ese diseño específico — un admin puede terminar viendo y confundiéndose con jugadores ya premiados. El backend `GET /designs/:id/pending` (de `[7.3]`) ya calcula exactamente "quiénes faltan"; reusar esa misma consulta como fuente de datos del formulario de marcar ganadores, en vez de la lista completa de jugadores.
+- **Verificación:** marcar 2 de 5 jugadores como ganadores de un diseño hace que esos 2 desaparezcan inmediatamente del checklist de "marcar ganadores" del mismo diseño (no solo de la lista de "pendientes").
+- **Prueba unitaria:** no aplica nueva (la lógica de exclusión ya está cubierta por los tests de `[7.3]`); si se justifica, test de componente del checklist filtrado.
+
+**Definición de hecho de la etapa:** los diseños tienen imagen visible, y el flujo de marcar ganadores solo ofrece jugadores que realmente faltan.
+
+---
+
+## Etapa 13 — Donaciones obligatorias y multas: separar de "solicitudes pendientes"
+
+#### [13.1] Las donaciones obligatorias/multas no deben aparecer como solicitud a revisar — deben notificar, no pedir aprobación de evidencia
+- **Estado:** [ ] Pendiente
+- **Descripción:** hoy `GET /donations/pending` (usado por `PendingDonationsReview`, la pantalla de revisión con evidencia) devuelve todas las donaciones en estado `PENDIENTE` sin filtrar por tipo — mezclando ahí las solicitudes reales de jugadores (`OPCIONAL`, con evidencia) con las donaciones `OBLIGATORIA`/`MULTA` generadas automáticamente por reglas/multas (sin evidencia, porque no son un pedido del jugador sino una exigencia impuesta por el clan). Esto es conceptualmente incorrecto: una obligatoria/multa no es algo que un admin deba "revisar y aprobar con evidencia", es una deuda que el sistema ya generó y de la que el jugador ya fue notificado (`OBLIGACION_GENERADA`, `[9.2]`, sin cambios necesarios ahí). Fix: `DonationsService.findPending()` filtra explícitamente `tipo: 'OPCIONAL'` — la pantalla de revisión con evidencia queda exclusivamente para solicitudes reales de jugadores. Para que el admin siga teniendo dónde marcar una obligatoria/multa como pagada cuando corresponda, `DonationsList` (la tabla general con filtros, ya admin-only) gana botones de Aprobar/Rechazar por fila cuando `estado === 'PENDIENTE'` (mismo patrón de `ConfirmDialog` ya usado en `PendingDonationsReview`), independientemente del tipo — así una obligatoria/multa pendiente se resuelve desde ahí, filtrando por tipo+estado.
+- **Verificación:** crear una regla/multa que genera 3 donaciones `OBLIGATORIA`/`PENDIENTE` — esas 3 no aparecen en "Solicitudes pendientes de revisión"; sí aparecen en el listado general de Donaciones filtrando `tipo=OBLIGATORIA&estado=PENDIENTE`, con acciones de aprobar/rechazar disponibles ahí; los jugadores afectados ya tienen (sin cambios) su notificación `OBLIGACION_GENERADA`.
+- **Prueba unitaria:** `donations.service.spec.ts` — `findPending()` filtra estrictamente por `tipo: 'OPCIONAL'` además de `estado: 'PENDIENTE'`.
+
+**Definición de hecho de la etapa:** las obligaciones/multas generadas automáticamente ya no se confunden con solicitudes de evidencia a revisar; el admin las resuelve desde el listado general de donaciones, y el jugador se entera por notificación, no por una "solicitud pendiente" fantasma.
+
+---
+
+## Etapa 14 — Notificaciones: marcar como vistas
+
+#### [14.1] Marcar notificaciones como leídas de forma más robusta (individual y masiva)
+- **Estado:** [ ] Pendiente
+- **Descripción:** el marcado individual como leída ya existe (`PATCH /notifications/:id/read`, `[9.3]`) pero requiere un click por notificación — con el volumen que se puede generar (una notificación por jugador afectado en cada regla/multa/diseño nuevo), conviene: (a) un botón "Marcar todas como leídas" en el panel de notificaciones (nuevo `PATCH /notifications/read-all`, marca `leida: true` en todas las no leídas del usuario autenticado), y (b) confirmar que el conteo del badge y el polling reflejan el estado real sin quedar notificaciones "atascadas" como no leídas después de marcarlas — si al empezar esta tarea se detecta un bug puntual de sincronización, documentarlo acá y corregirlo como parte de la misma tarea.
+- **Verificación:** con 5 notificaciones no leídas, tocar "Marcar todas como leídas" las deja todas en `leida: true` y el badge baja a 0 sin necesidad de recargar la página; volver a generar una notificación nueva la vuelve a mostrar correctamente (el marcado masivo no rompe notificaciones futuras).
+- **Prueba unitaria:** `notifications.service.spec.ts` — `markAllAsRead(userId)` marca únicamente las no leídas de ese usuario, no toca las de otros usuarios ni las ya leídas.
+
+**Definición de hecho de la etapa:** un jugador puede vaciar su bandeja de notificaciones de un solo click, y el contador refleja siempre el estado real.
+
+---
+
+## Etapa 15 — DataTable con paginación
+
+#### [15.1] Paginación en el componente DataTable compartido
+- **Estado:** [ ] Pendiente
+- **Descripción:** `DataTable` (componente estandarizado para toda tabla del sistema, `desiciones.md`) hoy no pagina — cualquier tabla con muchas filas (el caso disparador es "Solicitudes pendientes de aprobación de ingreso", que puede acumularse sin límite) renderiza todas las filas de una. Agregar `getPaginationRowModel` de TanStack Table al componente compartido (controles de página anterior/siguiente + tamaño de página, ej. 20 filas por defecto), beneficiando automáticamente a todas las pantallas que ya usan `DataTable` (jugadores, donaciones, enemigos, historial personal, solicitudes pendientes), no solo a la señalada.
+- **Verificación:** con más de 20 registros en "Solicitudes pendientes de aprobación", la tabla muestra solo la primera página y permite navegar a las siguientes sin romper el buscador global ni el ordenamiento por columna ya existentes.
+- **Prueba unitaria:** no aplica prueba de backend (cambio de UI); test de componente de `DataTable` (Testing Library, patrón ya establecido en `[10.1]`) verificando que con más filas que el tamaño de página, solo se renderiza la cantidad esperada y que el botón "Siguiente" avanza la página.
+
+**Definición de hecho de la etapa:** ninguna tabla del sistema, sin importar cuántos registros acumule, se vuelve inmanejable — todas paginan por el mismo componente compartido.
+
+---
+
+## Etapa 16 — Página de inicio: anuncios oficiales y redes sociales del clan
+
+#### [16.1] Modelo y CRUD de anuncios oficiales
+- **Estado:** [ ] Pendiente
+- **Descripción:** nuevo modelo `Announcement` (id, titulo, contenido, autorId → `User` admin que lo publicó, createdAt, updatedAt). Endpoints con guards mixtos (mismo patrón ya usado en `EnemiesController` — lectura abierta a todos los roles, escritura admin-only): `POST /announcements`, `PATCH /announcements/:id`, `DELETE /announcements/:id` (admin-only) y `GET /announcements` (todos los roles, ordenado por `createdAt desc`).
+- **Verificación:** un admin publica un anuncio y aparece de inmediato en el listado; edita el contenido y se refleja; lo borra y desaparece; un jugador puede ver el listado pero un intento de POST/PATCH/DELETE desde su cuenta es rechazado.
+- **Prueba unitaria:** `announcements.service.spec.ts` — CRUD básico, guard de autorización rechazando escritura desde rol `jugador` (mismo patrón que `enemies.service.spec.ts`).
+
+#### [16.2] Redes sociales del clan (configuración) + página de inicio
+- **Estado:** [ ] Pendiente
+- **Descripción:** nuevo modelo de configuración singleton `ClanSettings` (una sola fila) con `teamspeakUrl`, `discordUrl`, `whatsappUrl`, `youtubeUrl`, todos opcionales (`String?`). Endpoint `GET /clan-settings` (todos los roles) y `PATCH /clan-settings` (admin-only) para editar las 4 URLs. Nueva `HomePage` (ruta `/inicio` o similar — evaluar si conviene que sea la pantalla de aterrizaje por defecto tras el login en vez de la actual, revisando `RoleRedirect`) que muestra el listado de anuncios oficiales (`[16.1]`) y una sección con los links de redes sociales configurados (solo se muestran los que tengan URL cargada). Agregar el link correspondiente al `Sidebar` para ambos roles.
+- **Verificación:** como admin, cargar las 4 URLs las refleja de inmediato en la página de inicio con links funcionales; dejar alguna vacía hace que esa red social no se muestre; un jugador ve la página de inicio con los anuncios y las redes sociales, sin poder editarlas.
+- **Prueba unitaria:** `clan-settings.service.spec.ts` — actualiza solo los campos indicados, expone `null`/vacío correctamente cuando no está configurado.
+
+**Definición de hecho de la etapa:** existe una página de inicio con anuncios oficiales del clan y sus redes sociales, editable solo por administradores y visible para todos los jugadores aprobados.
+
+---
+
 ## Cobertura de funcionalidades
 
 | Funcionalidad (`funcionalidades.md`) | Etapa(s) |
@@ -305,3 +399,9 @@ Formato de cada tarea:
 | 12. Listado de enemigos | Etapa 8 |
 | Notificaciones dentro de la plataforma (`desiciones.md`) | Etapa 9 |
 | Dark/light + responsive + despliegue (`desiciones.md`) | Etapa 10 |
+| Full cubiertas (oro/perlas) + visibilidad de barcos propios (v1.1) | Etapa 11 |
+| Imagen por diseño + filtro de ganadores (v1.1) | Etapa 12 |
+| Separación de obligatorias/multas de solicitudes pendientes (v1.1) | Etapa 13 |
+| Notificaciones: marcado masivo como leídas (v1.1) | Etapa 14 |
+| Paginación de tablas (v1.1) | Etapa 15 |
+| Página de inicio: anuncios y redes sociales (v1.1) | Etapa 16 |
