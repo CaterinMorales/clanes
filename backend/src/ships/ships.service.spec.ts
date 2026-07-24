@@ -130,6 +130,8 @@ describe('ShipsService', () => {
           nivelMapa: 12,
           fullCanones: true,
           fullMastiles: false,
+          fullCubiertasOro: true,
+          fullCubiertasPerlas: false,
         },
       ]);
 
@@ -148,6 +150,8 @@ describe('ShipsService', () => {
           nivelMapa: 12,
           fullCanones: true,
           fullMastiles: false,
+          fullCubiertasOro: true,
+          fullCubiertasPerlas: false,
         },
       ]);
     });
@@ -171,9 +175,42 @@ describe('ShipsService', () => {
 
       expect(prisma.ship.update).toHaveBeenCalledWith({
         where: { id: 'ship-1' },
-        data: { nivelMapa: 20, fullCanones: true, fullMastiles: true },
+        data: {
+          nivelMapa: 20,
+          fullCanones: true,
+          fullMastiles: true,
+          fullCubiertasOro: undefined,
+          fullCubiertasPerlas: undefined,
+        },
       });
       expect(result.nivelMapa).toBe(20);
+    });
+
+    it('actualiza fullCubiertasOro y fullCubiertasPerlas de un barco existente', async () => {
+      prisma.ship.findUnique.mockResolvedValue({ id: 'ship-1' });
+      prisma.ship.update.mockResolvedValue({
+        id: 'ship-1',
+        fullCubiertasOro: true,
+        fullCubiertasPerlas: true,
+      });
+
+      const result = await service.updateShip('ship-1', {
+        fullCubiertasOro: true,
+        fullCubiertasPerlas: true,
+      });
+
+      expect(prisma.ship.update).toHaveBeenCalledWith({
+        where: { id: 'ship-1' },
+        data: {
+          nivelMapa: undefined,
+          fullCanones: undefined,
+          fullMastiles: undefined,
+          fullCubiertasOro: true,
+          fullCubiertasPerlas: true,
+        },
+      });
+      expect(result.fullCubiertasOro).toBe(true);
+      expect(result.fullCubiertasPerlas).toBe(true);
     });
 
     it('lanza NotFoundException si el barco no existe', async () => {

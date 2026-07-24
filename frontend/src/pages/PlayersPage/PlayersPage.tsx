@@ -124,6 +124,48 @@ export function PlayersPage() {
           'No'
         ),
     },
+    {
+      accessorKey: 'fullCubiertasOro',
+      header: 'Full cubiertas oro',
+      cell: ({ row }) =>
+        isAdmin ? (
+          <input
+            type="checkbox"
+            defaultChecked={row.original.fullCubiertasOro}
+            onChange={(event) =>
+              updateMutation.mutate({
+                id: row.original.id,
+                data: { fullCubiertasOro: event.target.checked },
+              })
+            }
+          />
+        ) : row.original.fullCubiertasOro ? (
+          'Sí'
+        ) : (
+          'No'
+        ),
+    },
+    {
+      accessorKey: 'fullCubiertasPerlas',
+      header: 'Full cubiertas perlas',
+      cell: ({ row }) =>
+        isAdmin ? (
+          <input
+            type="checkbox"
+            defaultChecked={row.original.fullCubiertasPerlas}
+            onChange={(event) =>
+              updateMutation.mutate({
+                id: row.original.id,
+                data: { fullCubiertasPerlas: event.target.checked },
+              })
+            }
+          />
+        ) : row.original.fullCubiertasPerlas ? (
+          'Sí'
+        ) : (
+          'No'
+        ),
+    },
   ];
 
   return (

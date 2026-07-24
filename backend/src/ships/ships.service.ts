@@ -14,6 +14,8 @@ export interface UpdateShipInput {
   nivelMapa?: number;
   fullCanones?: boolean;
   fullMastiles?: boolean;
+  fullCubiertasOro?: boolean;
+  fullCubiertasPerlas?: boolean;
 }
 
 @Injectable()
@@ -74,6 +76,8 @@ export class ShipsService {
       nivelMapa: ship.nivelMapa,
       fullCanones: ship.fullCanones,
       fullMastiles: ship.fullMastiles,
+      fullCubiertasOro: ship.fullCubiertasOro,
+      fullCubiertasPerlas: ship.fullCubiertasPerlas,
     }));
   }
 
@@ -89,6 +93,8 @@ export class ShipsService {
         nivelMapa: data.nivelMapa,
         fullCanones: data.fullCanones,
         fullMastiles: data.fullMastiles,
+        fullCubiertasOro: data.fullCubiertasOro,
+        fullCubiertasPerlas: data.fullCubiertasPerlas,
       },
     });
   }

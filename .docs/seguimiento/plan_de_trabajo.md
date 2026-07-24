@@ -295,7 +295,7 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 ## Etapa 11 — Barcos: nuevas características y visibilidad propia
 
 #### [11.1] Campo "full cubiertas" (oro/perlas) en barcos, edición admin-only
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** agregar dos columnas booleanas al modelo `Ship` — `fullCubiertasOro` y `fullCubiertasPerlas` (mismo patrón que `fullCanones`/`fullMastiles`, default `false`). Extender `PATCH /ships/:id` (ya admin-only, sin cambios de guard necesarios) para aceptarlas. En `PlayersPage`, agregar las dos columnas nuevas con el mismo patrón de edición condicional por rol ya usado en full cañones/mástiles (checkbox editable solo si `isAdmin`, texto Sí/No de solo lectura si no). Esta tarea también reafirma con un test explícito que un jugador no puede editar ningún campo de barco vía `PATCH /ships/:id` — el guard (`RolesGuard`+`@Roles(ADMIN)`) ya existe desde `[2.3]`, pero no había un test que lo dejara asentado de forma explícita para los campos de "full".
 - **Verificación:** como admin, tildar "full cubiertas oro"/"full cubiertas perlas" en un barco se refleja al instante en la tabla; como jugador, esos mismos campos aparecen de solo lectura sin controles editables, y un intento directo de `PATCH /ships/:id` con esos campos devuelve 403.
 - **Prueba unitaria:** `ships.service.spec.ts` — actualiza `fullCubiertasOro`/`fullCubiertasPerlas` correctamente; caso explícito de jugador recibiendo 403 al intentar el PATCH.

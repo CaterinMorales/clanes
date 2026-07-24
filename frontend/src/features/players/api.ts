@@ -5,6 +5,8 @@ export interface UpdateShipInput {
   nivelMapa?: number;
   fullCanones?: boolean;
   fullMastiles?: boolean;
+  fullCubiertasOro?: boolean;
+  fullCubiertasPerlas?: boolean;
 }
 
 export function fetchPlayers() {
