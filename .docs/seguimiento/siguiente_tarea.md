@@ -1,32 +1,51 @@
-## Próxima tarea: [13.1] Las donaciones obligatorias/multas no deben aparecer como solicitud a revisar — deben notificar, no pedir aprobación de evidencia
+## Próxima tarea: [12.3] Ver quiénes ya ganaron cada diseño
 
-**Descripción (de `plan_de_trabajo.md`):** hoy `GET /donations/pending` (usado por `PendingDonationsReview`, la pantalla de revisión con evidencia) devuelve todas las donaciones en estado `PENDIENTE` sin filtrar por tipo — mezclando ahí las solicitudes reales de jugadores (`OPCIONAL`, con evidencia) con las donaciones `OBLIGATORIA`/`MULTA` generadas automáticamente por reglas/multas (sin evidencia, porque no son un pedido del jugador sino una exigencia impuesta por el clan). Esto es conceptualmente incorrecto: una obligatoria/multa no es algo que un admin deba "revisar y aprobar con evidencia", es una deuda que el sistema ya generó y de la que el jugador ya fue notificado (`OBLIGACION_GENERADA`, `[9.2]`, sin cambios necesarios ahí). Fix: `DonationsService.findPending()` filtra explícitamente `tipo: 'OPCIONAL'` — la pantalla de revisión con evidencia queda exclusivamente para solicitudes reales de jugadores. Para que el admin siga teniendo dónde marcar una obligatoria/multa como pagada cuando corresponda, `DonationsList` (la tabla general con filtros, ya admin-only) gana botones de Aprobar/Rechazar por fila cuando `estado === 'PENDIENTE'` (mismo patrón de `ConfirmDialog` ya usado en `PendingDonationsReview`), independientemente del tipo.
+**Descripción (de `plan_de_trabajo.md`):** hoy solo existe la vista de quiénes **faltan** ganar un diseño (`GET /designs/:id/pending`, `[7.3]`/`[12.2]`) — falta la vista complementaria de quiénes **ya lo ganaron**. Nuevo endpoint `GET /designs/:id/winners` (mismo patrón de guards que `GET /designs/:id/pending` — accesible a todos los roles aprobados, no solo admin) que devuelve los jugadores que ya ganaron ese diseño, identificados por nombre de barco (no el nombre real del jugador, regla de privacidad ya aplicada desde `[10.4]`) — reusa el mismo patrón de "primer barco del usuario" ya usado en `DonationsService.findAll()`/`findPending()` para armar el identificador a partir de `DesignWinner` + `User.ships`. En el frontend, `DesignItem.tsx` gana un botón "Ver ganadores" (mismo patrón toggle que "Ver pendientes", con su propia query independiente).
 
-**Verificación esperada:** crear una regla/multa que genera 3 donaciones `OBLIGATORIA`/`PENDIENTE` — esas 3 no aparecen en "Solicitudes pendientes de revisión"; sí aparecen en el listado general de Donaciones filtrando `tipo=OBLIGATORIA&estado=PENDIENTE`, con acciones de aprobar/rechazar disponibles ahí; los jugadores afectados ya tienen (sin cambios) su notificación `OBLIGACION_GENERADA`.
+**Verificación esperada:** marcar 2 de 5 jugadores como ganadores de un diseño hace que esos 2 aparezcan de inmediato en "Ver ganadores" (sin recargar), mientras que en "Ver pendientes" siguen apareciendo únicamente los 3 restantes.
 
-**Prueba unitaria:** `donations.service.spec.ts` — `findPending()` filtra estrictamente por `tipo: 'OPCIONAL'` además de `estado: 'PENDIENTE'`.
+**Prueba unitaria:** `designs.service.spec.ts` — `findWinners(designId)` devuelve exactamente los jugadores marcados como `DesignWinner` de ese diseño, con su `nombreBarco` correspondiente; devuelve lista vacía si todavía nadie ganó.
 
-**Definición de hecho de la Etapa 13** (se cierra con esta tarea): las obligaciones/multas generadas automáticamente ya no se confunden con solicitudes de evidencia a revisar; el admin las resuelve desde el listado general de donaciones, y el jugador se entera por notificación, no por una "solicitud pendiente" fantasma.
+**Nota**: esta tarea se agregó a la Etapa 12 después de que esa etapa ya se había dado por cerrada (`[12.1]`/`[12.2]` completas) — se reabrió porque el pedido está directamente relacionado con lo que la etapa ya cubre (eventos/diseños/ganadores). No afecta el cierre de versión ya logrado hasta ahora.
 
 ### Estado actual del backend
 
-- `DonationsService.findPending()` hoy es un wrapper de una línea: `return this.findAll({ estado: 'PENDIENTE' })`. Cambiar a `return this.findAll({ estado: 'PENDIENTE', tipo: 'OPCIONAL' })` — revisar que `findAll()` (que ya valida `tipo`/`estado` contra los enums válidos) acepte ambos filtros combinados sin problema, ya lo hace desde `[3.6]` (`?tipo=&estado=`).
-- **Sin cambios necesarios** en `DonationRulesService`/`FinesService` (siguen generando `OBLIGATORIA`/`MULTA` en `PENDIENTE` con notificación `OBLIGACION_GENERADA`, eso ya está bien) ni en `DonationsService.approve()`/`reject()` (siguen funcionando igual sobre cualquier `Donation` por `id`, sin importar el tipo — el cambio es solo qué aparece en el LISTADO de pendientes de revisión).
-- `DonationsController` no necesita cambios de rutas — `GET /donations/pending` sigue existiendo igual, solo cambia el filtro interno del service.
+- `DesignsService` (`backend/src/designs/designs.service.ts`) ya tiene `findPending(designId)` como referencia exacta de patrón — usa `Promise.all` para traer `designWinner.findMany` + `ship.findMany`, y arma un `Map` por `userId` con el nivel más alto. Para `findWinners`, el enfoque es más simple ya que no hay que calcular "el que falta" ni "nivel más alto por barco" — alcanza con:
+  ```ts
+  async findWinners(designId: string) {
+    await this.ensureDesignExists(designId);
+    const winners = await this.prisma.designWinner.findMany({
+      where: { designId },
+      include: {
+        user: {
+          select: {
+            ships: { orderBy: { createdAt: 'asc' }, take: 1, select: { nombre: true } },
+          },
+        },
+      },
+    });
+    return winners.map((w) => ({
+      userId: w.userId,
+      nombreBarco: w.user.ships[0]?.nombre ?? '—',
+    }));
+  }
+  ```
+  (mismo patrón de "primer barco por `createdAt` asc" ya usado en `DonationsService.findAll()` desde `[13.1]`/antes).
+- `ensureDesignExists` ya es un método privado reusable en `DesignsService` — no duplicar esa validación.
+- `DesignsController` (`backend/src/designs/designs.controller.ts`) gana `@Get(':id/winners')` sin `RolesGuard` (mismo nivel de acceso que `findPending`, todos los roles aprobados) — cuidado con el orden de rutas: ya existe `@Get(':id/pending')`, agregar `@Get(':id/winners')` como ruta hermana, sin conflicto.
 
 ### Estado actual del frontend
 
-- `PendingDonationsReview.tsx` (`frontend/src/pages/DonationsPage/PendingDonationsReview.tsx`) no necesita cambios de código — al filtrar el backend por `tipo: OPCIONAL`, esta pantalla automáticamente deja de mostrar obligatorias/multas sin que haga falta tocar el componente. Sí conviene revisar el texto del `<h2>`/mensaje de esta sección para que quede claro que es específicamente para solicitudes con evidencia (ej. "Solicitudes de jugadores pendientes de revisión"), ya que ahora es más preciso que antes.
-- `DonationsList.tsx` (`frontend/src/pages/DonationsPage/DonationsList.tsx`) gana una columna de acciones (Aprobar/Rechazar) cuando `estado === 'PENDIENTE'`, visible solo para admin (ya es una pantalla admin-only) — mismo patrón de `ConfirmDialog` que `PendingDonationsReview.tsx` ya usa para aprobar (`ConfirmDialog` directo) y rechazar (input de motivo + `ConfirmDialog`, deshabilitado hasta que el motivo no esté vacío). Reusar `approveDonation`/`rejectDonation` de `features/donations/api.ts` (ya existen, sin cambios). Al aprobar/rechazar, invalidar `['donations', tipo, estado]` (la query key de `DonationsList`, con los filtros actuales) para que la fila desaparezca/actualice sin recargar.
-- **Cuidado**: `DonationsList` usa `DataTable` con columnas vía `ColumnDef<DonationRow, unknown>[]` — agregar la columna de acciones como una columna extra al array, similar a como `EnemiesPage.tsx` agrega su columna de "Acciones" condicionalmente según `isAdmin` (aunque acá `DonationsList` ya es 100% admin-only, no hace falta la condición, pero sí revisar el patrón de columna con `cell` custom que no depende de `accessorKey`).
+- `features/events/api.ts` gana `fetchDesignWinners(designId)` → `GET /designs/${designId}/winners`, reusando el tipo `PendingPlayer` ya existente (mismo shape `{ userId, nombreBarco, nivelMapa? }` — revisar si conviene reusarlo tal cual aunque `winners` no tenga `nivelMapa`, o crear un tipo separado `DesignWinnerRow` sin ese campo; usar criterio, probablemente más limpio un tipo nuevo sin `nivelMapa` ya que no aplica a esta lista).
+- `DesignItem.tsx` (`frontend/src/pages/EventsPage/DesignItem.tsx`) — agregar un tercer estado `showWinners` (además de `showPending`/`showWinnersForm`, nombres ya parecidos, cuidado de no confundir "ver ganadores" con "marcar ganadores" al elegir el nombre de la variable — sugerido `showWinnersList` para diferenciar de `showWinnersForm`), con su propia query `winnersListQuery` (`queryKey: ['design-winners', design.id]`, `queryFn: () => fetchDesignWinners(design.id)`, `enabled: showWinnersList`), y un botón "Ver ganadores" junto a los otros dos en `designActions`. Al confirmar el marcado de ganadores (`mutation.onSuccess` ya existente), invalidar también `['design-winners', design.id]` además de `['design-pending', design.id]` para que la lista de ganadores se actualice en el momento si está visible.
 
 ### Pendientes/dudas heredadas (no bloquean esta tarea, pero son relevantes)
 
-- **El bug del lockfile (`@emnapi/core`/`@emnapi/runtime`) reapareció sin causa clara en `[12.1]`** — si vuelve a aparecer al hacer `docker build` (esta tarea SÍ toca `backend/`, así que aplica la regla `--no-cache`), aplicar el mismo fix de siempre sin perder tiempo re-investigando: regenerar ambos lockfiles desde un contenedor Linux (`docker run -v ... node:22-slim npm install`), verificar con `npm ci`, restaurar `node_modules` local con `npm ci` (nunca `npm install` en Windows).
-- **Regla de `agents.md` (deploy):** esta tarea toca `backend/` (service, sin schema) — antes de pushear, `docker build --no-cache -t <temp> .` desde la raíz del repo y confirmar arranque real contra DB. Después de pushear, confirmar el deploy real en Railway.
-- **Docker Desktop / Postgres local**: verificar que sigan corriendo (`clanes-postgres` healthy) antes de empezar — si Docker Desktop se cerró, reiniciarlo primero.
-- **Servidores de desarrollo locales**: al cierre de `[12.2]`, backend corriendo en `node dist/main` (no `--watch`, por la carrera de compilación ya documentada) y frontend en Vite, ambos respondiendo `200`. Esta tarea toca `backend/`, así que hace falta reconstruir (`npx nest build` limpio, matando el proceso viejo primero) y reiniciar `node dist/main` para que el backend local refleje el cambio.
-- **`psql` no está en el PATH de este entorno local:** usar el script `node -e` + paquete `pg` para verificación ad-hoc contra la DB local; para producción, `DATABASE_PUBLIC_URL` (proxy externo, obtenido vía `railway variables --service Postgres --kv`).
+- **El bug del lockfile (`@emnapi/core`/`@emnapi/runtime`) es intermitente** — no reapareció en `[13.1]`, pero tampoco se sabe la causa raíz. Si vuelve a aparecer al hacer `docker build` (esta tarea SÍ toca `backend/`), aplicar el fix de siempre sin re-investigar: regenerar ambos lockfiles desde un contenedor Linux.
+- **Regla de `agents.md` (deploy):** esta tarea toca `backend/` (controller + service, sin schema) — antes de pushear, `docker build --no-cache -t <temp> .` desde la raíz del repo y confirmar arranque real contra DB. Después de pushear, confirmar el deploy real en Railway.
+- **Docker Desktop / Postgres local**: verificar que sigan corriendo (`clanes-postgres` healthy) antes de empezar.
+- **Servidores de desarrollo locales**: al cierre de `[13.1]`, backend corriendo en `node dist/main` (no `--watch`) y frontend en Vite, ambos respondiendo `200`. Esta tarea toca `backend/`, así que hace falta reconstruir y reiniciar `node dist/main`.
+- **`psql` no está en el PATH de este entorno local:** usar el script `node -e` + paquete `pg` para verificación ad-hoc; para producción, `DATABASE_PUBLIC_URL`.
 - **Generar un JWT de prueba sin pasar por el login real de Google:** `node -e` con el paquete `jsonwebtoken`, firmando `{ sub: '<userId>' }` con el `JWT_SECRET` correspondiente (local: ver `backend/.env`; producción: `clan701jwt`).
-- **Nueva tarea agregada al plan por pedido explícito de la usuaria, todavía no implementada**: `[16.3]` (cuenta regresiva de eventos en la página de inicio, con hora UTC explícita al crear eventos) — depende de `[16.2]` (que tampoco existe todavía). No es urgente, pero tenerla presente al llegar a la Etapa 16.
-- **Pendiente de commit/push:** confirmar con la usuaria antes de subir cualquier cambio (regla de `agents.md`, autorización explícita cada vez). `[11.1]`, `[11.2]`, `[12.1]` y `[12.2]` siguen sin commitear al cierre de esta tarea.
+- **Después de `[12.3]`, la siguiente tarea en orden numérico del plan es `[14.1]`** (marcar todas las notificaciones como leídas) — Etapa 13 ya está cerrada.
+- **Pendiente de commit/push:** confirmar con la usuaria antes de subir cualquier cambio (regla de `agents.md`, autorización explícita cada vez). `[11.1]`, `[11.2]`, `[12.1]`, `[12.2]` y `[13.1]` siguen sin commitear al cierre de esta tarea.

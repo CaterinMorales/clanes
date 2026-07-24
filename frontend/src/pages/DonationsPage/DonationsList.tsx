@@ -1,32 +1,24 @@
 import { useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import { useQuery } from '@tanstack/react-query';
-import { fetchDonations } from '../../features/donations/api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  approveDonation,
+  fetchDonations,
+  rejectDonation,
+} from '../../features/donations/api';
 import type { DonationRow, DonationType, DonationStatus } from '../../types/donation';
 import { DataTable } from '../../components/DataTable/DataTable';
+import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
 import styles from './DonationsPage.module.scss';
 
 const TIPOS: DonationType[] = ['OPCIONAL', 'OBLIGATORIA', 'MULTA'];
 const ESTADOS: DonationStatus[] = ['PENDIENTE', 'APROBADA', 'RECHAZADA'];
 
-const columns: ColumnDef<DonationRow, unknown>[] = [
-  { accessorKey: 'barco', header: 'Barco' },
-  { accessorKey: 'monto', header: 'Monto' },
-  { accessorKey: 'moneda', header: 'Moneda' },
-  {
-    accessorKey: 'fecha',
-    header: 'Fecha',
-    cell: ({ getValue }) =>
-      new Date(getValue<string>()).toLocaleDateString('es-AR'),
-  },
-  { accessorKey: 'motivo', header: 'Motivo' },
-  { accessorKey: 'tipo', header: 'Tipo' },
-  { accessorKey: 'estado', header: 'Estado' },
-];
-
 export function DonationsList() {
+  const queryClient = useQueryClient();
   const [tipo, setTipo] = useState<DonationType | ''>('');
   const [estado, setEstado] = useState<DonationStatus | ''>('');
+  const [motivos, setMotivos] = useState<Record<string, string>>({});
 
   const donationsQuery = useQuery({
     queryKey: ['donations', tipo, estado],
@@ -37,6 +29,85 @@ export function DonationsList() {
       }),
     retry: false,
   });
+
+  function invalidate() {
+    void queryClient.invalidateQueries({ queryKey: ['donations'] });
+    void queryClient.invalidateQueries({ queryKey: ['donations-pending'] });
+  }
+
+  const approveMutation = useMutation({
+    mutationFn: approveDonation,
+    onSuccess: invalidate,
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: ({ id, motivo }: { id: string; motivo: string }) =>
+      rejectDonation(id, motivo),
+    onSuccess: invalidate,
+  });
+
+  const columns: ColumnDef<DonationRow, unknown>[] = [
+    { accessorKey: 'barco', header: 'Barco' },
+    { accessorKey: 'monto', header: 'Monto' },
+    { accessorKey: 'moneda', header: 'Moneda' },
+    {
+      accessorKey: 'fecha',
+      header: 'Fecha',
+      cell: ({ getValue }) =>
+        new Date(getValue<string>()).toLocaleDateString('es-AR'),
+    },
+    { accessorKey: 'motivo', header: 'Motivo' },
+    { accessorKey: 'tipo', header: 'Tipo' },
+    { accessorKey: 'estado', header: 'Estado' },
+    {
+      id: 'acciones',
+      header: 'Acciones',
+      cell: ({ row }) => {
+        const donation = row.original;
+        if (donation.estado !== 'PENDIENTE') {
+          return null;
+        }
+        const motivo = motivos[donation.id] ?? '';
+        return (
+          <div className={styles.reviewActions}>
+            <ConfirmDialog
+              trigger={<button type="button">Aprobar</button>}
+              title="Aprobar donación"
+              description={`¿Confirmás aprobar esta donación de ${donation.barco}?`}
+              confirmLabel="Aprobar"
+              onConfirm={() => approveMutation.mutate(donation.id)}
+            />
+            <input
+              type="text"
+              placeholder="Motivo del rechazo…"
+              value={motivo}
+              className={styles.reviewMotivoInput}
+              onChange={(event) =>
+                setMotivos((prev) => ({
+                  ...prev,
+                  [donation.id]: event.target.value,
+                }))
+              }
+            />
+            <ConfirmDialog
+              trigger={
+                <button type="button" disabled={!motivo.trim()}>
+                  Rechazar
+                </button>
+              }
+              title="Rechazar donación"
+              description={`¿Confirmás rechazar esta donación de ${donation.barco}? Motivo: "${motivo}"`}
+              confirmLabel="Rechazar"
+              variant="danger"
+              onConfirm={() =>
+                rejectMutation.mutate({ id: donation.id, motivo })
+              }
+            />
+          </div>
+        );
+      },
+    },
+  ];
 
   return (
     <div className={styles.listSection}>

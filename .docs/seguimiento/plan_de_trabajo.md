@@ -337,7 +337,7 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 ## Etapa 13 — Donaciones obligatorias y multas: separar de "solicitudes pendientes"
 
 #### [13.1] Las donaciones obligatorias/multas no deben aparecer como solicitud a revisar — deben notificar, no pedir aprobación de evidencia
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** hoy `GET /donations/pending` (usado por `PendingDonationsReview`, la pantalla de revisión con evidencia) devuelve todas las donaciones en estado `PENDIENTE` sin filtrar por tipo — mezclando ahí las solicitudes reales de jugadores (`OPCIONAL`, con evidencia) con las donaciones `OBLIGATORIA`/`MULTA` generadas automáticamente por reglas/multas (sin evidencia, porque no son un pedido del jugador sino una exigencia impuesta por el clan). Esto es conceptualmente incorrecto: una obligatoria/multa no es algo que un admin deba "revisar y aprobar con evidencia", es una deuda que el sistema ya generó y de la que el jugador ya fue notificado (`OBLIGACION_GENERADA`, `[9.2]`, sin cambios necesarios ahí). Fix: `DonationsService.findPending()` filtra explícitamente `tipo: 'OPCIONAL'` — la pantalla de revisión con evidencia queda exclusivamente para solicitudes reales de jugadores. Para que el admin siga teniendo dónde marcar una obligatoria/multa como pagada cuando corresponda, `DonationsList` (la tabla general con filtros, ya admin-only) gana botones de Aprobar/Rechazar por fila cuando `estado === 'PENDIENTE'` (mismo patrón de `ConfirmDialog` ya usado en `PendingDonationsReview`), independientemente del tipo — así una obligatoria/multa pendiente se resuelve desde ahí, filtrando por tipo+estado.
 - **Verificación:** crear una regla/multa que genera 3 donaciones `OBLIGATORIA`/`PENDIENTE` — esas 3 no aparecen en "Solicitudes pendientes de revisión"; sí aparecen en el listado general de Donaciones filtrando `tipo=OBLIGATORIA&estado=PENDIENTE`, con acciones de aprobar/rechazar disponibles ahí; los jugadores afectados ya tienen (sin cambios) su notificación `OBLIGACION_GENERADA`.
 - **Prueba unitaria:** `donations.service.spec.ts` — `findPending()` filtra estrictamente por `tipo: 'OPCIONAL'` además de `estado: 'PENDIENTE'`.
@@ -394,6 +394,24 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 
 ---
 
+## Etapa 17 — Seguimiento y pago de donaciones obligatorias generadas por reglas
+
+#### [17.1] Vincular las donaciones generadas con la regla que las creó + tabla de reglas con estado de pago
+- **Estado:** [ ] Pendiente
+- **Descripción:** hoy `DonationRulesService.create()` genera las `Donation` tipo `OBLIGATORIA` pero no queda ningún vínculo hacia la `DonationRule` que las generó — no hay forma de responder "¿quiénes ya pagaron la regla X?". Se agrega `donationRuleId String?` al modelo `Donation` (relación opcional a `DonationRule`, nullable porque las donaciones `OPCIONAL`/`MULTA`/las de alta directa no vienen de una regla) y se setea al crear las donaciones dentro del mismo `$transaction` de `DonationRulesService.create()`. Nuevo endpoint `GET /donation-rules` (admin-only, mismo patrón de guards que el resto de pantallas de gestión) que lista todas las reglas ya creadas con un resumen del estado de pago: cantidad de donaciones generadas, cuántas ya están `APROBADA`, cuántas siguen `PENDIENTE` (agregación vía `groupBy`/`count` sobre `Donation` filtrando por `donationRuleId`). En el frontend, `DonationRulesPage` (`[5.2]`) gana una tabla (`DataTable`, debajo del formulario de alta) listando las reglas con esas columnas de resumen.
+- **Verificación:** crear una regla que genera 3 donaciones, aprobar 1 de ellas — la tabla de reglas muestra para esa regla "3 generadas, 1 aprobada, 2 pendientes"; crear una segunda regla sin que nadie la pague todavía muestra "N generadas, 0 aprobadas, N pendientes".
+- **Prueba unitaria:** `donation-rules.service.spec.ts` — `create()` persiste `donationRuleId` en cada donación generada; `findAll()` (o el método nuevo de listado con resumen) cuenta correctamente aprobadas/pendientes por regla, incluyendo el caso de una regla sin ninguna donación generada (nadie calificaba).
+
+#### [17.2] Los jugadores pueden subir evidencia para saldar una donación obligatoria pendiente
+- **Estado:** [ ] Pendiente
+- **Descripción:** desde `[13.1]`, las donaciones `OBLIGATORIA`/`MULTA` generadas por reglas/multas ya no aparecen en la cola de revisión de evidencia del admin (correcto, porque nacen sin evidencia) — pero falta la otra mitad del flujo: el jugador tiene que poder, en algún momento, subir una imagen probando que efectivamente donó, para que esa obligación pase a poder ser aprobada. Nuevo endpoint `PATCH /donations/:id/evidencia` (jugador, `multipart/form-data`, mismo patrón `FileInterceptor`+`CloudinaryService.uploadImage` ya usado en `POST /donations/request`) que **solo** permite subir evidencia a una donación propia (`userId` del token debe coincidir), en estado `PENDIENTE` y sin `evidenciaUrl` ya cargada. **Se reconsidera el filtro de `DonationsService.findPending()` de `[13.1]`**: en vez de filtrar por `tipo: 'OPCIONAL'`, pasa a filtrar por `evidenciaUrl: { not: null }` (combinado con `estado: 'PENDIENTE'`) — así, una obligatoria/multa que todavía no tiene evidencia sigue sin aparecer en la cola de revisión (igual que ahora), pero en cuanto el jugador le sube una imagen, automáticamente pasa a aparecer ahí para que el admin la apruebe o rechace, con el mismo flujo ya existente. En el frontend, "Mi historial de donaciones" (`MyDonationsPage`, `[6.1]`) separa visualmente las donaciones del jugador en "Ya aprobadas" y "Pendientes" (con un input de subir evidencia en las pendientes que todavía no la tienen).
+- **Verificación:** un jugador con una `OBLIGATORIA` `PENDIENTE` (sin evidencia) sube una imagen — la donación pasa a tener `evidenciaUrl` y aparece de inmediato en la cola de revisión del admin (`GET /donations/pending`); el admin la aprueba y el jugador la ve reflejada como aprobada en su propio historial; un jugador no puede subir evidencia a una donación que no es suya (403/404, a definir con criterio) ni a una que ya tiene evidencia cargada.
+- **Prueba unitaria:** `donations.service.spec.ts` — nuevo método de subida de evidencia valida que la donación sea del usuario autenticado, que esté `PENDIENTE`, y que no tenga evidencia ya cargada; `findPending()` ahora filtra por `evidenciaUrl: { not: null }` en vez de `tipo: 'OPCIONAL'` (actualiza los tests ya existentes de `[13.1]` para reflejar el nuevo criterio).
+
+**Definición de hecho de la etapa:** un admin puede ver de un vistazo qué reglas de donación creó y quiénes ya pagaron cada una; un jugador puede ver sus obligaciones pendientes y subir evidencia de pago para que el ciclo de aprobación se complete igual que con las solicitudes voluntarias.
+
+---
+
 ## Cobertura de funcionalidades
 
 | Funcionalidad (`funcionalidades.md`) | Etapa(s) |
@@ -417,3 +435,4 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 | Notificaciones: marcado masivo como leídas (v1.1) | Etapa 14 |
 | Paginación de tablas (v1.1) | Etapa 15 |
 | Página de inicio: anuncios, redes sociales y cuenta regresiva de eventos (v1.1) | Etapa 16 |
+| Tabla de reglas de donación con estado de pago + evidencia para obligatorias (v1.1) | Etapa 17 |
