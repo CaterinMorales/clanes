@@ -249,7 +249,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** `notifications.service.spec.ts` — para cada uno de los 4 disparadores, verificar que se crea exactamente una notificación con el userId y contenido esperado.
 
 #### [9.3] Endpoint de notificaciones + polling en frontend
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** `GET /notifications/me` (con filtro de no leídas) y `PATCH /notifications/:id/read`; en frontend, TanStack Query con `refetchInterval` y badge de contador.
 - **Verificación:** generar una notificación y, sin recargar la página, verla aparecer en el badge dentro del intervalo de polling configurado; marcarla como leída la quita del contador.
 - **Prueba unitaria:** `notifications.service.spec.ts` — filtro de no leídas retorna el subconjunto correcto; marcar como leída persiste el cambio y no vuelve a contarla.

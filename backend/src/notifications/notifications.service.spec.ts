@@ -1,11 +1,18 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { NotFoundException } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 describe('NotificationsService', () => {
   let service: NotificationsService;
   let prisma: {
-    notification: { create: jest.Mock; createMany: jest.Mock };
+    notification: {
+      create: jest.Mock;
+      createMany: jest.Mock;
+      findMany: jest.Mock;
+      findUnique: jest.Mock;
+      update: jest.Mock;
+    };
   };
 
   beforeEach(async () => {
@@ -13,6 +20,9 @@ describe('NotificationsService', () => {
       notification: {
         create: jest.fn(),
         createMany: jest.fn(),
+        findMany: jest.fn(),
+        findUnique: jest.fn(),
+        update: jest.fn(),
       },
     };
 
@@ -100,6 +110,100 @@ describe('NotificationsService', () => {
 
       expect(prisma.notification.createMany).not.toHaveBeenCalled();
       expect(result).toEqual({ count: 0 });
+    });
+  });
+
+  describe('findMe', () => {
+    it('filtra estrictamente por el userId indicado', async () => {
+      prisma.notification.findMany.mockResolvedValue([]);
+
+      await service.findMe('user-1');
+
+      expect(prisma.notification.findMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1' },
+        orderBy: { createdAt: 'desc' },
+      });
+    });
+
+    it('con soloNoLeidas, filtra además por leida: false', async () => {
+      prisma.notification.findMany.mockResolvedValue([]);
+
+      await service.findMe('user-1', true);
+
+      expect(prisma.notification.findMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1', leida: false },
+        orderBy: { createdAt: 'desc' },
+      });
+    });
+
+    it('devuelve solo el subconjunto de no leídas cuando se filtra', async () => {
+      prisma.notification.findMany.mockResolvedValue([
+        { id: 'notif-1', leida: false },
+      ]);
+
+      const result = await service.findMe('user-1', true);
+
+      expect(result).toEqual([{ id: 'notif-1', leida: false }]);
+    });
+  });
+
+  describe('markAsRead', () => {
+    it('marca la notificación como leída', async () => {
+      prisma.notification.findUnique.mockResolvedValue({
+        id: 'notif-1',
+        userId: 'user-1',
+        leida: false,
+      });
+      prisma.notification.update.mockResolvedValue({
+        id: 'notif-1',
+        leida: true,
+      });
+
+      const result = await service.markAsRead('notif-1', 'user-1');
+
+      expect(prisma.notification.update).toHaveBeenCalledWith({
+        where: { id: 'notif-1' },
+        data: { leida: true },
+      });
+      expect(result.leida).toBe(true);
+    });
+
+    it('lanza NotFoundException si la notificación no existe', async () => {
+      prisma.notification.findUnique.mockResolvedValue(null);
+
+      await expect(service.markAsRead('no-existe', 'user-1')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.notification.update).not.toHaveBeenCalled();
+    });
+
+    it('lanza NotFoundException si la notificación pertenece a otro usuario', async () => {
+      prisma.notification.findUnique.mockResolvedValue({
+        id: 'notif-1',
+        userId: 'otro-user',
+        leida: false,
+      });
+
+      await expect(service.markAsRead('notif-1', 'user-1')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.notification.update).not.toHaveBeenCalled();
+    });
+
+    it('marcar como leída una notificación ya leída no la vuelve a contar (queda en leida: true)', async () => {
+      prisma.notification.findUnique.mockResolvedValue({
+        id: 'notif-1',
+        userId: 'user-1',
+        leida: true,
+      });
+      prisma.notification.update.mockResolvedValue({
+        id: 'notif-1',
+        leida: true,
+      });
+
+      const result = await service.markAsRead('notif-1', 'user-1');
+
+      expect(result.leida).toBe(true);
     });
   });
 });

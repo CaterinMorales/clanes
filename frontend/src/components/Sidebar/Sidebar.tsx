@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { clearToken } from '../../lib/session';
+import { NotificationsBell } from '../NotificationsBell/NotificationsBell';
 import styles from './Sidebar.module.scss';
 
 interface NavItem {
@@ -44,7 +45,10 @@ export function Sidebar() {
 
   const navContent = (
     <nav className={styles.nav}>
-      <p className={styles.brand}>Clanes</p>
+      <div className={styles.brandRow}>
+        <p className={styles.brand}>Clanes</p>
+        <NotificationsBell />
+      </div>
       <ul className={styles.list}>
         {items.map((item) => (
           <li key={item.to}>
@@ -72,26 +76,29 @@ export function Sidebar() {
 
       <div className={styles.mobileBar}>
         <span className={styles.mobileBrand}>Clanes</span>
-        <Dialog.Root open={open} onOpenChange={setOpen}>
-          <Dialog.Trigger asChild>
-            <button
-              type="button"
-              className={styles.menuButton}
-              aria-label="Abrir menú"
-            >
-              ☰
-            </button>
-          </Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Overlay className={styles.overlay} />
-            <Dialog.Content className={styles.drawer}>
-              <Dialog.Title className={styles.visuallyHidden}>
-                Menú de navegación
-              </Dialog.Title>
-              {navContent}
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
+        <div className={styles.mobileActions}>
+          <NotificationsBell />
+          <Dialog.Root open={open} onOpenChange={setOpen}>
+            <Dialog.Trigger asChild>
+              <button
+                type="button"
+                className={styles.menuButton}
+                aria-label="Abrir menú"
+              >
+                ☰
+              </button>
+            </Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Overlay className={styles.overlay} />
+              <Dialog.Content className={styles.drawer}>
+                <Dialog.Title className={styles.visuallyHidden}>
+                  Menú de navegación
+                </Dialog.Title>
+                {navContent}
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
+        </div>
       </div>
     </>
   );
