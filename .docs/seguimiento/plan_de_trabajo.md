@@ -267,7 +267,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** test de componente (Testing Library) del toggle — verifica que al hacer click cambia el atributo `data-theme` y el valor persistido en `localStorage`.
 
 #### [10.2] Revisión responsive de vistas críticas
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** ajustar con mixins SASS las vistas de tabla (jugadores, donaciones, revisión de solicitudes) para que sean usables en mobile (scroll horizontal controlado o colapso a tarjetas).
 - **Verificación:** probar manualmente cada vista listada en viewport mobile (≤480px) y tablet (~768px), confirmando que ninguna tabla rompe el layout ni oculta acciones.
 - **Prueba unitaria:** no aplica (verificación visual manual; opcionalmente snapshot test de clases aplicadas según breakpoint si se usan clases condicionales en JS).

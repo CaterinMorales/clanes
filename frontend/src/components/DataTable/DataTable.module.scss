@@ -24,11 +24,17 @@
   border: 1px solid var(--color-border);
   background: var(--color-paper);
   color: var(--color-text);
-  min-width: 220px;
+  width: 100%;
+
+  @include mixins.tablet-up {
+    width: auto;
+    min-width: 220px;
+  }
 }
 
 .exportButtons {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 
   button {
