@@ -273,7 +273,7 @@ describe('DonationsService', () => {
   });
 
   describe('findPending', () => {
-    it('consulta solo donaciones en estado PENDIENTE, incluyendo evidenciaUrl', async () => {
+    it('consulta solo donaciones OPCIONAL en estado PENDIENTE, incluyendo evidenciaUrl', async () => {
       prisma.donation.findMany.mockResolvedValue([
         {
           id: 'donation-1',
@@ -291,7 +291,7 @@ describe('DonationsService', () => {
       const result = await service.findPending();
 
       expect(prisma.donation.findMany).toHaveBeenCalledWith({
-        where: { estado: 'PENDIENTE' },
+        where: { estado: 'PENDIENTE', tipo: 'OPCIONAL' },
         include: shipsInclude,
         orderBy: { fecha: 'desc' },
       });
@@ -299,6 +299,18 @@ describe('DonationsService', () => {
       expect(result[0].estado).toBe('PENDIENTE');
       expect(result[0].evidenciaUrl).toBe(
         'https://res.cloudinary.com/demo/image/upload/x.jpg',
+      );
+    });
+
+    it('no incluye donaciones OBLIGATORIA ni MULTA aunque estén PENDIENTE', async () => {
+      prisma.donation.findMany.mockResolvedValue([]);
+
+      await service.findPending();
+
+      expect(prisma.donation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { estado: 'PENDIENTE', tipo: 'OPCIONAL' },
+        }),
       );
     });
   });

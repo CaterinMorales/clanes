@@ -4,6 +4,7 @@ export interface Design {
   id: string;
   eventId: string;
   nombre: string;
+  imagenUrl: string | null;
 }
 
 export interface EventRow {
@@ -22,6 +23,7 @@ export interface CreateEventInput {
 
 export interface CreateDesignInput {
   nombre: string;
+  imagen?: File;
 }
 
 export function fetchEvents() {
@@ -36,9 +38,15 @@ export function createEvent(data: CreateEventInput) {
 }
 
 export function createDesign(eventId: string, data: CreateDesignInput) {
+  const formData = new FormData();
+  formData.append('nombre', data.nombre);
+  if (data.imagen) {
+    formData.append('imagen', data.imagen);
+  }
+
   return apiFetch<Design>(`/events/${eventId}/designs`, {
     method: 'POST',
-    body: JSON.stringify(data),
+    body: formData,
   });
 }
 

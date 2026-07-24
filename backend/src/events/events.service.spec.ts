@@ -119,9 +119,39 @@ describe('EventsService', () => {
       });
 
       expect(prisma.design.create).toHaveBeenCalledWith({
-        data: { eventId: 'event-1', nombre: 'Skin dorado' },
+        data: {
+          eventId: 'event-1',
+          nombre: 'Skin dorado',
+          imagenUrl: undefined,
+        },
       });
       expect(result.eventId).toBe('event-1');
+    });
+
+    it('persiste imagenUrl cuando se sube una imagen', async () => {
+      prisma.event.findUnique.mockResolvedValue({ id: 'event-1' });
+      prisma.design.create.mockResolvedValue({
+        id: 'design-1',
+        eventId: 'event-1',
+        nombre: 'Skin dorado',
+        imagenUrl: 'https://res.cloudinary.com/demo/image/upload/diseno.jpg',
+      });
+
+      const result = await service.createDesign('event-1', {
+        nombre: 'Skin dorado',
+        imagenUrl: 'https://res.cloudinary.com/demo/image/upload/diseno.jpg',
+      });
+
+      expect(prisma.design.create).toHaveBeenCalledWith({
+        data: {
+          eventId: 'event-1',
+          nombre: 'Skin dorado',
+          imagenUrl: 'https://res.cloudinary.com/demo/image/upload/diseno.jpg',
+        },
+      });
+      expect(result.imagenUrl).toBe(
+        'https://res.cloudinary.com/demo/image/upload/diseno.jpg',
+      );
     });
 
     it('rechaza si el evento no existe', async () => {

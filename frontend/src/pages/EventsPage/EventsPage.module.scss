@@ -134,6 +134,24 @@
   flex-wrap: wrap;
 }
 
+.designTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.designImageLink {
+  display: block;
+}
+
+.designImage {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  object-fit: cover;
+  display: block;
+}
+
 .designActions {
   display: flex;
   gap: 0.4rem;

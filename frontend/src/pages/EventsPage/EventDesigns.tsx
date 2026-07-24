@@ -14,13 +14,18 @@ interface EventDesignsProps {
 export function EventDesigns({ event, isAdmin }: EventDesignsProps) {
   const queryClient = useQueryClient();
   const [nombre, setNombre] = useState('');
+  const [imagen, setImagen] = useState<File | null>(null);
 
   const mutation = useMutation({
-    mutationFn: (nombreDiseno: string) =>
-      createDesign(event.id, { nombre: nombreDiseno }),
+    mutationFn: (input: { nombre: string; imagen: File | null }) =>
+      createDesign(event.id, {
+        nombre: input.nombre,
+        imagen: input.imagen ?? undefined,
+      }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['events'] });
       setNombre('');
+      setImagen(null);
     },
   });
 
@@ -48,7 +53,7 @@ export function EventDesigns({ event, isAdmin }: EventDesignsProps) {
           onSubmit={(e) => {
             e.preventDefault();
             if (nombre.trim()) {
-              mutation.mutate(nombre);
+              mutation.mutate({ nombre, imagen });
             }
           }}
         >
@@ -57,6 +62,11 @@ export function EventDesigns({ event, isAdmin }: EventDesignsProps) {
             placeholder="Nombre del diseño…"
             value={nombre}
             onChange={(e) => setNombre(e.target.value)}
+          />
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) => setImagen(e.target.files?.[0] ?? null)}
           />
           <button type="submit" disabled={mutation.isPending || !nombre.trim()}>
             {mutation.isPending ? 'Agregando…' : 'Agregar diseño'}

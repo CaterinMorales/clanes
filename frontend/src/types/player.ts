@@ -6,4 +6,6 @@ export interface PlayerRow {
   nivelMapa: number;
   fullCanones: boolean;
   fullMastiles: boolean;
+  fullCubiertasOro: boolean;
+  fullCubiertasPerlas: boolean;
 }

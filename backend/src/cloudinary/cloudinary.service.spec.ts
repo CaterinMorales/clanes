@@ -64,6 +64,25 @@ describe('CloudinaryService', () => {
     );
   });
 
+  it('sube a la carpeta indicada cuando se pasa un parámetro folder', async () => {
+    const streamEnd = jest.fn();
+    mockUploadStream.mockImplementation((options, callback) => {
+      callback(undefined, {
+        secure_url: 'https://res.cloudinary.com/demo/image/upload/diseno.jpg',
+      } as UploadApiResponse);
+      return { end: streamEnd };
+    });
+
+    const file = { buffer: Buffer.from('x') } as Express.Multer.File;
+
+    await service.uploadImage(file, 'clanes/disenos');
+
+    expect(mockUploadStream).toHaveBeenCalledWith(
+      { folder: 'clanes/disenos' },
+      expect.any(Function),
+    );
+  });
+
   it('rechaza la promesa si Cloudinary devuelve un error', async () => {
     mockUploadStream.mockImplementation((options, callback) => {
       callback(

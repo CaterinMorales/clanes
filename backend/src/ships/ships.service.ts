@@ -14,6 +14,8 @@ export interface UpdateShipInput {
   nivelMapa?: number;
   fullCanones?: boolean;
   fullMastiles?: boolean;
+  fullCubiertasOro?: boolean;
+  fullCubiertasPerlas?: boolean;
 }
 
 @Injectable()
@@ -74,6 +76,26 @@ export class ShipsService {
       nivelMapa: ship.nivelMapa,
       fullCanones: ship.fullCanones,
       fullMastiles: ship.fullMastiles,
+      fullCubiertasOro: ship.fullCubiertasOro,
+      fullCubiertasPerlas: ship.fullCubiertasPerlas,
+    }));
+  }
+
+  async findMine(userId: string) {
+    const ships = await this.prisma.ship.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    return ships.map((ship) => ({
+      id: ship.id,
+      idCuenta: ship.idCuenta,
+      nombreBarco: ship.nombre,
+      nivelMapa: ship.nivelMapa,
+      fullCanones: ship.fullCanones,
+      fullMastiles: ship.fullMastiles,
+      fullCubiertasOro: ship.fullCubiertasOro,
+      fullCubiertasPerlas: ship.fullCubiertasPerlas,
     }));
   }
 
@@ -89,6 +111,8 @@ export class ShipsService {
         nivelMapa: data.nivelMapa,
         fullCanones: data.fullCanones,
         fullMastiles: data.fullMastiles,
+        fullCubiertasOro: data.fullCubiertasOro,
+        fullCubiertasPerlas: data.fullCubiertasPerlas,
       },
     });
   }

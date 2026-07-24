@@ -5,7 +5,6 @@ import {
   markDesignWinners,
 } from '../../features/events/api';
 import type { Design } from '../../features/events/api';
-import { fetchPlayers } from '../../features/players/api';
 import { ApiError } from '../../lib/api';
 import styles from './EventsPage.module.scss';
 
@@ -20,17 +19,10 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
   const [showWinnersForm, setShowWinnersForm] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
 
-  const playersQuery = useQuery({
-    queryKey: ['players'],
-    queryFn: fetchPlayers,
-    enabled: showWinnersForm,
-    retry: false,
-  });
-
   const pendingQuery = useQuery({
     queryKey: ['design-pending', design.id],
     queryFn: () => fetchDesignPending(design.id),
-    enabled: showPending,
+    enabled: showPending || showWinnersForm,
     retry: false,
   });
 
@@ -45,19 +37,30 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
     },
   });
 
-  const jugadoresUnicos = Array.from(
-    new Map(
-      (playersQuery.data ?? []).map((player) => [
-        player.userId,
-        player.nombreBarco,
-      ]),
-    ),
+  const jugadoresPendientes = (pendingQuery.data ?? []).map(
+    (jugador) => [jugador.userId, jugador.nombreBarco] as const,
   );
 
   return (
     <li className={styles.designItem}>
       <div className={styles.designHeader}>
-        <span>{design.nombre}</span>
+        <div className={styles.designTitle}>
+          {design.imagenUrl && (
+            <a
+              href={design.imagenUrl}
+              target="_blank"
+              rel="noreferrer"
+              className={styles.designImageLink}
+            >
+              <img
+                src={design.imagenUrl}
+                alt={`Imagen del diseño ${design.nombre}`}
+                className={styles.designImage}
+              />
+            </a>
+          )}
+          <span>{design.nombre}</span>
+        </div>
         <div className={styles.designActions}>
           <button
             type="button"
@@ -99,7 +102,7 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
       {isAdmin && showWinnersForm && (
         <div className={styles.winnersForm}>
           <div className={styles.playersList}>
-            {jugadoresUnicos.map(([userId, nombreBarco]) => (
+            {jugadoresPendientes.map(([userId, nombreBarco]) => (
               <label key={userId} className={styles.checkboxLabel}>
                 <input
                   type="checkbox"

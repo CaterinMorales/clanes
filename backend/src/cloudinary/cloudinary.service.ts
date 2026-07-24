@@ -11,10 +11,13 @@ export class CloudinaryService {
     });
   }
 
-  uploadImage(file: Express.Multer.File): Promise<string> {
+  uploadImage(
+    file: Express.Multer.File,
+    folder: string = 'clanes/donaciones',
+  ): Promise<string> {
     return new Promise((resolve, reject) => {
       const uploadStream = cloudinary.uploader.upload_stream(
-        { folder: 'clanes/donaciones' },
+        { folder },
         (error, result) => {
           if (error || !result) {
             reject(

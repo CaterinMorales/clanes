@@ -38,7 +38,7 @@ export function PendingDonationsReview() {
 
   return (
     <div className={styles.listSection}>
-      <h2>Solicitudes pendientes de revisión</h2>
+      <h2>Solicitudes de jugadores pendientes de revisión</h2>
 
       {pending.length === 0 && (
         <p className={styles.message}>No hay solicitudes pendientes.</p>

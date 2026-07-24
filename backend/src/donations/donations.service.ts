@@ -133,7 +133,7 @@ export class DonationsService {
   }
 
   findPending() {
-    return this.findAll({ estado: 'PENDIENTE' });
+    return this.findAll({ estado: 'PENDIENTE', tipo: 'OPCIONAL' });
   }
 
   async findMe(userId: string) {

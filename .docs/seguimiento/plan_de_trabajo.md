@@ -279,7 +279,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** no aplica (verificación de infraestructura).
 
 #### [10.4] Checklist final de despliegue en Railway
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** variables de entorno de producción (Google OAuth, Cloudinary, DB), dominio final, verificación de que el deploy automático desde `main` funciona.
 - **Verificación:** deploy en Railway accesible públicamente, login con Google funcionando en producción, subida de imagen de evidencia llegando a Cloudinary desde el entorno productivo.
 - **Prueba unitaria:** no aplica.
@@ -295,13 +295,13 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 ## Etapa 11 — Barcos: nuevas características y visibilidad propia
 
 #### [11.1] Campo "full cubiertas" (oro/perlas) en barcos, edición admin-only
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** agregar dos columnas booleanas al modelo `Ship` — `fullCubiertasOro` y `fullCubiertasPerlas` (mismo patrón que `fullCanones`/`fullMastiles`, default `false`). Extender `PATCH /ships/:id` (ya admin-only, sin cambios de guard necesarios) para aceptarlas. En `PlayersPage`, agregar las dos columnas nuevas con el mismo patrón de edición condicional por rol ya usado en full cañones/mástiles (checkbox editable solo si `isAdmin`, texto Sí/No de solo lectura si no). Esta tarea también reafirma con un test explícito que un jugador no puede editar ningún campo de barco vía `PATCH /ships/:id` — el guard (`RolesGuard`+`@Roles(ADMIN)`) ya existe desde `[2.3]`, pero no había un test que lo dejara asentado de forma explícita para los campos de "full".
 - **Verificación:** como admin, tildar "full cubiertas oro"/"full cubiertas perlas" en un barco se refleja al instante en la tabla; como jugador, esos mismos campos aparecen de solo lectura sin controles editables, y un intento directo de `PATCH /ships/:id` con esos campos devuelve 403.
 - **Prueba unitaria:** `ships.service.spec.ts` — actualiza `fullCubiertasOro`/`fullCubiertasPerlas` correctamente; caso explícito de jugador recibiendo 403 al intentar el PATCH.
 
 #### [11.2] Ver mis barcos ya declarados en "Mis barcos"
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** hoy `DeclareShipsPage` (`/barcos`) solo muestra el formulario de alta, sin listar los barcos que el usuario ya declaró — un jugador que vuelve a entrar puede pensar que no cargó ningún barco. Nuevo endpoint `GET /ships/me` (mismo patrón sin `RolesGuard` que `GET /donations/me` de `[6.1]` — cualquier usuario ve los suyos) que devuelve los barcos del usuario autenticado con nivel/full cañones/mástiles/cubiertas. En el frontend, la pantalla muestra primero una tabla/lista de los barcos ya declarados (solo lectura — la edición de nivel/checks sigue siendo admin-only vía `PlayersPage`) y debajo el formulario existente para agregar más.
 - **Verificación:** un jugador con barcos ya declarados entra a "Mis barcos" y los ve listados de inmediato, sin necesidad de recargar ni de volver a declarar; uno sin barcos ve la lista vacía y el formulario de alta debajo.
 - **Prueba unitaria:** `ships.service.spec.ts` — `findMine(userId)` filtra estrictamente por el userId del token.
@@ -313,25 +313,31 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 ## Etapa 12 — Eventos y diseños: imagen y filtro de ganadores
 
 #### [12.1] Imagen por diseño
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** agregar `imagenUrl String?` al modelo `Design`. `POST /events/:id/designs` pasa a aceptar `multipart/form-data` con un archivo opcional `imagen` (mismo patrón `FileInterceptor`+`CloudinaryService.uploadImage` ya usado en `POST /donations/request`), subiendo a una carpeta propia en Cloudinary (ej. `clanes/disenos`) y persistiendo la URL. En frontend, el formulario "Agregar diseño" (`EventDesigns.tsx`) gana un input de archivo, y `DesignItem.tsx` muestra la imagen como miniatura clickeable (mismo patrón ya usado en `PendingDonationsReview` para evidencias).
 - **Verificación:** crear un diseño con imagen la muestra correctamente en la tarjeta del evento; crear uno sin imagen no rompe nada (`imagenUrl` null, sin miniatura).
 - **Prueba unitaria:** `events.service.spec.ts` (donde vive `createDesign`) — persiste `imagenUrl` cuando se sube archivo, queda `null` cuando no.
 
 #### [12.2] Al marcar ganadores, solo mostrar jugadores que aún no ganaron ese diseño
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** el checklist de "Marcar ganadores" en `DesignItem.tsx` hoy se arma con `fetchPlayers()` (todos los jugadores del clan), sin excluir a quienes ya ganaron ese diseño específico — un admin puede terminar viendo y confundiéndose con jugadores ya premiados. El backend `GET /designs/:id/pending` (de `[7.3]`) ya calcula exactamente "quiénes faltan"; reusar esa misma consulta como fuente de datos del formulario de marcar ganadores, en vez de la lista completa de jugadores.
 - **Verificación:** marcar 2 de 5 jugadores como ganadores de un diseño hace que esos 2 desaparezcan inmediatamente del checklist de "marcar ganadores" del mismo diseño (no solo de la lista de "pendientes").
 - **Prueba unitaria:** no aplica nueva (la lógica de exclusión ya está cubierta por los tests de `[7.3]`); si se justifica, test de componente del checklist filtrado.
 
-**Definición de hecho de la etapa:** los diseños tienen imagen visible, y el flujo de marcar ganadores solo ofrece jugadores que realmente faltan.
+#### [12.3] Ver quiénes ya ganaron cada diseño
+- **Estado:** [ ] Pendiente
+- **Descripción:** hoy solo existe la vista de quiénes **faltan** ganar un diseño (`GET /designs/:id/pending`, `[7.3]`/`[12.2]`) — falta la vista complementaria de quiénes **ya lo ganaron**. Nuevo endpoint `GET /designs/:id/winners` (mismo patrón de guards que `GET /designs/:id/pending` — accesible a todos los roles aprobados, no solo admin) que devuelve los jugadores que ya ganaron ese diseño, identificados por nombre de barco (no el nombre real del jugador, regla de privacidad ya aplicada desde `[10.4]`) — reusa el mismo patrón de "primer barco del usuario" ya usado en `DonationsService.findAll()`/`findPending()` para armar el identificador a partir de `DesignWinner` + `User.ships`. En el frontend, `DesignItem.tsx` gana un botón "Ver ganadores" (mismo patrón toggle que "Ver pendientes", con su propia query independiente).
+- **Verificación:** marcar 2 de 5 jugadores como ganadores de un diseño hace que esos 2 aparezcan de inmediato en "Ver ganadores" (sin recargar), mientras que en "Ver pendientes" siguen apareciendo únicamente los 3 restantes.
+- **Prueba unitaria:** `designs.service.spec.ts` — `findWinners(designId)` devuelve exactamente los jugadores marcados como `DesignWinner` de ese diseño, con su `nombreBarco` correspondiente; devuelve lista vacía si todavía nadie ganó.
+
+**Definición de hecho de la etapa:** los diseños tienen imagen visible, el flujo de marcar ganadores solo ofrece jugadores que realmente faltan, y se puede consultar tanto quiénes faltan como quiénes ya ganaron cada diseño.
 
 ---
 
 ## Etapa 13 — Donaciones obligatorias y multas: separar de "solicitudes pendientes"
 
 #### [13.1] Las donaciones obligatorias/multas no deben aparecer como solicitud a revisar — deben notificar, no pedir aprobación de evidencia
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** hoy `GET /donations/pending` (usado por `PendingDonationsReview`, la pantalla de revisión con evidencia) devuelve todas las donaciones en estado `PENDIENTE` sin filtrar por tipo — mezclando ahí las solicitudes reales de jugadores (`OPCIONAL`, con evidencia) con las donaciones `OBLIGATORIA`/`MULTA` generadas automáticamente por reglas/multas (sin evidencia, porque no son un pedido del jugador sino una exigencia impuesta por el clan). Esto es conceptualmente incorrecto: una obligatoria/multa no es algo que un admin deba "revisar y aprobar con evidencia", es una deuda que el sistema ya generó y de la que el jugador ya fue notificado (`OBLIGACION_GENERADA`, `[9.2]`, sin cambios necesarios ahí). Fix: `DonationsService.findPending()` filtra explícitamente `tipo: 'OPCIONAL'` — la pantalla de revisión con evidencia queda exclusivamente para solicitudes reales de jugadores. Para que el admin siga teniendo dónde marcar una obligatoria/multa como pagada cuando corresponda, `DonationsList` (la tabla general con filtros, ya admin-only) gana botones de Aprobar/Rechazar por fila cuando `estado === 'PENDIENTE'` (mismo patrón de `ConfirmDialog` ya usado en `PendingDonationsReview`), independientemente del tipo — así una obligatoria/multa pendiente se resuelve desde ahí, filtrando por tipo+estado.
 - **Verificación:** crear una regla/multa que genera 3 donaciones `OBLIGATORIA`/`PENDIENTE` — esas 3 no aparecen en "Solicitudes pendientes de revisión"; sí aparecen en el listado general de Donaciones filtrando `tipo=OBLIGATORIA&estado=PENDIENTE`, con acciones de aprobar/rechazar disponibles ahí; los jugadores afectados ya tienen (sin cambios) su notificación `OBLIGACION_GENERADA`.
 - **Prueba unitaria:** `donations.service.spec.ts` — `findPending()` filtra estrictamente por `tipo: 'OPCIONAL'` además de `estado: 'PENDIENTE'`.
@@ -378,7 +384,31 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 - **Verificación:** como admin, cargar las 4 URLs las refleja de inmediato en la página de inicio con links funcionales; dejar alguna vacía hace que esa red social no se muestre; un jugador ve la página de inicio con los anuncios y las redes sociales, sin poder editarlas.
 - **Prueba unitaria:** `clan-settings.service.spec.ts` — actualiza solo los campos indicados, expone `null`/vacío correctamente cuando no está configurado.
 
-**Definición de hecho de la etapa:** existe una página de inicio con anuncios oficiales del clan y sus redes sociales, editable solo por administradores y visible para todos los jugadores aprobados.
+#### [16.3] Cuenta regresiva de eventos en la página de inicio, con fecha y hora en UTC explícitas al crear el evento
+- **Estado:** [ ] Pendiente
+- **Descripción:** depende de `[16.2]` (la `HomePage` tiene que existir primero). Hoy el formulario de alta de evento (`EventsPage.tsx`, `[7.2]`) solo captura fecha (sin hora — arma `fechaInicio`/`fechaFin` fijando `T00:00:00`/`T23:59:59` del día elegido). Se extiende para capturar fecha **y hora** de inicio y de fin, y se arma el ISO string **explícitamente en UTC** (agregando `Z` al construir la fecha a partir de los inputs, sin dejar que el navegador la interprete en la zona horaria local del admin que está cargando el evento) — así la hora que se guarda es siempre la misma sin importar desde qué zona horaria se cree el evento. Sin cambios de schema en el backend (`fechaInicio`/`fechaFin` ya son `DateTime` completos desde `[7.1]`, no solo fecha); revisar que `EventsService.validateEvent()` siga aceptando el ISO con hora sin problemas (ya debería, usa `new Date(input.fechaInicio)`). En la `HomePage` (`[16.2]`), agregar una cuenta regresiva en vivo (actualizada cada segundo, calculada en el cliente) mostrando el tiempo restante para el inicio del próximo evento (o el tiempo restante hasta el fin, si el evento ya está en curso) — comparando `Date.now()` contra `fechaInicio`/`fechaFin` (ya vienen en UTC desde el backend, sin conversión adicional necesaria).
+- **Verificación:** crear un evento con fecha y hora específica (ej. hoy a las 15:00 UTC) hace que la cuenta regresiva en la página de inicio muestre el tiempo restante correcto, sin importar la zona horaria del navegador de quien la mire; al llegar la hora de inicio, la cuenta regresiva cambia automáticamente a mostrar el tiempo restante hasta el fin del evento.
+- **Prueba unitaria:** no aplica a nivel backend (sin cambios de schema/servicio más allá de los ya cubiertos por `[7.1]`/`[7.2]`); test de componente (Testing Library, patrón ya establecido en `[10.1]`) de la cuenta regresiva, verificando que calcula el tiempo restante correctamente contra una fecha mockeada y que cambia de "inicio" a "fin" al cruzar `fechaInicio`.
+
+**Definición de hecho de la etapa:** existe una página de inicio con anuncios oficiales del clan, sus redes sociales, y una cuenta regresiva en vivo del próximo evento con fecha/hora UTC explícita, editable solo por administradores y visible para todos los jugadores aprobados.
+
+---
+
+## Etapa 17 — Seguimiento y pago de donaciones obligatorias generadas por reglas
+
+#### [17.1] Vincular las donaciones generadas con la regla que las creó + tabla de reglas con estado de pago
+- **Estado:** [ ] Pendiente
+- **Descripción:** hoy `DonationRulesService.create()` genera las `Donation` tipo `OBLIGATORIA` pero no queda ningún vínculo hacia la `DonationRule` que las generó — no hay forma de responder "¿quiénes ya pagaron la regla X?". Se agrega `donationRuleId String?` al modelo `Donation` (relación opcional a `DonationRule`, nullable porque las donaciones `OPCIONAL`/`MULTA`/las de alta directa no vienen de una regla) y se setea al crear las donaciones dentro del mismo `$transaction` de `DonationRulesService.create()`. Nuevo endpoint `GET /donation-rules` (admin-only, mismo patrón de guards que el resto de pantallas de gestión) que lista todas las reglas ya creadas con un resumen del estado de pago: cantidad de donaciones generadas, cuántas ya están `APROBADA`, cuántas siguen `PENDIENTE` (agregación vía `groupBy`/`count` sobre `Donation` filtrando por `donationRuleId`). En el frontend, `DonationRulesPage` (`[5.2]`) gana una tabla (`DataTable`, debajo del formulario de alta) listando las reglas con esas columnas de resumen.
+- **Verificación:** crear una regla que genera 3 donaciones, aprobar 1 de ellas — la tabla de reglas muestra para esa regla "3 generadas, 1 aprobada, 2 pendientes"; crear una segunda regla sin que nadie la pague todavía muestra "N generadas, 0 aprobadas, N pendientes".
+- **Prueba unitaria:** `donation-rules.service.spec.ts` — `create()` persiste `donationRuleId` en cada donación generada; `findAll()` (o el método nuevo de listado con resumen) cuenta correctamente aprobadas/pendientes por regla, incluyendo el caso de una regla sin ninguna donación generada (nadie calificaba).
+
+#### [17.2] Los jugadores pueden subir evidencia para saldar una donación obligatoria pendiente
+- **Estado:** [ ] Pendiente
+- **Descripción:** desde `[13.1]`, las donaciones `OBLIGATORIA`/`MULTA` generadas por reglas/multas ya no aparecen en la cola de revisión de evidencia del admin (correcto, porque nacen sin evidencia) — pero falta la otra mitad del flujo: el jugador tiene que poder, en algún momento, subir una imagen probando que efectivamente donó, para que esa obligación pase a poder ser aprobada. Nuevo endpoint `PATCH /donations/:id/evidencia` (jugador, `multipart/form-data`, mismo patrón `FileInterceptor`+`CloudinaryService.uploadImage` ya usado en `POST /donations/request`) que **solo** permite subir evidencia a una donación propia (`userId` del token debe coincidir), en estado `PENDIENTE` y sin `evidenciaUrl` ya cargada. **Se reconsidera el filtro de `DonationsService.findPending()` de `[13.1]`**: en vez de filtrar por `tipo: 'OPCIONAL'`, pasa a filtrar por `evidenciaUrl: { not: null }` (combinado con `estado: 'PENDIENTE'`) — así, una obligatoria/multa que todavía no tiene evidencia sigue sin aparecer en la cola de revisión (igual que ahora), pero en cuanto el jugador le sube una imagen, automáticamente pasa a aparecer ahí para que el admin la apruebe o rechace, con el mismo flujo ya existente. En el frontend, "Mi historial de donaciones" (`MyDonationsPage`, `[6.1]`) separa visualmente las donaciones del jugador en "Ya aprobadas" y "Pendientes" (con un input de subir evidencia en las pendientes que todavía no la tienen).
+- **Verificación:** un jugador con una `OBLIGATORIA` `PENDIENTE` (sin evidencia) sube una imagen — la donación pasa a tener `evidenciaUrl` y aparece de inmediato en la cola de revisión del admin (`GET /donations/pending`); el admin la aprueba y el jugador la ve reflejada como aprobada en su propio historial; un jugador no puede subir evidencia a una donación que no es suya (403/404, a definir con criterio) ni a una que ya tiene evidencia cargada.
+- **Prueba unitaria:** `donations.service.spec.ts` — nuevo método de subida de evidencia valida que la donación sea del usuario autenticado, que esté `PENDIENTE`, y que no tenga evidencia ya cargada; `findPending()` ahora filtra por `evidenciaUrl: { not: null }` en vez de `tipo: 'OPCIONAL'` (actualiza los tests ya existentes de `[13.1]` para reflejar el nuevo criterio).
+
+**Definición de hecho de la etapa:** un admin puede ver de un vistazo qué reglas de donación creó y quiénes ya pagaron cada una; un jugador puede ver sus obligaciones pendientes y subir evidencia de pago para que el ciclo de aprobación se complete igual que con las solicitudes voluntarias.
 
 ---
 
@@ -400,8 +430,9 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 | Notificaciones dentro de la plataforma (`desiciones.md`) | Etapa 9 |
 | Dark/light + responsive + despliegue (`desiciones.md`) | Etapa 10 |
 | Full cubiertas (oro/perlas) + visibilidad de barcos propios (v1.1) | Etapa 11 |
-| Imagen por diseño + filtro de ganadores (v1.1) | Etapa 12 |
+| Imagen por diseño + filtro/listado de ganadores (v1.1) | Etapa 12 |
 | Separación de obligatorias/multas de solicitudes pendientes (v1.1) | Etapa 13 |
 | Notificaciones: marcado masivo como leídas (v1.1) | Etapa 14 |
 | Paginación de tablas (v1.1) | Etapa 15 |
-| Página de inicio: anuncios y redes sociales (v1.1) | Etapa 16 |
+| Página de inicio: anuncios, redes sociales y cuenta regresiva de eventos (v1.1) | Etapa 16 |
+| Tabla de reglas de donación con estado de pago + evidencia para obligatorias (v1.1) | Etapa 17 |
