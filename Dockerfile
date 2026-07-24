@@ -28,4 +28,4 @@ COPY backend/prisma.config.ts ./
 ARG CACHE_BUST=20260724-1
 RUN npm ci --omit=dev && npx prisma generate
 COPY --from=build /app/dist ./dist
-CMD ["node", "dist/main"]
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main"]
