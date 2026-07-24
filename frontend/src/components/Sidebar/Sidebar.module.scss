@@ -75,6 +75,12 @@
   padding: 1.25rem 1rem;
 }
 
+.brandActions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
 .list {
   list-style: none;
   margin: 0;

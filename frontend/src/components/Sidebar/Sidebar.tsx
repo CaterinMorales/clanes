@@ -4,6 +4,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { clearToken } from '../../lib/session';
 import { NotificationsBell } from '../NotificationsBell/NotificationsBell';
+import { ThemeToggle } from '../ThemeToggle/ThemeToggle';
 import styles from './Sidebar.module.scss';
 
 interface NavItem {
@@ -47,7 +48,10 @@ export function Sidebar() {
     <nav className={styles.nav}>
       <div className={styles.brandRow}>
         <p className={styles.brand}>Clanes</p>
-        <NotificationsBell />
+        <div className={styles.brandActions}>
+          <ThemeToggle />
+          <NotificationsBell />
+        </div>
       </div>
       <ul className={styles.list}>
         {items.map((item) => (
@@ -77,6 +81,7 @@ export function Sidebar() {
       <div className={styles.mobileBar}>
         <span className={styles.mobileBrand}>Clanes</span>
         <div className={styles.mobileActions}>
+          <ThemeToggle />
           <NotificationsBell />
           <Dialog.Root open={open} onOpenChange={setOpen}>
             <Dialog.Trigger asChild>

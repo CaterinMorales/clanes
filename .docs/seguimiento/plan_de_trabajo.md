@@ -261,7 +261,7 @@ Formato de cada tarea:
 ## Etapa 10 — Tema dark/light, responsive y despliegue final
 
 #### [10.1] Sistema de theming con SASS + CSS variables
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** definir paletas dark/light como CSS custom properties, toggle que setea `data-theme` en `<html>` y persiste la preferencia (localStorage).
 - **Verificación:** alternar el toggle cambia todos los colores de la interfaz sin recargar, y la preferencia se mantiene al recargar la página o volver a loguearse.
 - **Prueba unitaria:** test de componente (Testing Library) del toggle — verifica que al hacer click cambia el atributo `data-theme` y el valor persistido en `localStorage`.
