@@ -1,0 +1,208 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { BadRequestException } from '@nestjs/common';
+import { DonationRulesService } from './donation-rules.service';
+import { PrismaService } from '../prisma/prisma.service';
+
+describe('DonationRulesService', () => {
+  let service: DonationRulesService;
+  let prisma: {
+    ship: { findMany: jest.Mock };
+    $transaction: jest.Mock;
+  };
+  let tx: {
+    donationRule: { create: jest.Mock };
+    donation: { createMany: jest.Mock };
+  };
+
+  const validInput = {
+    monto: 100,
+    moneda: 'ORO',
+    motivo: 'Aporte obligatorio de temporada',
+    condicion: 'MAYOR_IGUAL' as const,
+    nivel: 20,
+  };
+
+  beforeEach(async () => {
+    tx = {
+      donationRule: {
+        create: jest.fn().mockResolvedValue({ id: 'rule-1', ...validInput }),
+      },
+      donation: { createMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    };
+
+    prisma = {
+      ship: { findMany: jest.fn() },
+      $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
+        callback(tx),
+      ),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        DonationRulesService,
+        { provide: PrismaService, useValue: prisma },
+      ],
+    }).compile();
+
+    service = module.get<DonationRulesService>(DonationRulesService);
+  });
+
+  // Dataset mixto: jugador-1 tiene 2 barcos (niveles 10 y 25 → se evalúa por
+  // el más alto, 25), jugador-2 un solo barco de nivel 20, jugador-3 nivel 15.
+  function mockShips() {
+    prisma.ship.findMany.mockResolvedValue([
+      { userId: 'jugador-1', nivelMapa: 10 },
+      { userId: 'jugador-1', nivelMapa: 25 },
+      { userId: 'jugador-2', nivelMapa: 20 },
+      { userId: 'jugador-3', nivelMapa: 15 },
+    ]);
+  }
+
+  it('MAYOR_IGUAL: genera donaciones solo para jugadores con nivel >= al de referencia', async () => {
+    mockShips();
+
+    await service.create({
+      ...validInput,
+      condicion: 'MAYOR_IGUAL',
+      nivel: 20,
+    });
+
+    expect(tx.donation.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({ userId: 'jugador-1' }),
+        expect.objectContaining({ userId: 'jugador-2' }),
+      ],
+    });
+  });
+
+  it('MENOR_IGUAL: genera donaciones solo para jugadores con nivel <= al de referencia', async () => {
+    mockShips();
+
+    await service.create({
+      ...validInput,
+      condicion: 'MENOR_IGUAL',
+      nivel: 20,
+    });
+
+    expect(tx.donation.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({ userId: 'jugador-2' }),
+        expect.objectContaining({ userId: 'jugador-3' }),
+      ],
+    });
+  });
+
+  it('IGUAL: genera donación solo para el jugador con nivel exactamente igual', async () => {
+    mockShips();
+
+    await service.create({ ...validInput, condicion: 'IGUAL', nivel: 15 });
+
+    expect(tx.donation.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ userId: 'jugador-3' })],
+    });
+  });
+
+  it('usa el nivel más alto entre los barcos de un jugador con varios', async () => {
+    mockShips();
+
+    // jugador-1 tiene barcos en 10 y 25 — con IGUAL a 25 debe calificar,
+    // con IGUAL a 10 no (se evalúa por el máximo, no por cualquiera).
+    await service.create({ ...validInput, condicion: 'IGUAL', nivel: 25 });
+    expect(tx.donation.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ userId: 'jugador-1' })],
+    });
+  });
+
+  it('las donaciones generadas son tipo OBLIGATORIA y estado PENDIENTE, sin evidencia', async () => {
+    mockShips();
+
+    await service.create({
+      ...validInput,
+      condicion: 'MAYOR_IGUAL',
+      nivel: 20,
+    });
+
+    expect(tx.donation.createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          userId: 'jugador-1',
+          monto: 100,
+          moneda: 'ORO',
+          motivo: 'Aporte obligatorio de temporada',
+          tipo: 'OBLIGATORIA',
+          estado: 'PENDIENTE',
+        },
+        {
+          userId: 'jugador-2',
+          monto: 100,
+          moneda: 'ORO',
+          motivo: 'Aporte obligatorio de temporada',
+          tipo: 'OBLIGATORIA',
+          estado: 'PENDIENTE',
+        },
+      ],
+    });
+  });
+
+  it('no llama a createMany si ningún jugador cumple la condición', async () => {
+    mockShips();
+
+    await service.create({ ...validInput, condicion: 'IGUAL', nivel: 999 });
+
+    expect(tx.donation.createMany).not.toHaveBeenCalled();
+  });
+
+  it('crea la DonationRule con los datos normalizados', async () => {
+    mockShips();
+
+    await service.create({
+      ...validInput,
+      moneda: '  ORO  ',
+      motivo: '  Aporte obligatorio  ',
+    });
+
+    expect(tx.donationRule.create).toHaveBeenCalledWith({
+      data: {
+        monto: 100,
+        moneda: 'ORO',
+        motivo: 'Aporte obligatorio',
+        condicion: 'MAYOR_IGUAL',
+        nivel: 20,
+      },
+    });
+  });
+
+  it('rechaza si el monto no es mayor a 0', async () => {
+    await expect(service.create({ ...validInput, monto: 0 })).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rechaza si la moneda está vacía', async () => {
+    await expect(
+      service.create({ ...validInput, moneda: '  ' }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('rechaza si el motivo está vacío', async () => {
+    await expect(service.create({ ...validInput, motivo: '' })).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('rechaza una condición inválida', async () => {
+    await expect(
+      service.create({
+        ...validInput,
+        condicion: 'INVALIDA' as unknown as typeof validInput.condicion,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('rechaza un nivel de referencia negativo', async () => {
+    await expect(service.create({ ...validInput, nivel: -1 })).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+});

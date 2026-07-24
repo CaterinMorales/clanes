@@ -5,6 +5,7 @@ import { PendingUsersPage } from './pages/PendingUsersPage/PendingUsersPage';
 import { DeclareShipsPage } from './pages/DeclareShipsPage/DeclareShipsPage';
 import { PlayersPage } from './pages/PlayersPage/PlayersPage';
 import { DonationsPage } from './pages/DonationsPage/DonationsPage';
+import { DonationRulesPage } from './pages/DonationRulesPage/DonationRulesPage';
 import { RequireAuth } from './components/RequireAuth/RequireAuth';
 import { AppLayout } from './components/AppLayout/AppLayout';
 
@@ -49,6 +50,16 @@ function App() {
           <RequireAuth>
             <AppLayout>
               <DonationsPage />
+            </AppLayout>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/reglas-donacion"
+        element={
+          <RequireAuth>
+            <AppLayout>
+              <DonationRulesPage />
             </AppLayout>
           </RequireAuth>
         }

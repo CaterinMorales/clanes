@@ -1,0 +1,165 @@
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { useMutation } from '@tanstack/react-query';
+import { createDonationRule } from '../../features/donationRules/api';
+import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { ApiError } from '../../lib/api';
+import { clearToken } from '../../lib/session';
+import styles from './DonationRulesPage.module.scss';
+
+const ruleSchema = z.object({
+  monto: z.number().positive('El monto debe ser mayor a 0.'),
+  moneda: z.string().trim().min(1, 'Ingresá la moneda.'),
+  motivo: z.string().trim().min(1, 'Ingresá el motivo.'),
+  condicion: z.enum(['IGUAL', 'MAYOR_IGUAL', 'MENOR_IGUAL']),
+  nivel: z.number().min(0, 'El nivel debe ser 0 o mayor.'),
+});
+
+type FormValues = z.infer<typeof ruleSchema>;
+
+export function DonationRulesPage() {
+  const currentUserQuery = useCurrentUser();
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<FormValues>({
+    resolver: zodResolver(ruleSchema),
+    defaultValues: {
+      monto: 0,
+      moneda: '',
+      motivo: '',
+      condicion: 'MAYOR_IGUAL',
+      nivel: 0,
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: createDonationRule,
+  });
+
+  const authError =
+    currentUserQuery.error instanceof ApiError &&
+    currentUserQuery.error.status === 401;
+  const forbidden =
+    currentUserQuery.error instanceof ApiError &&
+    currentUserQuery.error.status === 403;
+
+  if (authError) {
+    clearToken();
+    return <p className={styles.message}>Tu sesión expiró, volvé a loguearte.</p>;
+  }
+
+  if (forbidden || currentUserQuery.data?.rol !== 'ADMIN') {
+    return (
+      <p className={styles.message}>
+        Solo un administrador puede configurar reglas de donación.
+      </p>
+    );
+  }
+
+  return (
+    <div className={styles.wrapper}>
+      <header className={styles.header}>
+        <h1>Reglas de donación obligatoria</h1>
+      </header>
+
+      <p className={styles.message}>
+        Al crear una regla, se genera automáticamente una donación obligatoria
+        pendiente para cada jugador cuyo nivel de mapa cumpla la condición (se
+        evalúa por el nivel más alto entre sus barcos).
+      </p>
+
+      <form
+        onSubmit={handleSubmit((values) => {
+          mutation.mutate(values, { onSuccess: () => reset() });
+        })}
+        className={styles.form}
+      >
+        <div className={styles.row}>
+          <div className={styles.field}>
+            <label htmlFor="monto">Monto</label>
+            <input
+              id="monto"
+              type="number"
+              step="0.01"
+              {...register('monto', { valueAsNumber: true })}
+            />
+            {errors.monto && (
+              <span className={styles.error}>{errors.monto.message}</span>
+            )}
+          </div>
+
+          <div className={styles.field}>
+            <label htmlFor="moneda">Moneda</label>
+            <input
+              id="moneda"
+              placeholder="ORO, PERLAS…"
+              {...register('moneda')}
+            />
+            {errors.moneda && (
+              <span className={styles.error}>{errors.moneda.message}</span>
+            )}
+          </div>
+        </div>
+
+        <div className={styles.field}>
+          <label htmlFor="motivo">Motivo</label>
+          <input id="motivo" {...register('motivo')} />
+          {errors.motivo && (
+            <span className={styles.error}>{errors.motivo.message}</span>
+          )}
+        </div>
+
+        <div className={styles.row}>
+          <div className={styles.field}>
+            <label htmlFor="condicion">Condición de nivel de mapa</label>
+            <select id="condicion" {...register('condicion')}>
+              <option value="IGUAL">Igual a</option>
+              <option value="MAYOR_IGUAL">Mayor o igual a</option>
+              <option value="MENOR_IGUAL">Menor o igual a</option>
+            </select>
+          </div>
+
+          <div className={styles.field}>
+            <label htmlFor="nivel">Nivel de referencia</label>
+            <input
+              id="nivel"
+              type="number"
+              {...register('nivel', { valueAsNumber: true })}
+            />
+            {errors.nivel && (
+              <span className={styles.error}>{errors.nivel.message}</span>
+            )}
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          className={styles.submitButton}
+          disabled={mutation.isPending}
+        >
+          {mutation.isPending ? 'Creando…' : 'Crear regla'}
+        </button>
+
+        {mutation.isSuccess && (
+          <p className={styles.success}>
+            Regla creada. Se generaron {mutation.data.donacionesGeneradas}{' '}
+            donación(es) obligatoria(s) pendiente(s).
+          </p>
+        )}
+
+        {mutation.isError && (
+          <p className={styles.error}>
+            {mutation.error instanceof ApiError
+              ? mutation.error.message
+              : 'No se pudo crear la regla. Intentá de nuevo.'}
+          </p>
+        )}
+      </form>
+    </div>
+  );
+}

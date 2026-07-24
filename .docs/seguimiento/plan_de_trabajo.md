@@ -165,7 +165,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** no aplica (schema).
 
 #### [5.2] Creación de regla y generación automática de solicitudes
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** endpoint `POST /donation-rules` que, al crear la regla, calcula los jugadores cuyo nivel de mapa cumple la condición y genera una `Donation` tipo `obligatoria` en estado `pendiente` para cada uno.
 - **Verificación:** crear una regla con condición "nivel ≥ 20" en un clan con jugadores de niveles mixtos genera solicitudes solo para los que cumplen, y ninguna para el resto.
 - **Prueba unitaria:** `donation-rules.service.spec.ts` — casos para las tres condiciones (`igual`, `mayor_igual`, `menor_igual`) con un dataset de jugadores de niveles variados; verifica el conjunto exacto de donaciones generadas.
