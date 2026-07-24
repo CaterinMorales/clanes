@@ -207,7 +207,7 @@ Formato de cada tarea:
 - **Prueba unitaria:** `events.service.spec.ts` — creación de evento, alta de diseños asociados, validación de que el evento exista antes de agregar diseños.
 
 #### [7.3] Marcado de ganadores y cálculo de pendientes
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** endpoint `POST /designs/:id/winners` (marca uno o varios jugadores como ganadores) y `GET /designs/:id/pending` que calcula los jugadores que faltan, ordenados por nivel de mapa.
 - **Verificación:** al marcar 2 de 5 jugadores como ganadores de un diseño, el endpoint de pendientes retorna los 3 restantes ordenados de mayor a menor nivel de mapa.
 - **Prueba unitaria:** `designs.service.spec.ts` — dataset de jugadores con niveles variados, verifica que el listado de pendientes excluye ganadores y respeta el orden por nivel.

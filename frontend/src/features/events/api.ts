@@ -41,3 +41,23 @@ export function createDesign(eventId: string, data: CreateDesignInput) {
     body: JSON.stringify(data),
   });
 }
+
+export interface PendingPlayer {
+  userId: string;
+  nombre: string;
+  nivelMapa: number;
+}
+
+export function markDesignWinners(designId: string, userIds: string[]) {
+  return apiFetch<{ ganadoresMarcados: number }>(
+    `/designs/${designId}/winners`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ userIds }),
+    },
+  );
+}
+
+export function fetchDesignPending(designId: string) {
+  return apiFetch<PendingPlayer[]>(`/designs/${designId}/pending`);
+}

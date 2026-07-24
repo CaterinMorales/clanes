@@ -10,6 +10,7 @@ import { DonationsModule } from './donations/donations.module';
 import { DonationRulesModule } from './donation-rules/donation-rules.module';
 import { FinesModule } from './fines/fines.module';
 import { EventsModule } from './events/events.module';
+import { DesignsModule } from './designs/designs.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { EventsModule } from './events/events.module';
     DonationRulesModule,
     FinesModule,
     EventsModule,
+    DesignsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

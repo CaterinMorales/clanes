@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createDesign } from '../../features/events/api';
 import type { EventRow } from '../../features/events/api';
 import { ApiError } from '../../lib/api';
+import { DesignItem } from './DesignItem';
 import styles from './EventsPage.module.scss';
 
 interface EventDesignsProps {
@@ -37,7 +38,7 @@ export function EventDesigns({ event, isAdmin }: EventDesignsProps) {
           <li className={styles.message}>Sin diseños todavía.</li>
         )}
         {event.designs.map((design) => (
-          <li key={design.id}>{design.nombre}</li>
+          <DesignItem key={design.id} design={design} isAdmin={isAdmin} />
         ))}
       </ul>
 
