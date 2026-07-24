@@ -177,6 +177,8 @@ describe('DonationsService', () => {
           tipo: 'OPCIONAL',
           estado: 'APROBADA',
           evidenciaUrl: null,
+          comentarioAdmin: null,
+          motivoRechazo: null,
           user: { nombre: 'Caterin' },
         },
       ]);
@@ -199,6 +201,8 @@ describe('DonationsService', () => {
           tipo: 'OPCIONAL',
           estado: 'APROBADA',
           evidenciaUrl: null,
+          comentarioAdmin: null,
+          motivoRechazo: null,
         },
       ]);
     });
@@ -258,6 +262,73 @@ describe('DonationsService', () => {
       expect(result[0].evidenciaUrl).toBe(
         'https://res.cloudinary.com/demo/image/upload/x.jpg',
       );
+    });
+  });
+
+  describe('findMe', () => {
+    it('filtra estrictamente por el userId indicado', async () => {
+      prisma.donation.findMany.mockResolvedValue([]);
+
+      await service.findMe('user-1');
+
+      expect(prisma.donation.findMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1' },
+        orderBy: { fecha: 'desc' },
+      });
+    });
+
+    it('incluye donaciones en los tres estados y expone motivoRechazo/comentarioAdmin', async () => {
+      prisma.donation.findMany.mockResolvedValue([
+        {
+          id: 'donation-1',
+          monto: 100,
+          moneda: 'ORO',
+          fecha: new Date('2026-01-03'),
+          motivo: 'Aporte',
+          tipo: 'OPCIONAL',
+          estado: 'APROBADA',
+          evidenciaUrl: null,
+          comentarioAdmin: null,
+          motivoRechazo: null,
+        },
+        {
+          id: 'donation-2',
+          monto: 50,
+          moneda: 'PERLAS',
+          fecha: new Date('2026-01-02'),
+          motivo: 'Solicitud',
+          tipo: 'OPCIONAL',
+          estado: 'PENDIENTE',
+          evidenciaUrl: 'https://res.cloudinary.com/demo/image/upload/x.jpg',
+          comentarioAdmin: null,
+          motivoRechazo: null,
+        },
+        {
+          id: 'donation-3',
+          monto: 20,
+          moneda: 'ORO',
+          fecha: new Date('2026-01-01'),
+          motivo: 'Multa',
+          tipo: 'MULTA',
+          estado: 'RECHAZADA',
+          evidenciaUrl: null,
+          comentarioAdmin: 'Ver comentario del admin',
+          motivoRechazo: 'Evidencia poco clara',
+        },
+      ]);
+
+      const result = await service.findMe('user-1');
+
+      expect(result).toEqual([
+        expect.objectContaining({ id: 'donation-1', estado: 'APROBADA' }),
+        expect.objectContaining({ id: 'donation-2', estado: 'PENDIENTE' }),
+        expect.objectContaining({
+          id: 'donation-3',
+          estado: 'RECHAZADA',
+          motivoRechazo: 'Evidencia poco clara',
+          comentarioAdmin: 'Ver comentario del admin',
+        }),
+      ]);
     });
   });
 

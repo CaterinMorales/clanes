@@ -55,6 +55,11 @@ export class DonationsController {
     return this.donationsService.findPending();
   }
 
+  @Get('me')
+  findMe(@Req() req: RequestWithUser) {
+    return this.donationsService.findMe(req.user.id);
+  }
+
   @Get()
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)

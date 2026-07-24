@@ -113,11 +113,33 @@ export class DonationsService {
       tipo: donation.tipo,
       estado: donation.estado,
       evidenciaUrl: donation.evidenciaUrl,
+      comentarioAdmin: donation.comentarioAdmin,
+      motivoRechazo: donation.motivoRechazo,
     }));
   }
 
   findPending() {
     return this.findAll({ estado: 'PENDIENTE' });
+  }
+
+  async findMe(userId: string) {
+    const donations = await this.prisma.donation.findMany({
+      where: { userId },
+      orderBy: { fecha: 'desc' },
+    });
+
+    return donations.map((donation) => ({
+      id: donation.id,
+      monto: donation.monto,
+      moneda: donation.moneda,
+      fecha: donation.fecha,
+      motivo: donation.motivo,
+      tipo: donation.tipo,
+      estado: donation.estado,
+      evidenciaUrl: donation.evidenciaUrl,
+      comentarioAdmin: donation.comentarioAdmin,
+      motivoRechazo: donation.motivoRechazo,
+    }));
   }
 
   async approve(id: string) {

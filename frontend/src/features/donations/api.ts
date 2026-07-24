@@ -4,6 +4,7 @@ import type {
   DonationRow,
   DonationType,
   DonationStatus,
+  MyDonationRow,
 } from '../../types/donation';
 
 export interface CreateDonationInput {
@@ -57,6 +58,10 @@ export function fetchDonations(filters: DonationFilters = {}) {
 
 export function fetchPendingDonations() {
   return apiFetch<DonationRow[]>('/donations/pending');
+}
+
+export function fetchMyDonations() {
+  return apiFetch<MyDonationRow[]>('/donations/me');
 }
 
 export function approveDonation(id: string) {

@@ -7,6 +7,7 @@ import { PlayersPage } from './pages/PlayersPage/PlayersPage';
 import { DonationsPage } from './pages/DonationsPage/DonationsPage';
 import { DonationRulesPage } from './pages/DonationRulesPage/DonationRulesPage';
 import { FinesPage } from './pages/FinesPage/FinesPage';
+import { MyDonationsPage } from './pages/MyDonationsPage/MyDonationsPage';
 import { RequireAuth } from './components/RequireAuth/RequireAuth';
 import { AppLayout } from './components/AppLayout/AppLayout';
 
@@ -71,6 +72,16 @@ function App() {
           <RequireAuth>
             <AppLayout>
               <FinesPage />
+            </AppLayout>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/mis-donaciones"
+        element={
+          <RequireAuth>
+            <AppLayout>
+              <MyDonationsPage />
             </AppLayout>
           </RequireAuth>
         }

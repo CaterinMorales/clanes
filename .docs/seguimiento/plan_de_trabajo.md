@@ -183,7 +183,7 @@ Formato de cada tarea:
 ## Etapa 6 — Historial personal de donaciones
 
 #### [6.1] Endpoint y vista de historial propio
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** `GET /donations/me` retorna todas las donaciones del usuario autenticado (cualquier estado), incluyendo comentario admin y motivo de rechazo; vista de frontend correspondiente.
 - **Verificación:** un jugador ve su propio historial completo (aprobadas, pendientes, rechazadas con motivo visible) y no puede ver el de otros jugadores vía este endpoint.
 - **Prueba unitaria:** `donations.service.spec.ts` — el endpoint filtra estrictamente por el userId del token, incluye los tres estados, y expone `motivoRechazo`/`comentarioAdmin` cuando existen.

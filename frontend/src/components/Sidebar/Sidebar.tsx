@@ -16,12 +16,14 @@ const ADMIN_ITEMS: NavItem[] = [
   { to: '/donaciones', label: 'Donaciones' },
   { to: '/reglas-donacion', label: 'Reglas de donación' },
   { to: '/multas', label: 'Multas' },
+  { to: '/mis-donaciones', label: 'Mi historial de donaciones' },
 ];
 
 const JUGADOR_ITEMS: NavItem[] = [
   { to: '/barcos', label: 'Mis barcos' },
   { to: '/jugadores', label: 'Jugadores del clan' },
   { to: '/donaciones', label: 'Donaciones' },
+  { to: '/mis-donaciones', label: 'Mi historial de donaciones' },
 ];
 
 export function Sidebar() {
