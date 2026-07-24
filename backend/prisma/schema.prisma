@@ -43,16 +43,17 @@ enum NivelCondicion {
 }
 
 model User {
-  id        String     @id @default(cuid())
-  email     String     @unique
-  nombre    String
-  googleId  String     @unique
-  rol       Role       @default(JUGADOR)
-  estado    UserStatus @default(PENDIENTE)
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
-  ships     Ship[]
-  donations Donation[]
+  id            String         @id @default(cuid())
+  email         String         @unique
+  nombre        String
+  googleId      String         @unique
+  rol           Role           @default(JUGADOR)
+  estado        UserStatus     @default(PENDIENTE)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  ships         Ship[]
+  donations     Donation[]
+  designWinners DesignWinner[]
 }
 
 model Ship {
@@ -95,4 +96,35 @@ model DonationRule {
   nivel     Int
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
+}
+
+model Event {
+  id          String    @id @default(cuid())
+  nombre      String
+  fechaInicio DateTime
+  fechaFin    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  designs     Design[]
+}
+
+model Design {
+  id        String         @id @default(cuid())
+  eventId   String
+  event     Event          @relation(fields: [eventId], references: [id])
+  nombre    String
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  winners   DesignWinner[]
+}
+
+model DesignWinner {
+  id        String   @id @default(cuid())
+  designId  String
+  design    Design   @relation(fields: [designId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([designId, userId])
 }

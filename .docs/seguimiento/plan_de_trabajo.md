@@ -195,7 +195,7 @@ Formato de cada tarea:
 ## Etapa 7 — Eventos y diseños
 
 #### [7.1] Modelos `Event` y `Design` en Prisma
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** `Event` (nombre, fechas) 1:N con `Design` (nombre del diseño); tabla intermedia `DesignWinner` (designId, userId) para marcar ganadores.
 - **Verificación:** `prisma studio` refleja la relación N:N entre diseños y jugadores vía `DesignWinner`.
 - **Prueba unitaria:** no aplica (schema).
