@@ -1,51 +1,25 @@
-## Próxima tarea: [12.3] Ver quiénes ya ganaron cada diseño
+## Próxima tarea: [15.1] Paginación en el componente DataTable compartido
 
-**Descripción (de `plan_de_trabajo.md`):** hoy solo existe la vista de quiénes **faltan** ganar un diseño (`GET /designs/:id/pending`, `[7.3]`/`[12.2]`) — falta la vista complementaria de quiénes **ya lo ganaron**. Nuevo endpoint `GET /designs/:id/winners` (mismo patrón de guards que `GET /designs/:id/pending` — accesible a todos los roles aprobados, no solo admin) que devuelve los jugadores que ya ganaron ese diseño, identificados por nombre de barco (no el nombre real del jugador, regla de privacidad ya aplicada desde `[10.4]`) — reusa el mismo patrón de "primer barco del usuario" ya usado en `DonationsService.findAll()`/`findPending()` para armar el identificador a partir de `DesignWinner` + `User.ships`. En el frontend, `DesignItem.tsx` gana un botón "Ver ganadores" (mismo patrón toggle que "Ver pendientes", con su propia query independiente).
+**Descripción (de `plan_de_trabajo.md`):** `DataTable` (componente estandarizado para toda tabla del sistema, `desiciones.md`) hoy no pagina — cualquier tabla con muchas filas (el caso disparador es "Solicitudes pendientes de aprobación de ingreso", que puede acumularse sin límite) renderiza todas las filas de una. Agregar `getPaginationRowModel` de TanStack Table al componente compartido (controles de página anterior/siguiente + tamaño de página, ej. 20 filas por defecto), beneficiando automáticamente a todas las pantallas que ya usan `DataTable` (jugadores, donaciones, enemigos, historial personal, solicitudes pendientes), no solo a la señalada.
 
-**Verificación esperada:** marcar 2 de 5 jugadores como ganadores de un diseño hace que esos 2 aparezcan de inmediato en "Ver ganadores" (sin recargar), mientras que en "Ver pendientes" siguen apareciendo únicamente los 3 restantes.
+**Verificación esperada:** con más de 20 registros en "Solicitudes pendientes de aprobación", la tabla muestra solo la primera página y permite navegar a las siguientes sin romper el buscador global ni el ordenamiento por columna ya existentes.
 
-**Prueba unitaria:** `designs.service.spec.ts` — `findWinners(designId)` devuelve exactamente los jugadores marcados como `DesignWinner` de ese diseño, con su `nombreBarco` correspondiente; devuelve lista vacía si todavía nadie ganó.
+**Prueba unitaria:** no aplica prueba de backend (cambio de UI); test de componente de `DataTable` (Testing Library, patrón ya establecido en `[10.1]`) verificando que con más filas que el tamaño de página, solo se renderiza la cantidad esperada y que el botón "Siguiente" avanza la página.
 
-**Nota**: esta tarea se agregó a la Etapa 12 después de que esa etapa ya se había dado por cerrada (`[12.1]`/`[12.2]` completas) — se reabrió porque el pedido está directamente relacionado con lo que la etapa ya cubre (eventos/diseños/ganadores). No afecta el cierre de versión ya logrado hasta ahora.
+### Estado actual (punto de partida)
 
-### Estado actual del backend
-
-- `DesignsService` (`backend/src/designs/designs.service.ts`) ya tiene `findPending(designId)` como referencia exacta de patrón — usa `Promise.all` para traer `designWinner.findMany` + `ship.findMany`, y arma un `Map` por `userId` con el nivel más alto. Para `findWinners`, el enfoque es más simple ya que no hay que calcular "el que falta" ni "nivel más alto por barco" — alcanza con:
-  ```ts
-  async findWinners(designId: string) {
-    await this.ensureDesignExists(designId);
-    const winners = await this.prisma.designWinner.findMany({
-      where: { designId },
-      include: {
-        user: {
-          select: {
-            ships: { orderBy: { createdAt: 'asc' }, take: 1, select: { nombre: true } },
-          },
-        },
-      },
-    });
-    return winners.map((w) => ({
-      userId: w.userId,
-      nombreBarco: w.user.ships[0]?.nombre ?? '—',
-    }));
-  }
-  ```
-  (mismo patrón de "primer barco por `createdAt` asc" ya usado en `DonationsService.findAll()` desde `[13.1]`/antes).
-- `ensureDesignExists` ya es un método privado reusable en `DesignsService` — no duplicar esa validación.
-- `DesignsController` (`backend/src/designs/designs.controller.ts`) gana `@Get(':id/winners')` sin `RolesGuard` (mismo nivel de acceso que `findPending`, todos los roles aprobados) — cuidado con el orden de rutas: ya existe `@Get(':id/pending')`, agregar `@Get(':id/winners')` como ruta hermana, sin conflicto.
-
-### Estado actual del frontend
-
-- `features/events/api.ts` gana `fetchDesignWinners(designId)` → `GET /designs/${designId}/winners`, reusando el tipo `PendingPlayer` ya existente (mismo shape `{ userId, nombreBarco, nivelMapa? }` — revisar si conviene reusarlo tal cual aunque `winners` no tenga `nivelMapa`, o crear un tipo separado `DesignWinnerRow` sin ese campo; usar criterio, probablemente más limpio un tipo nuevo sin `nivelMapa` ya que no aplica a esta lista).
-- `DesignItem.tsx` (`frontend/src/pages/EventsPage/DesignItem.tsx`) — agregar un tercer estado `showWinners` (además de `showPending`/`showWinnersForm`, nombres ya parecidos, cuidado de no confundir "ver ganadores" con "marcar ganadores" al elegir el nombre de la variable — sugerido `showWinnersList` para diferenciar de `showWinnersForm`), con su propia query `winnersListQuery` (`queryKey: ['design-winners', design.id]`, `queryFn: () => fetchDesignWinners(design.id)`, `enabled: showWinnersList`), y un botón "Ver ganadores" junto a los otros dos en `designActions`. Al confirmar el marcado de ganadores (`mutation.onSuccess` ya existente), invalidar también `['design-winners', design.id]` además de `['design-pending', design.id]` para que la lista de ganadores se actualice en el momento si está visible.
+- `DataTable` vive en `frontend/src/components/DataTable/DataTable.tsx`, ya usa `useReactTable` de TanStack Table con `getCoreRowModel`, `getSortedRowModel` y `getFilteredRowModel` (ordenamiento + búsqueda global ya funcionando, `state: { sorting, globalFilter }`). Falta únicamente agregar `getPaginationRowModel` al array de row models y el `state.pagination` correspondiente (`useState<PaginationState>` o el manejo por defecto de TanStack, a definir con criterio — TanStack Table puede manejar el estado de paginación internamente sin `state` explícito si no hace falta controlarlo desde afuera).
+- Componente usado (sin cambios de API esperados en los consumidores) por: jugadores (`PlayersPage`), donaciones (`DonationsPage`), enemigos (`EnemiesPage`), historial personal, y `PendingUsersPage` (el caso disparador mencionado en la descripción). Revisar que ningún consumidor pase ya un `pageSize` o prop en conflicto.
+- Advertencia de lint ya preexistente y no relacionada en este archivo: `DataTable.tsx:32` tiene un warning de React Compiler ("Compilation Skipped: Use of incompatible library") por el uso de `useReactTable()` — no es un error, no bloquea, no hace falta resolverlo como parte de esta tarea.
+- Patrón de test de componente ya establecido en `[10.1]` (Testing Library) — replicar esa estructura para el nuevo test de paginación.
 
 ### Pendientes/dudas heredadas (no bloquean esta tarea, pero son relevantes)
 
-- **El bug del lockfile (`@emnapi/core`/`@emnapi/runtime`) es intermitente** — no reapareció en `[13.1]`, pero tampoco se sabe la causa raíz. Si vuelve a aparecer al hacer `docker build` (esta tarea SÍ toca `backend/`), aplicar el fix de siempre sin re-investigar: regenerar ambos lockfiles desde un contenedor Linux.
-- **Regla de `agents.md` (deploy):** esta tarea toca `backend/` (controller + service, sin schema) — antes de pushear, `docker build --no-cache -t <temp> .` desde la raíz del repo y confirmar arranque real contra DB. Después de pushear, confirmar el deploy real en Railway.
-- **Docker Desktop / Postgres local**: verificar que sigan corriendo (`clanes-postgres` healthy) antes de empezar.
-- **Servidores de desarrollo locales**: al cierre de `[13.1]`, backend corriendo en `node dist/main` (no `--watch`) y frontend en Vite, ambos respondiendo `200`. Esta tarea toca `backend/`, así que hace falta reconstruir y reiniciar `node dist/main`.
+- **Bug de build local (nuevo, resuelto en `[14.1]`):** si en algún momento `npm run build` del backend "termina bien" (exit 0) pero `backend/dist/` queda vacío o sin `main.js`, es un `tsconfig.build.tsbuildinfo` incremental desactualizado — borrar `backend/tsconfig.build.tsbuildinfo` y `backend/tsconfig.tsbuildinfo` antes de reconstruir. Esta tarea ([15.1]) es solo frontend, no debería tocar el build de backend, pero queda documentado por si reaparece en cualquier tarea futura que sí lo toque.
+- **El bug del lockfile (`@emnapi/core`/`@emnapi/runtime`) sigue sin causa raíz confirmada** — no reapareció en `[13.1]` ni en `[14.1]`. Si vuelve a aparecer al hacer `docker build` en una tarea que sí toque `backend/`, aplicar el fix de siempre sin re-investigar: regenerar ambos lockfiles desde un contenedor Linux. Esta tarea (`[15.1]`) es puramente frontend, no requiere `docker build` según la regla de `agents.md` (esa regla aplica solo a cambios que tocan `backend/`).
+- **Docker Desktop / Postgres local**: `clanes-postgres` corriendo y healthy al cierre de `[14.1]`.
+- **Servidores de desarrollo locales**: al cierre de `[14.1]`, backend reconstruido y corriendo en `node dist/main` (PID nuevo tras reinicio, puerto 3000, `200` en `/`), frontend en Vite (puerto 5173). Esta tarea (`[15.1]`) toca solo `frontend/`, así que alcanza con que Vite haga HMR — no debería requerir reiniciar el backend.
 - **`psql` no está en el PATH de este entorno local:** usar el script `node -e` + paquete `pg` para verificación ad-hoc; para producción, `DATABASE_PUBLIC_URL`.
-- **Generar un JWT de prueba sin pasar por el login real de Google:** `node -e` con el paquete `jsonwebtoken`, firmando `{ sub: '<userId>' }` con el `JWT_SECRET` correspondiente (local: ver `backend/.env`; producción: `clan701jwt`).
-- **Después de `[12.3]`, la siguiente tarea en orden numérico del plan es `[14.1]`** (marcar todas las notificaciones como leídas) — Etapa 13 ya está cerrada.
-- **Pendiente de commit/push:** confirmar con la usuaria antes de subir cualquier cambio (regla de `agents.md`, autorización explícita cada vez). `[11.1]`, `[11.2]`, `[12.1]`, `[12.2]` y `[13.1]` siguen sin commitear al cierre de esta tarea.
+- **Generar un JWT de prueba sin pasar por el login real de Google:** `node -e` (o un script temporal) con el paquete `jsonwebtoken`, firmando `{ sub: '<userId>' }` con el `JWT_SECRET` correspondiente (local: ver `backend/.env`, **ojo:** al pasar `JWT_SECRET` como variable de entorno a un contenedor Docker manualmente hay que despojarlo de las comillas literales del `.env` — `dotenv` las quita automáticamente pero un `grep`/`cut` a mano no; esto causó un 401 falso en la verificación de `[14.1]` hasta detectarlo); producción: `clan701jwt`.
+- **El `Dockerfile` de producción vive en la raíz del repo (`Dockerfile`), no en `backend/`** — el build correcto es `docker build --no-cache -t <nombre> -f Dockerfile .` desde la raíz (contexto `.`, no `backend`), porque el Dockerfile copia tanto `backend/` como `frontend/` (build multi-stage). `docker build backend` (sin `-f`) falla porque no hay `Dockerfile` dentro de esa carpeta. Corregir la nota de `agents.md` si se vuelve a confundir.
+- **Pendiente de commit/push:** confirmar con la usuaria antes de subir cualquier cambio (regla de `agents.md`, autorización explícita cada vez). `[11.1]`, `[11.2]`, `[12.1]`, `[12.2]`, `[12.3]`, `[13.1]` y `[14.1]` siguen sin commitear al cierre de esta tarea.

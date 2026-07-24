@@ -325,7 +325,7 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 - **Prueba unitaria:** no aplica nueva (la lógica de exclusión ya está cubierta por los tests de `[7.3]`); si se justifica, test de componente del checklist filtrado.
 
 #### [12.3] Ver quiénes ya ganaron cada diseño
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** hoy solo existe la vista de quiénes **faltan** ganar un diseño (`GET /designs/:id/pending`, `[7.3]`/`[12.2]`) — falta la vista complementaria de quiénes **ya lo ganaron**. Nuevo endpoint `GET /designs/:id/winners` (mismo patrón de guards que `GET /designs/:id/pending` — accesible a todos los roles aprobados, no solo admin) que devuelve los jugadores que ya ganaron ese diseño, identificados por nombre de barco (no el nombre real del jugador, regla de privacidad ya aplicada desde `[10.4]`) — reusa el mismo patrón de "primer barco del usuario" ya usado en `DonationsService.findAll()`/`findPending()` para armar el identificador a partir de `DesignWinner` + `User.ships`. En el frontend, `DesignItem.tsx` gana un botón "Ver ganadores" (mismo patrón toggle que "Ver pendientes", con su propia query independiente).
 - **Verificación:** marcar 2 de 5 jugadores como ganadores de un diseño hace que esos 2 aparezcan de inmediato en "Ver ganadores" (sin recargar), mientras que en "Ver pendientes" siguen apareciendo únicamente los 3 restantes.
 - **Prueba unitaria:** `designs.service.spec.ts` — `findWinners(designId)` devuelve exactamente los jugadores marcados como `DesignWinner` de ese diseño, con su `nombreBarco` correspondiente; devuelve lista vacía si todavía nadie ganó.
@@ -349,7 +349,7 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 ## Etapa 14 — Notificaciones: marcar como vistas
 
 #### [14.1] Marcar notificaciones como leídas de forma más robusta (individual y masiva)
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** el marcado individual como leída ya existe (`PATCH /notifications/:id/read`, `[9.3]`) pero requiere un click por notificación — con el volumen que se puede generar (una notificación por jugador afectado en cada regla/multa/diseño nuevo), conviene: (a) un botón "Marcar todas como leídas" en el panel de notificaciones (nuevo `PATCH /notifications/read-all`, marca `leida: true` en todas las no leídas del usuario autenticado), y (b) confirmar que el conteo del badge y el polling reflejan el estado real sin quedar notificaciones "atascadas" como no leídas después de marcarlas — si al empezar esta tarea se detecta un bug puntual de sincronización, documentarlo acá y corregirlo como parte de la misma tarea.
 - **Verificación:** con 5 notificaciones no leídas, tocar "Marcar todas como leídas" las deja todas en `leida: true` y el badge baja a 0 sin necesidad de recargar la página; volver a generar una notificación nueva la vuelve a mostrar correctamente (el marcado masivo no rompe notificaciones futuras).
 - **Prueba unitaria:** `notifications.service.spec.ts` — `markAllAsRead(userId)` marca únicamente las no leídas de ese usuario, no toca las de otros usuarios ni las ya leídas.

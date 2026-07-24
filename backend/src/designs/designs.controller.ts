@@ -23,4 +23,9 @@ export class DesignsController {
   findPending(@Param('id') id: string) {
     return this.designsService.findPending(id);
   }
+
+  @Get(':id/winners')
+  findWinners(@Param('id') id: string) {
+    return this.designsService.findWinners(id);
+  }
 }
