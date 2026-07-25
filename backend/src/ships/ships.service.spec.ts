@@ -264,5 +264,58 @@ describe('ShipsService', () => {
       ).rejects.toThrow(NotFoundException);
       expect(prisma.ship.update).not.toHaveBeenCalled();
     });
+
+    it('actualiza el nombre de un barco existente', async () => {
+      prisma.ship.findUnique.mockResolvedValue({ id: 'ship-1' });
+      prisma.ship.update.mockResolvedValue({
+        id: 'ship-1',
+        nombre: 'Nuevo nombre',
+      });
+
+      const result = await service.updateShip('ship-1', {
+        nombre: 'Nuevo nombre',
+      });
+
+      expect(prisma.ship.update).toHaveBeenCalledWith({
+        where: { id: 'ship-1' },
+        data: {
+          nombre: 'Nuevo nombre',
+          nivelMapa: undefined,
+          fullCanones: undefined,
+          fullMastiles: undefined,
+          fullCubiertasOro: undefined,
+          fullCubiertasPerlas: undefined,
+        },
+      });
+      expect(result.nombre).toBe('Nuevo nombre');
+    });
+
+    it('recorta espacios en el nombre indicado', async () => {
+      prisma.ship.findUnique.mockResolvedValue({ id: 'ship-1' });
+      prisma.ship.update.mockResolvedValue({ id: 'ship-1' });
+
+      await service.updateShip('ship-1', { nombre: '  Con espacios  ' });
+
+      expect(prisma.ship.update).toHaveBeenCalledWith({
+        where: { id: 'ship-1' },
+        data: {
+          nombre: 'Con espacios',
+          nivelMapa: undefined,
+          fullCanones: undefined,
+          fullMastiles: undefined,
+          fullCubiertasOro: undefined,
+          fullCubiertasPerlas: undefined,
+        },
+      });
+    });
+
+    it('rechaza si el nombre indicado está vacío', async () => {
+      prisma.ship.findUnique.mockResolvedValue({ id: 'ship-1' });
+
+      await expect(
+        service.updateShip('ship-1', { nombre: '   ' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.ship.update).not.toHaveBeenCalled();
+    });
   });
 });

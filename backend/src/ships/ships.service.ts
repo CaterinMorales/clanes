@@ -11,6 +11,7 @@ export interface CreateShipInput {
 }
 
 export interface UpdateShipInput {
+  nombre?: string;
   nivelMapa?: number;
   fullCanones?: boolean;
   fullMastiles?: boolean;
@@ -105,9 +106,16 @@ export class ShipsService {
       throw new NotFoundException('Barco no encontrado.');
     }
 
+    if (data.nombre !== undefined && !data.nombre.trim()) {
+      throw new BadRequestException(
+        'El nombre del barco no puede estar vacío.',
+      );
+    }
+
     return this.prisma.ship.update({
       where: { id },
       data: {
+        nombre: data.nombre?.trim(),
         nivelMapa: data.nivelMapa,
         fullCanones: data.fullCanones,
         fullMastiles: data.fullMastiles,

@@ -56,7 +56,29 @@ export function PlayersPage() {
   const isAdmin = currentUserQuery.data?.rol === 'ADMIN';
 
   const columns: ColumnDef<PlayerRow, unknown>[] = [
-    { accessorKey: 'nombreBarco', header: 'Barco' },
+    {
+      accessorKey: 'nombreBarco',
+      header: 'Barco',
+      cell: ({ row }) =>
+        isAdmin ? (
+          <input
+            type="text"
+            defaultValue={row.original.nombreBarco}
+            className={styles.editableInput}
+            onBlur={(event) => {
+              const value = event.target.value.trim();
+              if (value && value !== row.original.nombreBarco) {
+                updateMutation.mutate({
+                  id: row.original.id,
+                  data: { nombre: value },
+                });
+              }
+            }}
+          />
+        ) : (
+          row.original.nombreBarco
+        ),
+    },
     { accessorKey: 'idCuenta', header: 'ID de cuenta' },
     {
       accessorKey: 'nivelMapa',

@@ -2,6 +2,7 @@ import { apiFetch } from '../../lib/api';
 import type { PlayerRow } from '../../types/player';
 
 export interface UpdateShipInput {
+  nombre?: string;
   nivelMapa?: number;
   fullCanones?: boolean;
   fullMastiles?: boolean;

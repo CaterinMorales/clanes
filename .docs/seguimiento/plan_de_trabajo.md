@@ -436,11 +436,13 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 
 **Origen:** pedido explícito de la usuaria. Hoy `nombre` e `idCuenta` del `Ship` solo se cargan en el alta (`[2.2]`) y no tienen forma de editarse después; `idCuenta` (`String @unique`) tampoco valida que sea numérico ni que tenga un largo máximo; y no existe forma de desactivar la cuenta (`User`) asociada a un barco sin eliminarla.
 
-#### [19.1] Admin y supervisor pueden modificar el nombre del barco
-- **Estado:** [ ] Pendiente
-- **Descripción:** extender `PATCH /ships/:id` (ya usado por `[2.3]`/`[11.1]` para nivel de mapa y los checks de "full") para aceptar también `nombre`. Revisar el guard actual: si hoy solo permite rol `admin`, confirmar si existe (o hay que crear) un rol `supervisor` en el enum de roles de `User` — si no existe todavía, este ítem depende de que el rol esté definido antes de extender el guard para incluirlo. En `PlayersPage`, el nombre del barco pasa de texto de solo lectura a editable con el mismo patrón condicional por rol ya usado en los demás campos (editable si `isAdmin` o `isSupervisor`, solo lectura para jugador).
-- **Verificación:** logueado como admin o como supervisor, editar el nombre de un barco en la tabla de jugadores lo refleja al instante; logueado como jugador, el campo aparece de solo lectura y un intento directo de `PATCH /ships/:id` con `nombre` devuelve 403.
-- **Prueba unitaria:** `ships.service.spec.ts` — actualiza `nombre` correctamente cuando lo ejecuta admin o supervisor; caso explícito de jugador recibiendo 403.
+**Aclaración de la usuaria (corrige una confusión de una sesión anterior):** no existe ni debe crearse un rol `supervisor` — el sistema sigue teniendo únicamente `admin` y `jugador` (`enum Role` sin cambios). Las menciones a "supervisor" en las tareas de esta etapa fueron un error y se corrigen a "admin" a secas.
+
+#### [19.1] Admin puede modificar el nombre del barco
+- **Estado:** [x] Completada
+- **Descripción:** extender `PATCH /ships/:id` (ya usado por `[2.3]`/`[11.1]` para nivel de mapa y los checks de "full", ya admin-only) para aceptar también `nombre`. En `PlayersPage`, el nombre del barco pasa de texto de solo lectura a editable con el mismo patrón condicional por rol ya usado en los demás campos (editable si `isAdmin`, solo lectura para jugador).
+- **Verificación:** logueado como admin, editar el nombre de un barco en la tabla de jugadores lo refleja al instante; logueado como jugador, el campo aparece de solo lectura y un intento directo de `PATCH /ships/:id` con `nombre` devuelve 403.
+- **Prueba unitaria:** `ships.service.spec.ts` — actualiza `nombre` correctamente cuando lo ejecuta admin; caso explícito de jugador recibiendo 403.
 
 #### [19.2] Validar que el ID de cuenta del barco sea numérico y de máximo 15 dígitos
 - **Estado:** [ ] Pendiente
@@ -451,16 +453,16 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 #### [19.3] Admin puede modificar el ID de cuenta (`idCuenta`) de un barco ya declarado
 - **Estado:** [ ] Pendiente
 - **Descripción:** extender `PATCH /ships/:id` (admin-only, mismo endpoint de `[19.1]`) para aceptar también `idCuenta`, reusando la validación numérica/máx. 15 dígitos de `[19.2]` y respetando la restricción `@unique` (rechazar si el nuevo `idCuenta` ya pertenece a otro barco, con un mensaje de error claro en vez de dejar propagar el error crudo de Prisma). En `PlayersPage`, el ID de cuenta pasa de texto de solo lectura a editable solo para admin (mismo patrón condicional por rol que el resto de campos).
-- **Verificación:** como admin, editar el ID de cuenta de un barco a un valor numérico válido y no usado por otro barco se refleja al instante; intentar cambiarlo a uno ya usado por otro barco es rechazado con un mensaje claro; como jugador o supervisor (si `[19.1]` ya definió ese rol), el campo aparece de solo lectura.
+- **Verificación:** como admin, editar el ID de cuenta de un barco a un valor numérico válido y no usado por otro barco se refleja al instante; intentar cambiarlo a uno ya usado por otro barco es rechazado con un mensaje claro; como jugador, el campo aparece de solo lectura.
 - **Prueba unitaria:** `ships.service.spec.ts` — actualiza `idCuenta` correctamente cuando el valor es válido y único; rechaza duplicados con un error controlado (no la excepción cruda de Prisma); reaplica las validaciones de `[19.2]` sobre la edición (no solo sobre el alta).
 
 #### [19.4] Admin puede activar/desactivar la cuenta (`User`) asociada a un barco
 - **Estado:** [ ] Pendiente
 - **Descripción:** hoy `UserStatus` (`PENDIENTE`/`APROBADO`/`RECHAZADO`, `[1.1]`) no tiene un estado para desactivar temporalmente a un usuario ya aprobado sin borrar su cuenta ni su historial (barcos, donaciones, etc.). Agregar el valor `DESACTIVADO` al enum `UserStatus` y un endpoint admin-only `PATCH /users/:id/toggle-active` (o `/deactivate` + `/activate`, según convenga con el patrón ya usado en `/users/:id/approve`/`/reject` de `[1.4]`) que cambia el estado entre `APROBADO` y `DESACTIVADO`. Extender `ApprovedGuard` (`[1.3]`) para que también bloquee a usuarios `DESACTIVADO` igual que a `PENDIENTE`. En `PlayersPage`, agregar un control (toggle/botón) por fila, visible solo para admin, para activar/desactivar la cuenta asociada al barco de esa fila.
-- **Verificación:** como admin, desactivar la cuenta de un jugador hace que este pierda acceso al resto de la API en su próxima request (401/403 según el guard); reactivarla le restaura el acceso sin necesidad de volver a aprobar su ingreso desde cero; un jugador o supervisor no puede ejecutar esta acción.
+- **Verificación:** como admin, desactivar la cuenta de un jugador hace que este pierda acceso al resto de la API en su próxima request (401/403 según el guard); reactivarla le restaura el acceso sin necesidad de volver a aprobar su ingreso desde cero; un jugador no puede ejecutar esta acción.
 - **Prueba unitaria:** `users.service.spec.ts` — cambia el estado entre `APROBADO`/`DESACTIVADO` correctamente; `approved.guard.spec.ts` — un usuario `DESACTIVADO` es rechazado igual que uno `PENDIENTE`; solo admin puede ejecutar la acción.
 
-**Definición de hecho de la etapa:** un admin (y, para el nombre, también un supervisor) puede corregir nombre e ID de cuenta de cualquier barco sin depender de developer/soporte, el ID de cuenta queda siempre validado como numérico de máximo 15 dígitos tanto al declarar como al editar, y un admin puede desactivar/reactivar la cuenta asociada a un barco sin perder su historial.
+**Definición de hecho de la etapa:** un admin puede corregir nombre e ID de cuenta de cualquier barco sin depender de developer/soporte, el ID de cuenta queda siempre validado como numérico de máximo 15 dígitos tanto al declarar como al editar, y un admin puede desactivar/reactivar la cuenta asociada a un barco sin perder su historial.
 
 ---
 
