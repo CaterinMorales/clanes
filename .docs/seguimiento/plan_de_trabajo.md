@@ -445,7 +445,7 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 - **Prueba unitaria:** `ships.service.spec.ts` — actualiza `nombre` correctamente cuando lo ejecuta admin; caso explícito de jugador recibiendo 403.
 
 #### [19.2] Validar que el ID de cuenta del barco sea numérico y de máximo 15 dígitos
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** `idCuenta` (`Ship.idCuenta`, `String @unique`) no valida hoy formato ni longitud. Agregar validación (a nivel de DTO/`class-validator` si el input ya usa DTOs decorados, o validación manual en el servicio siguiendo el patrón ya usado para otros campos en `ShipsService`, según el criterio ya aplicado en tareas previas como `[18.1]`) que rechace valores no numéricos o con más de 15 dígitos, tanto en el alta (`POST /ships`, `[2.2]`) como en cualquier edición futura del campo. Aplicar la misma validación en el formulario de frontend correspondiente (`DeclareShipsPage`) con Zod (ej. `z.string().regex(/^\d{1,15}$/)`).
 - **Verificación:** intentar declarar o editar un barco con un ID de cuenta que contenga letras, símbolos, o más de 15 dígitos es rechazado (backend y frontend); un ID numérico de hasta 15 dígitos se guarda sin problema.
 - **Prueba unitaria:** `ships.service.spec.ts` — rechaza `idCuenta` no numérico, rechaza `idCuenta` de más de 15 dígitos, acepta uno válido de exactamente 15 dígitos.

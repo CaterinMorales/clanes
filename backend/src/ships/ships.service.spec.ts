@@ -38,17 +38,17 @@ describe('ShipsService', () => {
         {
           id: 'ship-1',
           userId: 'user-1',
-          idCuenta: 'cuenta-1',
+          idCuenta: '1001',
           nombre: 'El Halcón',
         },
       ]);
 
       const result = await service.createMany('user-1', [
-        { idCuenta: 'cuenta-1', nombre: 'El Halcón' },
+        { idCuenta: '1001', nombre: 'El Halcón' },
       ]);
 
       expect(prisma.ship.createManyAndReturn).toHaveBeenCalledWith({
-        data: [{ userId: 'user-1', idCuenta: 'cuenta-1', nombre: 'El Halcón' }],
+        data: [{ userId: 'user-1', idCuenta: '1001', nombre: 'El Halcón' }],
       });
       expect(result).toHaveLength(1);
     });
@@ -59,27 +59,27 @@ describe('ShipsService', () => {
         {
           id: 'ship-1',
           userId: 'user-1',
-          idCuenta: 'cuenta-1',
+          idCuenta: '1001',
           nombre: 'El Halcón',
         },
         {
           id: 'ship-2',
           userId: 'user-1',
-          idCuenta: 'cuenta-2',
+          idCuenta: '1002',
           nombre: 'La Perla Negra',
         },
       ]);
 
       const result = await service.createMany('user-1', [
-        { idCuenta: 'cuenta-1', nombre: 'El Halcón' },
-        { idCuenta: 'cuenta-2', nombre: 'La Perla Negra' },
+        { idCuenta: '1001', nombre: 'El Halcón' },
+        { idCuenta: '1002', nombre: 'La Perla Negra' },
       ]);
 
       expect(result).toHaveLength(2);
       expect(prisma.ship.createManyAndReturn).toHaveBeenCalledWith({
         data: [
-          { userId: 'user-1', idCuenta: 'cuenta-1', nombre: 'El Halcón' },
-          { userId: 'user-1', idCuenta: 'cuenta-2', nombre: 'La Perla Negra' },
+          { userId: 'user-1', idCuenta: '1001', nombre: 'El Halcón' },
+          { userId: 'user-1', idCuenta: '1002', nombre: 'La Perla Negra' },
         ],
       });
     });
@@ -100,22 +100,54 @@ describe('ShipsService', () => {
     it('rechaza ID de cuenta duplicado dentro de la misma request', async () => {
       await expect(
         service.createMany('user-1', [
-          { idCuenta: 'cuenta-1', nombre: 'Barco A' },
-          { idCuenta: 'cuenta-1', nombre: 'Barco B' },
+          { idCuenta: '1001', nombre: 'Barco A' },
+          { idCuenta: '1001', nombre: 'Barco B' },
         ]),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.ship.findMany).not.toHaveBeenCalled();
     });
 
     it('rechaza ID de cuenta que ya existe en la base', async () => {
-      prisma.ship.findMany.mockResolvedValue([{ idCuenta: 'cuenta-1' }]);
+      prisma.ship.findMany.mockResolvedValue([{ idCuenta: '1001' }]);
 
       await expect(
         service.createMany('user-1', [
-          { idCuenta: 'cuenta-1', nombre: 'El Halcón' },
+          { idCuenta: '1001', nombre: 'El Halcón' },
         ]),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.ship.createManyAndReturn).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un idCuenta no numérico', async () => {
+      await expect(
+        service.createMany('user-1', [
+          { idCuenta: 'cuenta-abc', nombre: 'El Halcón' },
+        ]),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.ship.findMany).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un idCuenta de más de 15 dígitos', async () => {
+      await expect(
+        service.createMany('user-1', [
+          { idCuenta: '1234567890123456', nombre: 'El Halcón' },
+        ]),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.ship.findMany).not.toHaveBeenCalled();
+    });
+
+    it('acepta un idCuenta numérico de exactamente 15 dígitos', async () => {
+      const idCuenta = '123456789012345';
+      prisma.ship.findMany.mockResolvedValue([]);
+      prisma.ship.createManyAndReturn.mockResolvedValue([
+        { id: 'ship-1', userId: 'user-1', idCuenta, nombre: 'El Halcón' },
+      ]);
+
+      const result = await service.createMany('user-1', [
+        { idCuenta, nombre: 'El Halcón' },
+      ]);
+
+      expect(result).toHaveLength(1);
     });
   });
 

@@ -34,6 +34,7 @@ export class ShipsService {
           'Cada barco debe tener idCuenta y nombre.',
         );
       }
+      this.validateIdCuenta(ship.idCuenta.trim());
     }
 
     const idsCuenta = ships.map((ship) => ship.idCuenta.trim());
@@ -123,5 +124,13 @@ export class ShipsService {
         fullCubiertasPerlas: data.fullCubiertasPerlas,
       },
     });
+  }
+
+  private validateIdCuenta(idCuenta: string) {
+    if (!/^\d{1,15}$/.test(idCuenta)) {
+      throw new BadRequestException(
+        'El ID de cuenta debe ser numérico, de máximo 15 dígitos.',
+      );
+    }
   }
 }
