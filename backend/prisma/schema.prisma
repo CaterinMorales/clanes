@@ -159,6 +159,15 @@ model Announcement {
   updatedAt DateTime @updatedAt
 }
 
+model ClanSettings {
+  id           String   @id @default("singleton")
+  teamspeakUrl String?
+  discordUrl   String?
+  whatsappUrl  String?
+  youtubeUrl   String?
+  updatedAt    DateTime @updatedAt
+}
+
 enum NotificationType {
   INGRESO_APROBADO
   INGRESO_RECHAZADO

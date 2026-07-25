@@ -379,13 +379,13 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 ## Etapa 16 — Página de inicio: anuncios oficiales y redes sociales del clan
 
 #### [16.1] Modelo y CRUD de anuncios oficiales
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** nuevo modelo `Announcement` (id, titulo, contenido, autorId → `User` admin que lo publicó, createdAt, updatedAt). Endpoints con guards mixtos (mismo patrón ya usado en `EnemiesController` — lectura abierta a todos los roles, escritura admin-only): `POST /announcements`, `PATCH /announcements/:id`, `DELETE /announcements/:id` (admin-only) y `GET /announcements` (todos los roles, ordenado por `createdAt desc`).
 - **Verificación:** un admin publica un anuncio y aparece de inmediato en el listado; edita el contenido y se refleja; lo borra y desaparece; un jugador puede ver el listado pero un intento de POST/PATCH/DELETE desde su cuenta es rechazado.
 - **Prueba unitaria:** `announcements.service.spec.ts` — CRUD básico, guard de autorización rechazando escritura desde rol `jugador` (mismo patrón que `enemies.service.spec.ts`).
 
 #### [16.2] Redes sociales del clan (configuración) + página de inicio
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** nuevo modelo de configuración singleton `ClanSettings` (una sola fila) con `teamspeakUrl`, `discordUrl`, `whatsappUrl`, `youtubeUrl`, todos opcionales (`String?`). Endpoint `GET /clan-settings` (todos los roles) y `PATCH /clan-settings` (admin-only) para editar las 4 URLs. Nueva `HomePage` (ruta `/inicio` o similar — evaluar si conviene que sea la pantalla de aterrizaje por defecto tras el login en vez de la actual, revisando `RoleRedirect`) que muestra el listado de anuncios oficiales (`[16.1]`) y una sección con los links de redes sociales configurados (solo se muestran los que tengan URL cargada). Agregar el link correspondiente al `Sidebar` para ambos roles.
 - **Verificación:** como admin, cargar las 4 URLs las refleja de inmediato en la página de inicio con links funcionales; dejar alguna vacía hace que esa red social no se muestre; un jugador ve la página de inicio con los anuncios y las redes sociales, sin poder editarlas.
 - **Prueba unitaria:** `clan-settings.service.spec.ts` — actualiza solo los campos indicados, expone `null`/vacío correctamente cuando no está configurado.

@@ -13,6 +13,7 @@ interface NavItem {
 }
 
 const ADMIN_ITEMS: NavItem[] = [
+  { to: '/inicio', label: 'Inicio' },
   { to: '/admin/pendientes', label: 'Solicitudes pendientes' },
   { to: '/barcos', label: 'Mis barcos' },
   { to: '/jugadores', label: 'Jugadores del clan' },
@@ -25,6 +26,7 @@ const ADMIN_ITEMS: NavItem[] = [
 ];
 
 const JUGADOR_ITEMS: NavItem[] = [
+  { to: '/inicio', label: 'Inicio' },
   { to: '/barcos', label: 'Mis barcos' },
   { to: '/jugadores', label: 'Jugadores del clan' },
   { to: '/donaciones', label: 'Donaciones' },

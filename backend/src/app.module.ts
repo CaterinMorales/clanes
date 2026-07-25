@@ -16,6 +16,7 @@ import { DesignsModule } from './designs/designs.module';
 import { EnemiesModule } from './enemies/enemies.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AnnouncementsModule } from './announcements/announcements.module';
+import { ClanSettingsModule } from './clan-settings/clan-settings.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { AnnouncementsModule } from './announcements/announcements.module';
     EnemiesModule,
     NotificationsModule,
     AnnouncementsModule,
+    ClanSettingsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
