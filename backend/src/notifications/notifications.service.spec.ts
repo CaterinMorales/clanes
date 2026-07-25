@@ -12,6 +12,7 @@ describe('NotificationsService', () => {
       findMany: jest.Mock;
       findUnique: jest.Mock;
       update: jest.Mock;
+      updateMany: jest.Mock;
     };
   };
 
@@ -23,6 +24,7 @@ describe('NotificationsService', () => {
         findMany: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
     };
 
@@ -204,6 +206,31 @@ describe('NotificationsService', () => {
       const result = await service.markAsRead('notif-1', 'user-1');
 
       expect(result.leida).toBe(true);
+    });
+  });
+
+  describe('markAllAsRead', () => {
+    it('marca como leídas únicamente las no leídas del usuario indicado', async () => {
+      prisma.notification.updateMany.mockResolvedValue({ count: 3 });
+
+      const result = await service.markAllAsRead('user-1');
+
+      expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'user-1', leida: false },
+        data: { leida: true },
+      });
+      expect(result.count).toBe(3);
+    });
+
+    it('no toca notificaciones de otros usuarios ni las ya leídas (delegado al filtro where)', async () => {
+      prisma.notification.updateMany.mockResolvedValue({ count: 0 });
+
+      await service.markAllAsRead('user-sin-pendientes');
+
+      expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'user-sin-pendientes', leida: false },
+        data: { leida: true },
+      });
     });
   });
 });

@@ -11,3 +11,9 @@ export function markNotificationAsRead(id: string) {
     method: 'PATCH',
   });
 }
+
+export function markAllNotificationsAsRead() {
+  return apiFetch<{ count: number }>('/notifications/read-all', {
+    method: 'PATCH',
+  });
+}

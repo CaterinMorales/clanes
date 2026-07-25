@@ -1,6 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { DonationsService } from './donations.service';
+import type {
+  CreateDonationInput,
+  CreateDonationRequestInput,
+} from './donations.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
@@ -41,12 +45,12 @@ describe('DonationsService', () => {
   });
 
   describe('createDirect', () => {
-    const validInput = {
+    const validInput: CreateDonationInput = {
       userId: 'user-1',
       monto: 100,
       moneda: 'ORO',
       motivo: 'Aporte al evento',
-      tipo: 'OPCIONAL' as const,
+      tipo: 'OPCIONAL',
     };
 
     it('crea la donación ya en estado APROBADA', async () => {
@@ -79,9 +83,12 @@ describe('DonationsService', () => {
       expect(prisma.donation.create).not.toHaveBeenCalled();
     });
 
-    it('rechaza si la moneda está vacía', async () => {
+    it('rechaza una moneda fuera de ORO/PERLAS', async () => {
       await expect(
-        service.createDirect({ ...validInput, moneda: '  ' }),
+        service.createDirect({
+          ...validInput,
+          moneda: 'DOLARES' as unknown as typeof validInput.moneda,
+        }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -111,7 +118,7 @@ describe('DonationsService', () => {
   });
 
   describe('createRequest', () => {
-    const validInput = {
+    const validInput: CreateDonationRequestInput = {
       monto: 50,
       moneda: 'PERLAS',
       motivo: 'Solicitud voluntaria',

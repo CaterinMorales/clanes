@@ -126,4 +126,70 @@ describe('DesignsService', () => {
       );
     });
   });
+
+  describe('findWinners', () => {
+    it('devuelve los jugadores que ya ganaron, con el nombre de su primer barco', async () => {
+      prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
+      prisma.designWinner.findMany.mockResolvedValue([
+        {
+          userId: 'jugador-1',
+          user: { ships: [{ nombre: 'Barco Uno' }] },
+        },
+        {
+          userId: 'jugador-2',
+          user: { ships: [{ nombre: 'Barco Dos' }] },
+        },
+      ]);
+
+      const result = await service.findWinners('design-1');
+
+      expect(prisma.designWinner.findMany).toHaveBeenCalledWith({
+        where: { designId: 'design-1' },
+        include: {
+          user: {
+            select: {
+              ships: {
+                orderBy: { createdAt: 'asc' },
+                take: 1,
+                select: { nombre: true },
+              },
+            },
+          },
+        },
+      });
+      expect(result).toEqual([
+        { userId: 'jugador-1', nombreBarco: 'Barco Uno' },
+        { userId: 'jugador-2', nombreBarco: 'Barco Dos' },
+      ]);
+    });
+
+    it('devuelve "—" si el ganador no tiene barcos declarados', async () => {
+      prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
+      prisma.designWinner.findMany.mockResolvedValue([
+        { userId: 'jugador-1', user: { ships: [] } },
+      ]);
+
+      const result = await service.findWinners('design-1');
+
+      expect(result).toEqual([{ userId: 'jugador-1', nombreBarco: '—' }]);
+    });
+
+    it('devuelve lista vacía si todavía nadie ganó', async () => {
+      prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
+      prisma.designWinner.findMany.mockResolvedValue([]);
+
+      const result = await service.findWinners('design-1');
+
+      expect(result).toEqual([]);
+    });
+
+    it('rechaza si el diseño no existe', async () => {
+      prisma.design.findUnique.mockResolvedValue(null);
+
+      await expect(service.findWinners('no-existe')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.designWinner.findMany).not.toHaveBeenCalled();
+    });
+  });
 });

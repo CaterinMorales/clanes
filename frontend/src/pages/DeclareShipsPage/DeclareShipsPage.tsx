@@ -30,6 +30,7 @@ export function DeclareShipsPage() {
     control,
     register,
     handleSubmit,
+    reset,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -42,20 +43,9 @@ export function DeclareShipsPage() {
     mutationFn: (values: FormValues) => createShips(values.ships),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['ships-me'] });
+      reset({ ships: [{ idCuenta: '', nombre: '' }] });
     },
   });
-
-  if (mutation.isSuccess) {
-    return (
-      <div className={styles.wrapper}>
-        <h1>¡Listo!</h1>
-        <p className={styles.message}>
-          Registramos tu(s) barco(s). Tu solicitud de ingreso está pendiente
-          de aprobación por un administrador del clan.
-        </p>
-      </div>
-    );
-  }
 
   const misBarcos = myShipsQuery.data ?? [];
 
@@ -168,6 +158,13 @@ export function DeclareShipsPage() {
             {mutation.isPending ? 'Guardando…' : 'Confirmar'}
           </button>
         </div>
+
+        {mutation.isSuccess && (
+          <p className={styles.success}>
+            Registramos tu(s) barco(s). Tu solicitud de ingreso está pendiente
+            de aprobación por un administrador del clan.
+          </p>
+        )}
 
         {mutation.isError && (
           <p className={styles.error}>

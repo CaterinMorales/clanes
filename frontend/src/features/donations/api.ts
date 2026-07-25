@@ -4,13 +4,14 @@ import type {
   DonationRow,
   DonationType,
   DonationStatus,
+  Moneda,
   MyDonationRow,
 } from '../../types/donation';
 
 export interface CreateDonationInput {
   userId: string;
   monto: number;
-  moneda: string;
+  moneda: Moneda;
   motivo: string;
   tipo: DonationType;
 }
@@ -24,7 +25,7 @@ export function createDonation(data: CreateDonationInput) {
 
 export interface CreateDonationRequestInput {
   monto: number;
-  moneda: string;
+  moneda: Moneda;
   motivo: string;
   evidencia: File;
 }

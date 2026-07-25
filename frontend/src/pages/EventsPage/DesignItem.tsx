@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   fetchDesignPending,
+  fetchDesignWinners,
   markDesignWinners,
 } from '../../features/events/api';
 import type { Design } from '../../features/events/api';
@@ -16,6 +17,7 @@ interface DesignItemProps {
 export function DesignItem({ design, isAdmin }: DesignItemProps) {
   const queryClient = useQueryClient();
   const [showPending, setShowPending] = useState(false);
+  const [showWinnersList, setShowWinnersList] = useState(false);
   const [showWinnersForm, setShowWinnersForm] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
 
@@ -26,11 +28,21 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
     retry: false,
   });
 
+  const winnersListQuery = useQuery({
+    queryKey: ['design-winners', design.id],
+    queryFn: () => fetchDesignWinners(design.id),
+    enabled: showWinnersList,
+    retry: false,
+  });
+
   const mutation = useMutation({
     mutationFn: () => markDesignWinners(design.id, selectedUserIds),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ['design-pending', design.id],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['design-winners', design.id],
       });
       setSelectedUserIds([]);
       setShowWinnersForm(false);
@@ -68,6 +80,12 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
           >
             {showPending ? 'Ocultar pendientes' : 'Ver pendientes'}
           </button>
+          <button
+            type="button"
+            onClick={() => setShowWinnersList((prev) => !prev)}
+          >
+            {showWinnersList ? 'Ocultar ganadores' : 'Ver ganadores'}
+          </button>
           {isAdmin && (
             <button
               type="button"
@@ -93,6 +111,26 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
                 <li key={jugador.userId}>
                   {jugador.nombreBarco} — nivel {jugador.nivelMapa}
                 </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
+
+      {showWinnersList && (
+        <div className={styles.pendingList}>
+          {winnersListQuery.isLoading && (
+            <p className={styles.message}>Cargando…</p>
+          )}
+          {winnersListQuery.data && winnersListQuery.data.length === 0 && (
+            <p className={styles.message}>
+              Todavía nadie ganó este diseño.
+            </p>
+          )}
+          {winnersListQuery.data && winnersListQuery.data.length > 0 && (
+            <ol>
+              {winnersListQuery.data.map((jugador) => (
+                <li key={jugador.userId}>{jugador.nombreBarco}</li>
               ))}
             </ol>
           )}

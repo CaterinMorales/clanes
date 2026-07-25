@@ -78,6 +78,30 @@ export class DesignsService {
       .sort((a, b) => b.nivelMapa - a.nivelMapa);
   }
 
+  async findWinners(designId: string) {
+    await this.ensureDesignExists(designId);
+
+    const winners = await this.prisma.designWinner.findMany({
+      where: { designId },
+      include: {
+        user: {
+          select: {
+            ships: {
+              orderBy: { createdAt: 'asc' },
+              take: 1,
+              select: { nombre: true },
+            },
+          },
+        },
+      },
+    });
+
+    return winners.map((winner) => ({
+      userId: winner.userId,
+      nombreBarco: winner.user.ships[0]?.nombre ?? '—',
+    }));
+  }
+
   private async ensureDesignExists(designId: string) {
     const design = await this.prisma.design.findUnique({
       where: { id: designId },

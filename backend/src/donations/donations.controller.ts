@@ -22,6 +22,7 @@ import { ApprovedGuard } from '../auth/guards/approved.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { Role, User } from '../generated/prisma/client';
+import type { Moneda } from '../generated/prisma/enums';
 
 interface RequestWithUser extends Request {
   user: User;
@@ -99,7 +100,7 @@ export class DonationsController {
       req.user.id,
       {
         monto: Number(body.monto),
-        moneda: body.moneda,
+        moneda: body.moneda as Moneda,
         motivo: body.motivo,
       },
       evidenciaUrl,

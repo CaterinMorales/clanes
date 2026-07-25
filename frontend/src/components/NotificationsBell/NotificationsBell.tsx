@@ -2,6 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   fetchNotifications,
+  markAllNotificationsAsRead,
   markNotificationAsRead,
 } from '../../features/notifications/api';
 import styles from './NotificationsBell.module.scss';
@@ -20,6 +21,15 @@ export function NotificationsBell() {
 
   const markAsReadMutation = useMutation({
     mutationFn: markNotificationAsRead,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['notifications', 'unread'],
+      });
+    },
+  });
+
+  const markAllAsReadMutation = useMutation({
+    mutationFn: markAllNotificationsAsRead,
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ['notifications', 'unread'],
@@ -49,6 +59,18 @@ export function NotificationsBell() {
           <Dialog.Title className={styles.title}>Notificaciones</Dialog.Title>
           {unread.length === 0 && (
             <p className={styles.empty}>No tenés notificaciones pendientes.</p>
+          )}
+          {unread.length > 0 && (
+            <button
+              type="button"
+              className={styles.markAllButton}
+              disabled={markAllAsReadMutation.isPending}
+              onClick={() => markAllAsReadMutation.mutate()}
+            >
+              {markAllAsReadMutation.isPending
+                ? 'Marcando…'
+                : 'Marcar todas como leídas'}
+            </button>
           )}
           <ul className={styles.list}>
             {unread.map((notification) => (

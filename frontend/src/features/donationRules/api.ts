@@ -3,10 +3,11 @@ import type {
   CreateDonationRuleResult,
   NivelCondicion,
 } from '../../types/donationRule';
+import type { Moneda } from '../../types/donation';
 
 export interface CreateDonationRuleInput {
   monto: number;
-  moneda: string;
+  moneda: Moneda;
   motivo: string;
   condicion: NivelCondicion;
   nivel: number;

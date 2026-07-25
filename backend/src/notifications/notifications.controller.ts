@@ -37,4 +37,9 @@ export class NotificationsController {
   markAsRead(@Param('id') id: string, @Req() req: RequestWithUser) {
     return this.notificationsService.markAsRead(id, req.user.id);
   }
+
+  @Patch('read-all')
+  markAllAsRead(@Req() req: RequestWithUser) {
+    return this.notificationsService.markAllAsRead(req.user.id);
+  }
 }

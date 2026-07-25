@@ -61,4 +61,11 @@ export class NotificationsService {
       data: { leida: true },
     });
   }
+
+  markAllAsRead(userId: string) {
+    return this.prisma.notification.updateMany({
+      where: { userId, leida: false },
+      data: { leida: true },
+    });
+  }
 }

@@ -1,8 +1,9 @@
 import { apiFetch } from '../../lib/api';
+import type { Moneda } from '../../types/donation';
 
 export interface CreateFineInput {
   monto: number;
-  moneda: string;
+  moneda: Moneda;
   motivo: string;
   fechaLimite: string;
   paraTodos: boolean;

@@ -306,7 +306,13 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 - **Verificación:** un jugador con barcos ya declarados entra a "Mis barcos" y los ve listados de inmediato, sin necesidad de recargar ni de volver a declarar; uno sin barcos ve la lista vacía y el formulario de alta debajo.
 - **Prueba unitaria:** `ships.service.spec.ts` — `findMine(userId)` filtra estrictamente por el userId del token.
 
-**Definición de hecho de la etapa:** los barcos tienen la característica "full cubiertas" (oro/perlas) editable solo por admin, y cualquier jugador puede ver de inmediato los barcos que ya declaró.
+#### [11.3] Bug: la lista de "Mis barcos" ya declarados queda oculta justo después de declarar uno nuevo en la misma sesión
+- **Estado:** [x] Completada
+- **Descripción:** `DeclareShipsPage.tsx` (`[11.2]`) tiene un `return` incondicional al inicio del render: `if (mutation.isSuccess) { return <>¡Listo!...</>; }`. Como `mutation.isSuccess` de TanStack Query queda en `true` de forma persistente tras un éxito (no se resetea solo), en cuanto un jugador declara uno o más barcos, la página completa se reemplaza por ese mensaje de éxito y nunca vuelve a mostrar el listado de "Mis barcos" (aunque `['ships-me']` ya se invalidó e internamente trajo los barcos nuevos) — el jugador tiene que recargar la página a mano para verlos. Un admin no lo nota porque normalmente entra a `/barcos` sin acabar de enviar el formulario en esa misma sesión de navegación. Fix: eliminar el `return` incondicional; en su lugar, mostrar un mensaje de éxito transitorio (ej. banner sobre la lista, o inline en el propio formulario) sin ocultar el listado de barcos ya declarados ni el resto de la página — y limpiar el formulario (`reset()` de `react-hook-form`) para que quede listo para declarar otro barco si hace falta, en vez de depender de que el usuario recargue.
+- **Verificación:** un jugador sin barcos declarados entra a "Mis barcos", completa el formulario y confirma — sin recargar la página, ve de inmediato el barco recién creado listado arriba (con sus datos correctos) junto con un mensaje de confirmación, y puede seguir usando la página con normalidad (declarar otro barco si quiere).
+- **Prueba unitaria:** no aplica prueba de backend (bug puramente de UI); test de componente (Testing Library, patrón ya establecido en `[10.1]`) de `DeclareShipsPage` verificando que tras una mutación exitosa el listado de barcos declarados sigue visible en el DOM (no se reemplaza por completo).
+
+**Definición de hecho de la etapa:** los barcos tienen la característica "full cubiertas" (oro/perlas) editable solo por admin, y cualquier jugador puede ver de inmediato los barcos que ya declaró — incluidos los que acaba de declarar en la misma sesión, sin necesidad de recargar la página.
 
 ---
 
@@ -325,7 +331,7 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 - **Prueba unitaria:** no aplica nueva (la lógica de exclusión ya está cubierta por los tests de `[7.3]`); si se justifica, test de componente del checklist filtrado.
 
 #### [12.3] Ver quiénes ya ganaron cada diseño
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** hoy solo existe la vista de quiénes **faltan** ganar un diseño (`GET /designs/:id/pending`, `[7.3]`/`[12.2]`) — falta la vista complementaria de quiénes **ya lo ganaron**. Nuevo endpoint `GET /designs/:id/winners` (mismo patrón de guards que `GET /designs/:id/pending` — accesible a todos los roles aprobados, no solo admin) que devuelve los jugadores que ya ganaron ese diseño, identificados por nombre de barco (no el nombre real del jugador, regla de privacidad ya aplicada desde `[10.4]`) — reusa el mismo patrón de "primer barco del usuario" ya usado en `DonationsService.findAll()`/`findPending()` para armar el identificador a partir de `DesignWinner` + `User.ships`. En el frontend, `DesignItem.tsx` gana un botón "Ver ganadores" (mismo patrón toggle que "Ver pendientes", con su propia query independiente).
 - **Verificación:** marcar 2 de 5 jugadores como ganadores de un diseño hace que esos 2 aparezcan de inmediato en "Ver ganadores" (sin recargar), mientras que en "Ver pendientes" siguen apareciendo únicamente los 3 restantes.
 - **Prueba unitaria:** `designs.service.spec.ts` — `findWinners(designId)` devuelve exactamente los jugadores marcados como `DesignWinner` de ese diseño, con su `nombreBarco` correspondiente; devuelve lista vacía si todavía nadie ganó.
@@ -349,7 +355,7 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 ## Etapa 14 — Notificaciones: marcar como vistas
 
 #### [14.1] Marcar notificaciones como leídas de forma más robusta (individual y masiva)
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** el marcado individual como leída ya existe (`PATCH /notifications/:id/read`, `[9.3]`) pero requiere un click por notificación — con el volumen que se puede generar (una notificación por jugador afectado en cada regla/multa/diseño nuevo), conviene: (a) un botón "Marcar todas como leídas" en el panel de notificaciones (nuevo `PATCH /notifications/read-all`, marca `leida: true` en todas las no leídas del usuario autenticado), y (b) confirmar que el conteo del badge y el polling reflejan el estado real sin quedar notificaciones "atascadas" como no leídas después de marcarlas — si al empezar esta tarea se detecta un bug puntual de sincronización, documentarlo acá y corregirlo como parte de la misma tarea.
 - **Verificación:** con 5 notificaciones no leídas, tocar "Marcar todas como leídas" las deja todas en `leida: true` y el badge baja a 0 sin necesidad de recargar la página; volver a generar una notificación nueva la vuelve a mostrar correctamente (el marcado masivo no rompe notificaciones futuras).
 - **Prueba unitaria:** `notifications.service.spec.ts` — `markAllAsRead(userId)` marca únicamente las no leídas de ese usuario, no toca las de otros usuarios ni las ya leídas.
@@ -361,7 +367,7 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 ## Etapa 15 — DataTable con paginación
 
 #### [15.1] Paginación en el componente DataTable compartido
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** `DataTable` (componente estandarizado para toda tabla del sistema, `desiciones.md`) hoy no pagina — cualquier tabla con muchas filas (el caso disparador es "Solicitudes pendientes de aprobación de ingreso", que puede acumularse sin límite) renderiza todas las filas de una. Agregar `getPaginationRowModel` de TanStack Table al componente compartido (controles de página anterior/siguiente + tamaño de página, ej. 20 filas por defecto), beneficiando automáticamente a todas las pantallas que ya usan `DataTable` (jugadores, donaciones, enemigos, historial personal, solicitudes pendientes), no solo a la señalada.
 - **Verificación:** con más de 20 registros en "Solicitudes pendientes de aprobación", la tabla muestra solo la primera página y permite navegar a las siguientes sin romper el buscador global ni el ordenamiento por columna ya existentes.
 - **Prueba unitaria:** no aplica prueba de backend (cambio de UI); test de componente de `DataTable` (Testing Library, patrón ya establecido en `[10.1]`) verificando que con más filas que el tamaño de página, solo se renderiza la cantidad esperada y que el botón "Siguiente" avanza la página.
@@ -412,6 +418,20 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 
 ---
 
+## Etapa 18 — "Moneda" como selector fijo (ORO / PERLAS) en vez de texto libre
+
+**Origen:** pedido explícito de la usuaria. Hoy el campo "moneda" es texto libre en los 4 formularios que lo usan (solicitar donación, cargar donación como admin, multas, reglas de donación) — el placeholder sugiere "ORO, PERLAS…" pero nada lo obliga, por lo que se puede escribir cualquier cosa (typos, mayúsculas/minúsculas inconsistentes, otros valores), lo que rompe cualquier futuro filtro/agrupación por moneda. Pasa a ser un selector (`<select>`) con exactamente dos opciones fijas: ORO y PERLAS, igual que ya se hace con "Condición de nivel de mapa" en `DonationRulesPage` (`<select>` sobre el enum `NivelCondicion`).
+
+#### [18.1] Modelo `Moneda` (enum) + migración + selector en los 4 formularios que hoy piden moneda como texto libre
+- **Estado:** [x] Completada
+- **Descripción:** en `backend/prisma/schema.prisma`, se agrega `enum Moneda { ORO PERLAS }` (mismo patrón que los enums ya existentes — `DonationType`, `NivelCondicion`, etc.) y se cambia el tipo del campo `moneda` de `String` a `Moneda` tanto en `model Donation` (línea `moneda String`) como en `model DonationRule` (línea `moneda String`) — consultar la skill `prisma-cli`/`prisma-client-api` (`backend/.claude/skills/`, obligatorio por `agents.md` para cualquier cambio de `schema.prisma`) antes de escribir la migración, en particular para el manejo de datos existentes: como ya hay filas reales con texto libre en `moneda` (donaciones/reglas ya creadas en desarrollo/producción), la migración tiene que normalizar los valores existentes a `ORO`/`PERLAS` antes de aplicar el cambio de tipo (revisar con un `SELECT DISTINCT moneda FROM "Donation"` / `"DonationRule"` qué valores hay realmente cargados antes de decidir el mapeo — no asumir que ya están todos en mayúsculas correctas). En el backend, `CreateDonationRequestInput`/`CreateDonationInput`/`CreateFineInput`/`CreateDonationRuleInput` (y sus respectivos DTOs de validación, si los usan) pasan `moneda: string` a `moneda: Moneda`, y las validaciones manuales `if (!input.moneda?.trim())` en `DonationsService`/`FinesService`/`DonationRulesService` (`validateMonto`, ~3 lugares) dejan de tener sentido tal cual (ya no puede venir vacío/inválido si el tipo es el enum) — revisar si conviene reemplazarlas por una validación de pertenencia al enum a nivel de `class-validator` (`@IsEnum(Moneda)`) si los inputs usan DTOs decorados, o dejar que Prisma/TypeScript lo garanticen en compilación si son interfaces planas (usar criterio según el patrón ya existente para `tipo: DonationType`/`condicion: NivelCondicion` en esos mismos servicios). En el frontend, los 4 formularios con `<input id="moneda" placeholder="ORO, PERLAS…" {...register('moneda')} />` (`RequestDonationForm.tsx`, `AdminDonationForm.tsx`, `FinesPage.tsx`, `DonationRulesPage.tsx`) pasan a `<select id="moneda" {...register('moneda')}><option value="ORO">Oro</option><option value="PERLAS">Perlas</option></select>` (mismo patrón ya usado para `condicion` en `DonationRulesPage.tsx:120`), y el esquema Zod correspondiente en cada archivo pasa de `moneda: z.string().trim().min(1, ...)` a `moneda: z.enum(['ORO', 'PERLAS'])`.
+- **Verificación:** en cada uno de los 4 formularios (solicitar donación, cargar donación admin, multa, regla de donación), el campo "Moneda" es un desplegable con exactamente "Oro" y "Perlas" como únicas opciones (sin poder escribir texto libre); al guardar, el valor persistido en la base es exactamente `ORO` o `PERLAS`; los registros de donaciones/reglas ya existentes antes de la migración siguen mostrándose correctamente (sin quedar en un valor inválido o `null`) en las pantallas de listado (`DonationsList`, `MyDonationsPage`, `PendingDonationsReview`, `DonationRulesPage`).
+- **Prueba unitaria:** `donations.service.spec.ts`/`fines.service.spec.ts`/`donation-rules.service.spec.ts` — actualizar los tests existentes que arman inputs con `moneda: 'ORO'`/`'oro'`/valores string sueltos para reflejar el nuevo tipo `Moneda`; si se agrega validación explícita de pertenencia al enum en algún servicio, sumar un test que confirme el rechazo de un valor fuera de `ORO`/`PERLAS`.
+
+**Definición de hecho de la etapa:** en ningún formulario del sistema se puede cargar una moneda distinta de ORO o PERLAS, ni por typo ni por inconsistencia de mayúsculas — el dato queda normalizado en la base para cualquier filtro o reporte futuro que dependa de la moneda.
+
+---
+
 ## Cobertura de funcionalidades
 
 | Funcionalidad (`funcionalidades.md`) | Etapa(s) |
@@ -436,3 +456,4 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 | Paginación de tablas (v1.1) | Etapa 15 |
 | Página de inicio: anuncios, redes sociales y cuenta regresiva de eventos (v1.1) | Etapa 16 |
 | Tabla de reglas de donación con estado de pago + evidencia para obligatorias (v1.1) | Etapa 17 |
+| "Moneda" como selector fijo ORO/PERLAS en vez de texto libre (v1.1) | Etapa 18 |

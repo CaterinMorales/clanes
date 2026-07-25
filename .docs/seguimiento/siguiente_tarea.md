@@ -1,51 +1,44 @@
-## Próxima tarea: [12.3] Ver quiénes ya ganaron cada diseño
+## Próxima tarea: [16.1] Modelo y CRUD de anuncios oficiales
 
-**Descripción (de `plan_de_trabajo.md`):** hoy solo existe la vista de quiénes **faltan** ganar un diseño (`GET /designs/:id/pending`, `[7.3]`/`[12.2]`) — falta la vista complementaria de quiénes **ya lo ganaron**. Nuevo endpoint `GET /designs/:id/winners` (mismo patrón de guards que `GET /designs/:id/pending` — accesible a todos los roles aprobados, no solo admin) que devuelve los jugadores que ya ganaron ese diseño, identificados por nombre de barco (no el nombre real del jugador, regla de privacidad ya aplicada desde `[10.4]`) — reusa el mismo patrón de "primer barco del usuario" ya usado en `DonationsService.findAll()`/`findPending()` para armar el identificador a partir de `DesignWinner` + `User.ships`. En el frontend, `DesignItem.tsx` gana un botón "Ver ganadores" (mismo patrón toggle que "Ver pendientes", con su propia query independiente).
+**Estado:** siguiente en orden numérico del plan — arranca la Etapa 16 (página de inicio: anuncios oficiales y redes sociales del clan). `[15.1]` cerró la Etapa 15 completa.
 
-**Verificación esperada:** marcar 2 de 5 jugadores como ganadores de un diseño hace que esos 2 aparezcan de inmediato en "Ver ganadores" (sin recargar), mientras que en "Ver pendientes" siguen apareciendo únicamente los 3 restantes.
+**Descripción (de `plan_de_trabajo.md`):** nuevo modelo `Announcement` (id, titulo, contenido, autorId → `User` admin que lo publicó, createdAt, updatedAt). Endpoints con guards mixtos (mismo patrón ya usado en `EnemiesController` — lectura abierta a todos los roles, escritura admin-only): `POST /announcements`, `PATCH /announcements/:id`, `DELETE /announcements/:id` (admin-only) y `GET /announcements` (todos los roles, ordenado por `createdAt desc`).
 
-**Prueba unitaria:** `designs.service.spec.ts` — `findWinners(designId)` devuelve exactamente los jugadores marcados como `DesignWinner` de ese diseño, con su `nombreBarco` correspondiente; devuelve lista vacía si todavía nadie ganó.
+**Verificación esperada:** un admin publica un anuncio y aparece de inmediato en el listado; edita el contenido y se refleja; lo borra y desaparece; un jugador puede ver el listado pero un intento de POST/PATCH/DELETE desde su cuenta es rechazado.
 
-**Nota**: esta tarea se agregó a la Etapa 12 después de que esa etapa ya se había dado por cerrada (`[12.1]`/`[12.2]` completas) — se reabrió porque el pedido está directamente relacionado con lo que la etapa ya cubre (eventos/diseños/ganadores). No afecta el cierre de versión ya logrado hasta ahora.
+**Prueba unitaria:** `announcements.service.spec.ts` — CRUD básico, guard de autorización rechazando escritura desde rol `jugador` (mismo patrón que `enemies.service.spec.ts`).
 
-### Estado actual del backend
+### Patrón de referencia exacto (EnemiesModule)
 
-- `DesignsService` (`backend/src/designs/designs.service.ts`) ya tiene `findPending(designId)` como referencia exacta de patrón — usa `Promise.all` para traer `designWinner.findMany` + `ship.findMany`, y arma un `Map` por `userId` con el nivel más alto. Para `findWinners`, el enfoque es más simple ya que no hay que calcular "el que falta" ni "nivel más alto por barco" — alcanza con:
-  ```ts
-  async findWinners(designId: string) {
-    await this.ensureDesignExists(designId);
-    const winners = await this.prisma.designWinner.findMany({
-      where: { designId },
-      include: {
-        user: {
-          select: {
-            ships: { orderBy: { createdAt: 'asc' }, take: 1, select: { nombre: true } },
-          },
-        },
-      },
-    });
-    return winners.map((w) => ({
-      userId: w.userId,
-      nombreBarco: w.user.ships[0]?.nombre ?? '—',
-    }));
-  }
-  ```
-  (mismo patrón de "primer barco por `createdAt` asc" ya usado en `DonationsService.findAll()` desde `[13.1]`/antes).
-- `ensureDesignExists` ya es un método privado reusable en `DesignsService` — no duplicar esa validación.
-- `DesignsController` (`backend/src/designs/designs.controller.ts`) gana `@Get(':id/winners')` sin `RolesGuard` (mismo nivel de acceso que `findPending`, todos los roles aprobados) — cuidado con el orden de rutas: ya existe `@Get(':id/pending')`, agregar `@Get(':id/winners')` como ruta hermana, sin conflicto.
+`backend/src/enemies/` es el ejemplo directo a replicar para `announcements`:
+- `enemies.controller.ts`: `@Controller('enemies') @UseGuards(JwtAuthGuard, ApprovedGuard)` a nivel de clase (lectura abierta a cualquier rol aprobado); `@Post()`, `@Patch(':id')`, `@Delete(':id')` tienen además `@UseGuards(RolesGuard) @Roles(Role.ADMIN)` (escritura admin-only); `@Get()` sin guards extra.
+- `enemies.service.ts`/`enemies.service.spec.ts`: CRUD simple sobre Prisma, sin lógica de negocio compleja — copiar esa estructura para `AnnouncementsService`.
+- Falta revisar `enemies.module.ts` para el registro del módulo en `app.module.ts` (mismo patrón de import).
 
-### Estado actual del frontend
+### Notas específicas de `Announcement`
 
-- `features/events/api.ts` gana `fetchDesignWinners(designId)` → `GET /designs/${designId}/winners`, reusando el tipo `PendingPlayer` ya existente (mismo shape `{ userId, nombreBarco, nivelMapa? }` — revisar si conviene reusarlo tal cual aunque `winners` no tenga `nivelMapa`, o crear un tipo separado `DesignWinnerRow` sin ese campo; usar criterio, probablemente más limpio un tipo nuevo sin `nivelMapa` ya que no aplica a esta lista).
-- `DesignItem.tsx` (`frontend/src/pages/EventsPage/DesignItem.tsx`) — agregar un tercer estado `showWinners` (además de `showPending`/`showWinnersForm`, nombres ya parecidos, cuidado de no confundir "ver ganadores" con "marcar ganadores" al elegir el nombre de la variable — sugerido `showWinnersList` para diferenciar de `showWinnersForm`), con su propia query `winnersListQuery` (`queryKey: ['design-winners', design.id]`, `queryFn: () => fetchDesignWinners(design.id)`, `enabled: showWinnersList`), y un botón "Ver ganadores" junto a los otros dos en `designActions`. Al confirmar el marcado de ganadores (`mutation.onSuccess` ya existente), invalidar también `['design-winners', design.id]` además de `['design-pending', design.id]` para que la lista de ganadores se actualice en el momento si está visible.
+- Nuevo modelo en `backend/prisma/schema.prisma`: `id`, `titulo String`, `contenido String`, `autorId String` (relación a `User`, sin optional — siempre lo crea un admin autenticado), `createdAt`, `updatedAt`. Consultar las skills de Prisma en `backend/.claude/skills/` antes de escribir la migración (regla de `agents.md`) — en este caso es una tabla nueva sin datos previos, migración simple sin necesidad de normalización de datos (a diferencia de `[18.1]`).
+- `autorId` se completa server-side a partir del usuario autenticado (`req.user.id`), no viene del body — mismo patrón que `userId` en otros creates (ej. `DonationsService.createRequest`).
+- `GET /announcements` ordenado por `createdAt desc` (los más recientes primero) — sin paginación explícita todavía (podría beneficiarse de `DataTable`/`[15.1]` en el futuro si la lista crece mucho, pero no es parte de esta tarea).
+- No hay endpoint de frontend todavía — esta tarea es backend-only (el modelo/CRUD). La página de inicio que consume esto es `[16.2]` (depende de esta tarea), así que no hace falta tocar `frontend/` en `[16.1]`.
+
+### Regla de deploy — esta tarea SÍ toca `backend/` (schema.prisma + migración + módulo nuevo)
+
+Antes de pushear, seguir la regla completa de `agents.md`:
+1. `docker build --no-cache -t <nombre> -f Dockerfile .` **desde la raíz del repo** (el `Dockerfile` de producción vive en la raíz, no en `backend/`).
+2. Levantar el contenedor contra una base de datos real (la de desarrollo local alcanza) y confirmar `200` en `/`, logs limpios, con la ruta `{/api/announcements, GET}` (y las demás) mapeadas.
+3. Borrar la imagen/contenedor de prueba al terminar.
+4. Después de pushear, confirmar el deploy real en Railway.
 
 ### Pendientes/dudas heredadas (no bloquean esta tarea, pero son relevantes)
 
-- **El bug del lockfile (`@emnapi/core`/`@emnapi/runtime`) es intermitente** — no reapareció en `[13.1]`, pero tampoco se sabe la causa raíz. Si vuelve a aparecer al hacer `docker build` (esta tarea SÍ toca `backend/`), aplicar el fix de siempre sin re-investigar: regenerar ambos lockfiles desde un contenedor Linux.
-- **Regla de `agents.md` (deploy):** esta tarea toca `backend/` (controller + service, sin schema) — antes de pushear, `docker build --no-cache -t <temp> .` desde la raíz del repo y confirmar arranque real contra DB. Después de pushear, confirmar el deploy real en Railway.
-- **Docker Desktop / Postgres local**: verificar que sigan corriendo (`clanes-postgres` healthy) antes de empezar.
-- **Servidores de desarrollo locales**: al cierre de `[13.1]`, backend corriendo en `node dist/main` (no `--watch`) y frontend en Vite, ambos respondiendo `200`. Esta tarea toca `backend/`, así que hace falta reconstruir y reiniciar `node dist/main`.
-- **`psql` no está en el PATH de este entorno local:** usar el script `node -e` + paquete `pg` para verificación ad-hoc; para producción, `DATABASE_PUBLIC_URL`.
-- **Generar un JWT de prueba sin pasar por el login real de Google:** `node -e` con el paquete `jsonwebtoken`, firmando `{ sub: '<userId>' }` con el `JWT_SECRET` correspondiente (local: ver `backend/.env`; producción: `clan701jwt`).
-- **Después de `[12.3]`, la siguiente tarea en orden numérico del plan es `[14.1]`** (marcar todas las notificaciones como leídas) — Etapa 13 ya está cerrada.
-- **Pendiente de commit/push:** confirmar con la usuaria antes de subir cualquier cambio (regla de `agents.md`, autorización explícita cada vez). `[11.1]`, `[11.2]`, `[12.1]`, `[12.2]` y `[13.1]` siguen sin commitear al cierre de esta tarea.
+- **Bug de build local de backend:** si `npm run build` "termina bien" (exit 0) pero `backend/dist/` queda vacío o sin `main.js`, es un `tsconfig.build.tsbuildinfo` incremental desactualizado — borrar `backend/tsconfig.build.tsbuildinfo` y `backend/tsconfig.tsbuildinfo` antes de reconstruir.
+- **El bug del lockfile (`@emnapi/core`/`@emnapi/runtime`) sigue sin causa raíz confirmada** — no reapareció en `[13.1]`, `[14.1]` ni `[18.1]`. Esta tarea SÍ toca `backend/`, así que puede reaparecer al hacer `docker build`; si vuelve, aplicar el fix de siempre: regenerar ambos lockfiles desde un contenedor Linux.
+- **Limitación de entorno: no hay navegador headless disponible para verificación visual real** (bloqueo de política de Control de aplicaciones de Windows con Playwright/Chromium, detectado en `[11.3]`). No aplica de lleno a esta tarea (es backend-only), pero queda documentado para cuando `[16.2]`/`[16.3]` sí toquen frontend.
+- **Docker Desktop / Postgres local**: `clanes-postgres` corriendo y healthy al cierre de `[15.1]`.
+- **Servidores de desarrollo locales**: backend en `node dist/main` (puerto 3000) y frontend en Vite (puerto 5173), ambos respondiendo `200` al cierre de `[15.1]`. Esta tarea toca `backend/` (schema + módulo nuevo), así que va a hacer falta reconstruir y reiniciar `node dist/main` después de la migración.
+- **Generar un JWT de prueba sin pasar por el login real de Google:** `node -e` con el paquete `jsonwebtoken`, firmando `{ sub: '<userId>' }` con el `JWT_SECRET` (local: `backend/.env`, **sin comillas** si se pasa como variable de entorno a un contenedor Docker a mano; producción: `clan701jwt`).
+- **`psql` no está en el PATH de este entorno local:** usar `node -e` + paquete `pg` para verificación ad-hoc; producción: `DATABASE_PUBLIC_URL`.
+- **Después de `[16.1]`, la siguiente tarea en orden numérico del plan es `[16.2]`** (redes sociales del clan + página de inicio, depende de `[16.1]` ya cerrada).
+- **Trabajo en curso fuera del plan (configuración de dominio, no es una tarea del plan):** se está migrando la Zona DNS de `clanes.site` de Donweb (no soportaba `CNAME` en el panel) a **Cloudflare** — nameservers ya cambiados en Donweb a `jakub.ns.cloudflare.com`/`nova.ns.cloudflare.com` y ya propagados (confirmado con `nslookup -type=NS clanes.site 1.1.1.1`). Los 4 registros (`CNAME`+`TXT` para `clanes.site` y `www.clanes.site`, ver `.docs/config_dominio.md`) ya están cargados en Cloudflare en modo "DNS only" (nube gris, no proxied). **Falta confirmar** que Cloudflare marque el dominio como "Active" y que Railway muestre ambos dominios con SSL emitido, y después completar los pasos 5-7 de `.docs/config_dominio.md` (variables `FRONTEND_URL`/`GOOGLE_CALLBACK_URL` en Railway + Authorized origins/redirect URIs en Google Cloud Console + verificación de login end-to-end). Si la usuaria retoma esto en la próxima sesión antes que `[16.1]`, seguir desde `.docs/config_dominio.md`.
+- **Pendiente de commit/push:** confirmar con la usuaria antes de subir cualquier cambio (regla de `agents.md`, autorización explícita cada vez). `[11.1]`, `[11.2]`, `[11.3]`, `[12.1]`, `[12.2]`, `[12.3]`, `[13.1]`, `[14.1]`, `[15.1]` y `[18.1]` siguen sin commitear al cierre de esta sesión — es un acumulado grande, conviene proponerle a la usuaria commitear/pushear antes de seguir sumando más tareas.

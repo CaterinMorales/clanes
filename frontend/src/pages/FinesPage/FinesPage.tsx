@@ -12,7 +12,7 @@ import styles from './FinesPage.module.scss';
 const fineSchema = z
   .object({
     monto: z.number().positive('El monto debe ser mayor a 0.'),
-    moneda: z.string().trim().min(1, 'Ingresá la moneda.'),
+    moneda: z.enum(['ORO', 'PERLAS']),
     motivo: z.string().trim().min(1, 'Ingresá el motivo.'),
     fechaLimite: z.string().min(1, 'Ingresá la fecha límite.'),
     paraTodos: z.boolean(),
@@ -45,7 +45,7 @@ export function FinesPage() {
     resolver: zodResolver(fineSchema),
     defaultValues: {
       monto: 0,
-      moneda: '',
+      moneda: 'ORO',
       motivo: '',
       fechaLimite: '',
       paraTodos: false,
@@ -129,11 +129,10 @@ export function FinesPage() {
 
           <div className={styles.field}>
             <label htmlFor="moneda">Moneda</label>
-            <input
-              id="moneda"
-              placeholder="ORO, PERLAS…"
-              {...register('moneda')}
-            />
+            <select id="moneda" {...register('moneda')}>
+              <option value="ORO">Oro</option>
+              <option value="PERLAS">Perlas</option>
+            </select>
             {errors.moneda && (
               <span className={styles.error}>{errors.moneda.message}</span>
             )}

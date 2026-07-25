@@ -1,5 +1,6 @@
 export type DonationType = 'OPCIONAL' | 'OBLIGATORIA' | 'MULTA';
 export type DonationStatus = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA';
+export type Moneda = 'ORO' | 'PERLAS';
 
 export interface DonationRow {
   id: string;

@@ -69,3 +69,12 @@ export function markDesignWinners(designId: string, userIds: string[]) {
 export function fetchDesignPending(designId: string) {
   return apiFetch<PendingPlayer[]>(`/designs/${designId}/pending`);
 }
+
+export interface DesignWinnerRow {
+  userId: string;
+  nombreBarco: string;
+}
+
+export function fetchDesignWinners(designId: string) {
+  return apiFetch<DesignWinnerRow[]>(`/designs/${designId}/winners`);
+}

@@ -10,7 +10,7 @@ import styles from './DonationsPage.module.scss';
 const donationSchema = z.object({
   userId: z.string().min(1, 'Elegí un barco.'),
   monto: z.number().positive('El monto debe ser mayor a 0.'),
-  moneda: z.string().trim().min(1, 'Ingresá la moneda.'),
+  moneda: z.enum(['ORO', 'PERLAS']),
   motivo: z.string().trim().min(1, 'Ingresá el motivo.'),
   tipo: z.enum(['OPCIONAL', 'OBLIGATORIA', 'MULTA']),
 });
@@ -34,7 +34,7 @@ export function AdminDonationForm() {
     defaultValues: {
       userId: '',
       monto: 0,
-      moneda: '',
+      moneda: 'ORO',
       motivo: '',
       tipo: 'OPCIONAL',
     },
@@ -97,11 +97,10 @@ export function AdminDonationForm() {
 
           <div className={styles.field}>
             <label htmlFor="moneda">Moneda</label>
-            <input
-              id="moneda"
-              placeholder="ORO, PERLAS…"
-              {...register('moneda')}
-            />
+            <select id="moneda" {...register('moneda')}>
+              <option value="ORO">Oro</option>
+              <option value="PERLAS">Perlas</option>
+            </select>
             {errors.moneda && (
               <span className={styles.error}>{errors.moneda.message}</span>
             )}
