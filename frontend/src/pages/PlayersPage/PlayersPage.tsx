@@ -81,7 +81,34 @@ export function PlayersPage() {
           row.original.nombreBarco
         ),
     },
-    { accessorKey: 'idCuenta', header: 'ID de cuenta' },
+    {
+      accessorKey: 'idCuenta',
+      header: 'ID de cuenta',
+      cell: ({ row }) =>
+        isAdmin ? (
+          <input
+            type="text"
+            inputMode="numeric"
+            defaultValue={row.original.idCuenta}
+            className={styles.editableInput}
+            onBlur={(event) => {
+              const value = event.target.value.trim();
+              if (
+                value &&
+                value !== row.original.idCuenta &&
+                /^\d{1,15}$/.test(value)
+              ) {
+                updateMutation.mutate({
+                  id: row.original.id,
+                  data: { idCuenta: value },
+                });
+              }
+            }}
+          />
+        ) : (
+          row.original.idCuenta
+        ),
+    },
     {
       accessorKey: 'nivelMapa',
       header: 'Nivel de mapa',

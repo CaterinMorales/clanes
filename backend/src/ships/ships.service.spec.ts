@@ -10,6 +10,7 @@ describe('ShipsService', () => {
       findMany: jest.Mock;
       createManyAndReturn: jest.Mock;
       findUnique: jest.Mock;
+      findFirst: jest.Mock;
       update: jest.Mock;
     };
   };
@@ -20,6 +21,7 @@ describe('ShipsService', () => {
         findMany: jest.fn(),
         createManyAndReturn: jest.fn(),
         findUnique: jest.fn(),
+        findFirst: jest.fn(),
         update: jest.fn(),
       },
     };
@@ -346,6 +348,65 @@ describe('ShipsService', () => {
 
       await expect(
         service.updateShip('ship-1', { nombre: '   ' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.ship.update).not.toHaveBeenCalled();
+    });
+
+    it('actualiza el idCuenta de un barco existente cuando el valor es válido y único', async () => {
+      prisma.ship.findUnique.mockResolvedValue({ id: 'ship-1' });
+      prisma.ship.findFirst.mockResolvedValue(null);
+      prisma.ship.update.mockResolvedValue({
+        id: 'ship-1',
+        idCuenta: '123456789',
+      });
+
+      const result = await service.updateShip('ship-1', {
+        idCuenta: '123456789',
+      });
+
+      expect(prisma.ship.findFirst).toHaveBeenCalledWith({
+        where: { idCuenta: '123456789', NOT: { id: 'ship-1' } },
+      });
+      expect(prisma.ship.update).toHaveBeenCalledWith({
+        where: { id: 'ship-1' },
+        data: {
+          idCuenta: '123456789',
+          nombre: undefined,
+          nivelMapa: undefined,
+          fullCanones: undefined,
+          fullMastiles: undefined,
+          fullCubiertasOro: undefined,
+          fullCubiertasPerlas: undefined,
+        },
+      });
+      expect(result.idCuenta).toBe('123456789');
+    });
+
+    it('rechaza un idCuenta no numérico al editar', async () => {
+      prisma.ship.findUnique.mockResolvedValue({ id: 'ship-1' });
+
+      await expect(
+        service.updateShip('ship-1', { idCuenta: 'abc123' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.ship.findFirst).not.toHaveBeenCalled();
+      expect(prisma.ship.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un idCuenta de más de 15 dígitos al editar', async () => {
+      prisma.ship.findUnique.mockResolvedValue({ id: 'ship-1' });
+
+      await expect(
+        service.updateShip('ship-1', { idCuenta: '1234567890123456' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.ship.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza con un error controlado si el idCuenta ya pertenece a otro barco', async () => {
+      prisma.ship.findUnique.mockResolvedValue({ id: 'ship-1' });
+      prisma.ship.findFirst.mockResolvedValue({ id: 'ship-2' });
+
+      await expect(
+        service.updateShip('ship-1', { idCuenta: '999999999' }),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.ship.update).not.toHaveBeenCalled();
     });

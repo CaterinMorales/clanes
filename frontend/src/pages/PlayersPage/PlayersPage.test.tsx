@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -65,6 +65,10 @@ function renderPage(queryClient = new QueryClient({
 }
 
 describe('PlayersPage', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('un admin puede editar el nombre del barco y se dispara la actualización al perder el foco', async () => {
     mockedFetchCurrentUser.mockResolvedValue(admin);
     mockedFetchPlayers.mockResolvedValue([barco]);
@@ -123,5 +127,51 @@ describe('PlayersPage', () => {
     expect(invalidatedKeys).toContainEqual(['players']);
     expect(invalidatedKeys).toContainEqual(['design-pending']);
     expect(invalidatedKeys).toContainEqual(['design-winners']);
+  });
+
+  it('un admin puede editar el ID de cuenta del barco y se dispara la actualización al perder el foco', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    mockedFetchPlayers.mockResolvedValue([barco]);
+    mockedUpdateShip.mockResolvedValue({ ...barco, idCuenta: '123456789' });
+
+    const user = userEvent.setup();
+    renderPage();
+
+    const input = await screen.findByDisplayValue('cuenta-1');
+    await user.clear(input);
+    await user.type(input, '123456789');
+    await user.tab();
+
+    await waitFor(() => {
+      expect(mockedUpdateShip).toHaveBeenCalledWith('ship-1', {
+        idCuenta: '123456789',
+      });
+    });
+  });
+
+  it('no envía el ID de cuenta si el nuevo valor no es numérico', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    mockedFetchPlayers.mockResolvedValue([barco]);
+
+    const user = userEvent.setup();
+    renderPage();
+
+    const input = await screen.findByDisplayValue('cuenta-1');
+    await user.clear(input);
+    await user.type(input, 'no-numerico');
+    await user.tab();
+
+    expect(mockedUpdateShip).not.toHaveBeenCalled();
+  });
+
+  it('un jugador ve el ID de cuenta de solo lectura, sin input editable', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(jugador);
+    mockedFetchPlayers.mockResolvedValue([barco]);
+
+    renderPage();
+
+    await screen.findByText('El Halcón');
+    expect(screen.getByText('cuenta-1')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue('cuenta-1')).not.toBeInTheDocument();
   });
 });

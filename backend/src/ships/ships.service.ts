@@ -11,6 +11,7 @@ export interface CreateShipInput {
 }
 
 export interface UpdateShipInput {
+  idCuenta?: string;
   nombre?: string;
   nivelMapa?: number;
   fullCanones?: boolean;
@@ -113,9 +114,25 @@ export class ShipsService {
       );
     }
 
+    let idCuenta: string | undefined;
+    if (data.idCuenta !== undefined) {
+      idCuenta = data.idCuenta.trim();
+      this.validateIdCuenta(idCuenta);
+
+      const otroBarco = await this.prisma.ship.findFirst({
+        where: { idCuenta, NOT: { id } },
+      });
+      if (otroBarco) {
+        throw new BadRequestException(
+          'Ese ID de cuenta ya está registrado en otro barco.',
+        );
+      }
+    }
+
     return this.prisma.ship.update({
       where: { id },
       data: {
+        idCuenta,
         nombre: data.nombre?.trim(),
         nivelMapa: data.nivelMapa,
         fullCanones: data.fullCanones,
