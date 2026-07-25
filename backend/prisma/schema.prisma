@@ -49,20 +49,21 @@ enum Moneda {
 }
 
 model User {
-  id            String         @id @default(cuid())
-  email         String         @unique
-  nombre        String
-  googleId      String         @unique
-  rol           Role           @default(JUGADOR)
-  estado        UserStatus     @default(PENDIENTE)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  ships         Ship[]
-  donations     Donation[]
-  retornos      Retorno[]
-  designWinners DesignWinner[]
-  notifications Notification[]
-  announcements Announcement[]
+  id                 String             @id @default(cuid())
+  email              String             @unique
+  nombre             String
+  googleId           String             @unique
+  rol                Role               @default(JUGADOR)
+  estado             UserStatus         @default(PENDIENTE)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  ships              Ship[]
+  donations          Donation[]
+  retornos           Retorno[]
+  designWinners      DesignWinner[]
+  designQueueEntries DesignQueueEntry[]
+  notifications      Notification[]
+  announcements      Announcement[]
 }
 
 model Ship {
@@ -134,14 +135,15 @@ model Event {
 }
 
 model Design {
-  id        String         @id @default(cuid())
-  eventId   String
-  event     Event          @relation(fields: [eventId], references: [id])
-  nombre    String
-  imagenUrl String?
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
-  winners   DesignWinner[]
+  id         String             @id @default(cuid())
+  eventId    String
+  event      Event              @relation(fields: [eventId], references: [id])
+  nombre     String
+  imagenUrl  String?
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+  winners    DesignWinner[]
+  colaTurnos DesignQueueEntry[]
 }
 
 model DesignWinner {
@@ -151,6 +153,19 @@ model DesignWinner {
   userId    String
   user      User     @relation(fields: [userId], references: [id])
   createdAt DateTime @default(now())
+
+  @@unique([designId, userId])
+}
+
+model DesignQueueEntry {
+  id        String   @id @default(cuid())
+  designId  String
+  design    Design   @relation(fields: [designId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  orden     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@unique([designId, userId])
 }
