@@ -263,4 +263,49 @@ describe('PlayersPage', () => {
       screen.queryByRole('button', { name: 'Reactivar' }),
     ).not.toBeInTheDocument();
   });
+
+  it('editar un campo en una página distinta de la 1 no resetea la paginación a la página 1', async () => {
+    const barcos: PlayerRow[] = Array.from({ length: 25 }, (_, index) => ({
+      id: `ship-${index + 1}`,
+      userId: `user-${index + 1}`,
+      idCuenta: `${1000 + index}`,
+      nombreBarco: `Barco ${index + 1}`,
+      nivelMapa: 10,
+      fullCanones: false,
+      fullMastiles: false,
+      fullCubiertasOro: false,
+      fullCubiertasPerlas: false,
+      estadoUsuario: 'APROBADO',
+    }));
+    const barcosActualizados = barcos.map((ship) =>
+      ship.id === 'ship-21' ? { ...ship, nombreBarco: 'Barco renombrado' } : ship,
+    );
+
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    mockedFetchPlayers.mockResolvedValueOnce(barcos);
+    mockedFetchPlayers.mockResolvedValue(barcosActualizados);
+    mockedUpdateShip.mockResolvedValue({
+      ...barcos[20],
+      nombreBarco: 'Barco renombrado',
+    });
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByDisplayValue('Barco 1');
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(await screen.findByText('Página 2 de 2')).toBeInTheDocument();
+
+    const input = await screen.findByDisplayValue('Barco 21');
+    await user.clear(input);
+    await user.type(input, 'Barco renombrado');
+    await user.tab();
+
+    await waitFor(() => {
+      expect(mockedUpdateShip).toHaveBeenCalled();
+    });
+
+    expect(await screen.findByDisplayValue('Barco renombrado')).toBeInTheDocument();
+    expect(screen.getByText('Página 2 de 2')).toBeInTheDocument();
+  });
 });

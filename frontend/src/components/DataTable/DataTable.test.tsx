@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ColumnDef } from '@tanstack/react-table';
 import { DataTable } from './DataTable';
+import { useState } from 'react';
 
 interface Row {
   id: number;
@@ -48,5 +49,45 @@ describe('DataTable', () => {
     expect(screen.getByText('Página 1 de 1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
+  });
+
+  it('al recibir una nueva referencia de `data` (ej. tras guardar una edición y refetchear), no vuelve a la página 1', async () => {
+    function Harness() {
+      const [data, setData] = useState(buildRows(25));
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => setData([...data])}
+          >
+            Simular refetch
+          </button>
+          <DataTable data={data} columns={columns} />
+        </>
+      );
+    }
+
+    const user = userEvent.setup();
+    render(<Harness />);
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(screen.getByText('Página 2 de 2')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Simular refetch' }));
+
+    expect(screen.getByText('Página 2 de 2')).toBeInTheDocument();
+    expect(screen.getByText('Jugador 21')).toBeInTheDocument();
+  });
+
+  it('al cambiar el buscador global, sí vuelve a la página 1 (comportamiento intencional)', async () => {
+    const user = userEvent.setup();
+    render(<DataTable data={buildRows(25)} columns={columns} />);
+
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(screen.getByText('Página 2 de 2')).toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText('Buscar...'), 'Jugador 1');
+
+    expect(screen.getByText(/Página 1 de/)).toBeInTheDocument();
   });
 });

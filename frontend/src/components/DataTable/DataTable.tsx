@@ -39,7 +39,21 @@ export function DataTable<T>({
     data,
     columns,
     state: { sorting, globalFilter, pagination },
-    onSortingChange: setSorting,
+    // autoResetPageIndex (default de la librería) resetea a la página 1 cada
+    // vez que `getCoreRowModel` recomputa — lo cual pasa con CUALQUIER nueva
+    // referencia del array `data`, no solo cuando cambia la cantidad de
+    // filas. Como cada refetch/actualización de la query trae un array
+    // nuevo aunque el contenido sea básicamente el mismo, dejarlo en su
+    // default hacía que editar una fila (guardar un campo) resetara la
+    // paginación a la página 1 sin que el usuario haya tocado el buscador
+    // ni el orden. Se desactiva acá y se resetea a mano solo cuando el
+    // usuario realmente cambia el orden (abajo) o el filtro (en el input
+    // de búsqueda, más abajo en el JSX).
+    autoResetPageIndex: false,
+    onSortingChange: (updater) => {
+      setSorting(updater);
+      setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+    },
     onGlobalFilterChange: setGlobalFilter,
     onPaginationChange: setPagination,
     getCoreRowModel: getCoreRowModel(),
@@ -87,7 +101,10 @@ export function DataTable<T>({
           className={styles.search}
           placeholder="Buscar..."
           value={globalFilter}
-          onChange={(event) => setGlobalFilter(event.target.value)}
+          onChange={(event) => {
+            setGlobalFilter(event.target.value);
+            setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+          }}
         />
         <div className={styles.exportButtons}>
           <button type="button" onClick={exportToExcel}>
