@@ -1,4 +1,4 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
 import { DonationRulesService } from './donation-rules.service';
 import type { CreateDonationRuleInput } from './donation-rules.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -12,6 +12,11 @@ import { Role } from '../generated/prisma/client';
 @Roles(Role.ADMIN)
 export class DonationRulesController {
   constructor(private readonly donationRulesService: DonationRulesService) {}
+
+  @Get()
+  findAll() {
+    return this.donationRulesService.findAllWithSummary();
+  }
 
   @Post()
   create(@Body() body: CreateDonationRuleInput) {

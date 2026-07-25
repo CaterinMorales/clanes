@@ -49,6 +49,7 @@ export class DonationRulesService {
             motivo: input.motivo.trim(),
             tipo: 'OBLIGATORIA' as const,
             estado: 'PENDIENTE' as const,
+            donationRuleId: rule.id,
           })),
         });
       }
@@ -64,6 +65,45 @@ export class DonationRulesService {
     }
 
     return result;
+  }
+
+  async findAllWithSummary() {
+    const rules = await this.prisma.donationRule.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (rules.length === 0) {
+      return [];
+    }
+
+    const counts = await this.prisma.donation.groupBy({
+      by: ['donationRuleId', 'estado'],
+      where: { donationRuleId: { not: null } },
+      _count: { _all: true },
+    });
+
+    return rules.map((rule) => {
+      const countsDeLaRegla = counts.filter(
+        (count) => count.donationRuleId === rule.id,
+      );
+      const donacionesGeneradas = countsDeLaRegla.reduce(
+        (total, count) => total + count._count._all,
+        0,
+      );
+      const donacionesAprobadas =
+        countsDeLaRegla.find((count) => count.estado === 'APROBADA')?._count
+          ._all ?? 0;
+      const donacionesPendientes =
+        countsDeLaRegla.find((count) => count.estado === 'PENDIENTE')?._count
+          ._all ?? 0;
+
+      return {
+        ...rule,
+        donacionesGeneradas,
+        donacionesAprobadas,
+        donacionesPendientes,
+      };
+    });
   }
 
   private async notifyObligacionGenerada(userIds: string[], motivo: string) {

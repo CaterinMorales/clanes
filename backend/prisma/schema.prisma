@@ -92,6 +92,8 @@ model Donation {
   evidenciaUrl    String?
   comentarioAdmin String?
   motivoRechazo   String?
+  donationRuleId  String?
+  donationRule    DonationRule?  @relation(fields: [donationRuleId], references: [id])
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 }
@@ -105,6 +107,7 @@ model DonationRule {
   nivel     Int
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
+  donations Donation[]
 }
 
 model Event {

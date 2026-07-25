@@ -15,3 +15,9 @@ export interface CreateDonationRuleResult {
   rule: DonationRule;
   donacionesGeneradas: number;
 }
+
+export interface DonationRuleSummary extends DonationRule {
+  donacionesGeneradas: number;
+  donacionesAprobadas: number;
+  donacionesPendientes: number;
+}
