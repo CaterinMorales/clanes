@@ -15,6 +15,7 @@ import { EventsModule } from './events/events.module';
 import { DesignsModule } from './designs/designs.module';
 import { EnemiesModule } from './enemies/enemies.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { AnnouncementsModule } from './announcements/announcements.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     DesignsModule,
     EnemiesModule,
     NotificationsModule,
+    AnnouncementsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

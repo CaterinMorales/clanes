@@ -60,6 +60,7 @@ model User {
   donations     Donation[]
   designWinners DesignWinner[]
   notifications Notification[]
+  announcements Announcement[]
 }
 
 model Ship {
@@ -144,6 +145,16 @@ model Enemy {
   idJugador String
   clan      String
   notas     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Announcement {
+  id        String   @id @default(cuid())
+  titulo    String
+  contenido String
+  autorId   String
+  autor     User     @relation(fields: [autorId], references: [id])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
