@@ -24,6 +24,12 @@ describe('ApprovedGuard', () => {
     expect(() => guard.canActivate(context)).toThrow(ForbiddenException);
   });
 
+  it('rechaza con 403 si el usuario está DESACTIVADO', () => {
+    const context = createContext({ estado: 'DESACTIVADO' });
+
+    expect(() => guard.canActivate(context)).toThrow(ForbiddenException);
+  });
+
   it('rechaza con 403 si no hay usuario en el request', () => {
     const context = createContext(undefined);
 

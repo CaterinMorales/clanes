@@ -445,19 +445,19 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 - **Prueba unitaria:** `ships.service.spec.ts` — actualiza `nombre` correctamente cuando lo ejecuta admin; caso explícito de jugador recibiendo 403.
 
 #### [19.2] Validar que el ID de cuenta del barco sea numérico y de máximo 15 dígitos
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** `idCuenta` (`Ship.idCuenta`, `String @unique`) no valida hoy formato ni longitud. Agregar validación (a nivel de DTO/`class-validator` si el input ya usa DTOs decorados, o validación manual en el servicio siguiendo el patrón ya usado para otros campos en `ShipsService`, según el criterio ya aplicado en tareas previas como `[18.1]`) que rechace valores no numéricos o con más de 15 dígitos, tanto en el alta (`POST /ships`, `[2.2]`) como en cualquier edición futura del campo. Aplicar la misma validación en el formulario de frontend correspondiente (`DeclareShipsPage`) con Zod (ej. `z.string().regex(/^\d{1,15}$/)`).
 - **Verificación:** intentar declarar o editar un barco con un ID de cuenta que contenga letras, símbolos, o más de 15 dígitos es rechazado (backend y frontend); un ID numérico de hasta 15 dígitos se guarda sin problema.
 - **Prueba unitaria:** `ships.service.spec.ts` — rechaza `idCuenta` no numérico, rechaza `idCuenta` de más de 15 dígitos, acepta uno válido de exactamente 15 dígitos.
 
 #### [19.3] Admin puede modificar el ID de cuenta (`idCuenta`) de un barco ya declarado
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** extender `PATCH /ships/:id` (admin-only, mismo endpoint de `[19.1]`) para aceptar también `idCuenta`, reusando la validación numérica/máx. 15 dígitos de `[19.2]` y respetando la restricción `@unique` (rechazar si el nuevo `idCuenta` ya pertenece a otro barco, con un mensaje de error claro en vez de dejar propagar el error crudo de Prisma). En `PlayersPage`, el ID de cuenta pasa de texto de solo lectura a editable solo para admin (mismo patrón condicional por rol que el resto de campos).
 - **Verificación:** como admin, editar el ID de cuenta de un barco a un valor numérico válido y no usado por otro barco se refleja al instante; intentar cambiarlo a uno ya usado por otro barco es rechazado con un mensaje claro; como jugador, el campo aparece de solo lectura.
 - **Prueba unitaria:** `ships.service.spec.ts` — actualiza `idCuenta` correctamente cuando el valor es válido y único; rechaza duplicados con un error controlado (no la excepción cruda de Prisma); reaplica las validaciones de `[19.2]` sobre la edición (no solo sobre el alta).
 
 #### [19.4] Admin puede activar/desactivar la cuenta (`User`) asociada a un barco
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** hoy `UserStatus` (`PENDIENTE`/`APROBADO`/`RECHAZADO`, `[1.1]`) no tiene un estado para desactivar temporalmente a un usuario ya aprobado sin borrar su cuenta ni su historial (barcos, donaciones, etc.). Agregar el valor `DESACTIVADO` al enum `UserStatus` y un endpoint admin-only `PATCH /users/:id/toggle-active` (o `/deactivate` + `/activate`, según convenga con el patrón ya usado en `/users/:id/approve`/`/reject` de `[1.4]`) que cambia el estado entre `APROBADO` y `DESACTIVADO`. Extender `ApprovedGuard` (`[1.3]`) para que también bloquee a usuarios `DESACTIVADO` igual que a `PENDIENTE`. En `PlayersPage`, agregar un control (toggle/botón) por fila, visible solo para admin, para activar/desactivar la cuenta asociada al barco de esa fila.
 - **Verificación:** como admin, desactivar la cuenta de un jugador hace que este pierda acceso al resto de la API en su próxima request (401/403 según el guard); reactivarla le restaura el acceso sin necesidad de volver a aprobar su ingreso desde cero; un jugador no puede ejecutar esta acción.
 - **Prueba unitaria:** `users.service.spec.ts` — cambia el estado entre `APROBADO`/`DESACTIVADO` correctamente; `approved.guard.spec.ts` — un usuario `DESACTIVADO` es rechazado igual que uno `PENDIENTE`; solo admin puede ejecutar la acción.
@@ -511,3 +511,19 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 | Página de inicio: anuncios, redes sociales y cuenta regresiva de eventos (v1.1) | Etapa 16 |
 | Tabla de reglas de donación con estado de pago + evidencia para obligatorias (v1.1) | Etapa 17 |
 | "Moneda" como selector fijo ORO/PERLAS en vez de texto libre (v1.1) | Etapa 18 |
+
+---
+
+## Etapa 21 — PlayersPage: editar un campo no debe resetear la paginación a la página 1
+
+**Origen:** pedido explícito de la usuaria. Hoy, en "Jugadores del clan" (`PlayersPage.tsx`), cada edición de un admin (nombre, ID de cuenta, nivel de mapa, o cualquiera de los checks de "full") dispara `updateMutation` cuyo `onSuccess` invalida `['players']` (y `['design-pending']`/`['design-winners']`), forzando un refetch completo de la tabla. El estado de paginación vive como `useState` interno de `DataTable` (`pageIndex: 0` inicial, `[15.1]`), así que en teoría no debería resetearse por un simple refetch de datos — pero en la práctica, si un admin está parado en una página mayor a 1 (ej. página 10) y edita cualquier campo de esa fila, la tabla vuelve a la página 1, obligándolo a navegar de nuevo hasta donde estaba para seguir editando. Hay que confirmar la causa raíz exacta (candidatos: el `data={playersQuery.data}` pasa por un instante a `undefined`/se remonta `DataTable` durante el refetch, o alguna key/prop fuerza el remount) y corregirla para que el guardado sea silencioso a nivel de tabla: la fila editada debe reflejar el nuevo valor sin que el resto de la tabla pierda la página en la que el admin estaba parado.
+
+#### [21.1] Diagnosticar y corregir el reseteo de página al editar un campo en "Jugadores del clan"
+- **Estado:** [x] Completada
+- **Descripción:** investigar por qué la paginación de `DataTable` vuelve a la página 1 tras `updateMutation.onSuccess` en `PlayersPage.tsx` (revisar si `playersQuery.data && <DataTable .../>` deja de ser truthy en algún punto del ciclo de refetch, y si `DataTable` se está remontando en vez de solo re-renderizando). Solución preferida: en vez de `invalidateQueries` + refetch completo, usar `queryClient.setQueryData(['players'], ...)` para aplicar el cambio devuelto por `PATCH /ships/:id` directamente sobre la fila correspondiente en caché (patrón de actualización optimista/local), evitando el remount de `DataTable` y preservando `pagination.pageIndex`. Si se detecta que el remount viene de otra causa (ej. `key` mal puesta, o el `data &&` que oculta la tabla durante el `isLoading` del refetch), corregir esa causa en vez de (o además de) cambiar el patrón de invalidación. Mismo criterio aplica a cualquier otra pantalla que use `DataTable` server-driven con paginación y mutaciones inline por fila, si se detecta el mismo problema (ej. `ReturnsPage`, `[20.2]`).
+- **Verificación:** como admin, en "Jugadores del clan" con más de una página de resultados, pararse en la página 10, editar el nombre (o cualquier otro campo editable) de un barco de esa página — el cambio se guarda y se refleja en la fila, y la tabla permanece en la página 10 sin volver a la página 1.
+- **Prueba unitaria:** test de componente (Testing Library, patrón ya establecido en `[15.1]`) de `PlayersPage` — mockear `playersQuery` con datos suficientes para más de una página, avanzar a una página distinta de la 1, disparar la mutación de edición, y verificar que la página seleccionada en `DataTable` no cambia tras el `onSuccess`.
+
+**Definición de hecho de la etapa:** editar cualquier campo de un barco en "Jugadores del clan" nunca vuelve a la tabla a la página 1 si el admin estaba en una página distinta.
+
+---

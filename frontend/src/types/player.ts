@@ -8,4 +8,5 @@ export interface PlayerRow {
   fullMastiles: boolean;
   fullCubiertasOro: boolean;
   fullCubiertasPerlas: boolean;
+  estadoUsuario: 'APROBADO' | 'DESACTIVADO';
 }

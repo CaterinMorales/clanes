@@ -11,6 +11,7 @@ export interface CreateShipInput {
 }
 
 export interface UpdateShipInput {
+  idCuenta?: string;
   nombre?: string;
   nivelMapa?: number;
   fullCanones?: boolean;
@@ -34,6 +35,7 @@ export class ShipsService {
           'Cada barco debe tener idCuenta y nombre.',
         );
       }
+      this.validateIdCuenta(ship.idCuenta.trim());
     }
 
     const idsCuenta = ships.map((ship) => ship.idCuenta.trim());
@@ -65,7 +67,8 @@ export class ShipsService {
 
   async findPlayers() {
     const ships = await this.prisma.ship.findMany({
-      where: { user: { estado: 'APROBADO' } },
+      where: { user: { estado: { in: ['APROBADO', 'DESACTIVADO'] } } },
+      include: { user: { select: { estado: true } } },
       orderBy: { createdAt: 'asc' },
     });
 
@@ -79,6 +82,7 @@ export class ShipsService {
       fullMastiles: ship.fullMastiles,
       fullCubiertasOro: ship.fullCubiertasOro,
       fullCubiertasPerlas: ship.fullCubiertasPerlas,
+      estadoUsuario: ship.user.estado,
     }));
   }
 
@@ -112,9 +116,25 @@ export class ShipsService {
       );
     }
 
+    let idCuenta: string | undefined;
+    if (data.idCuenta !== undefined) {
+      idCuenta = data.idCuenta.trim();
+      this.validateIdCuenta(idCuenta);
+
+      const otroBarco = await this.prisma.ship.findFirst({
+        where: { idCuenta, NOT: { id } },
+      });
+      if (otroBarco) {
+        throw new BadRequestException(
+          'Ese ID de cuenta ya está registrado en otro barco.',
+        );
+      }
+    }
+
     return this.prisma.ship.update({
       where: { id },
       data: {
+        idCuenta,
         nombre: data.nombre?.trim(),
         nivelMapa: data.nivelMapa,
         fullCanones: data.fullCanones,
@@ -123,5 +143,13 @@ export class ShipsService {
         fullCubiertasPerlas: data.fullCubiertasPerlas,
       },
     });
+  }
+
+  private validateIdCuenta(idCuenta: string) {
+    if (!/^\d{1,15}$/.test(idCuenta)) {
+      throw new BadRequestException(
+        'El ID de cuenta debe ser numérico, de máximo 15 dígitos.',
+      );
+    }
   }
 }

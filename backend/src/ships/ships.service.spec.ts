@@ -10,6 +10,7 @@ describe('ShipsService', () => {
       findMany: jest.Mock;
       createManyAndReturn: jest.Mock;
       findUnique: jest.Mock;
+      findFirst: jest.Mock;
       update: jest.Mock;
     };
   };
@@ -20,6 +21,7 @@ describe('ShipsService', () => {
         findMany: jest.fn(),
         createManyAndReturn: jest.fn(),
         findUnique: jest.fn(),
+        findFirst: jest.fn(),
         update: jest.fn(),
       },
     };
@@ -38,17 +40,17 @@ describe('ShipsService', () => {
         {
           id: 'ship-1',
           userId: 'user-1',
-          idCuenta: 'cuenta-1',
+          idCuenta: '1001',
           nombre: 'El Halcón',
         },
       ]);
 
       const result = await service.createMany('user-1', [
-        { idCuenta: 'cuenta-1', nombre: 'El Halcón' },
+        { idCuenta: '1001', nombre: 'El Halcón' },
       ]);
 
       expect(prisma.ship.createManyAndReturn).toHaveBeenCalledWith({
-        data: [{ userId: 'user-1', idCuenta: 'cuenta-1', nombre: 'El Halcón' }],
+        data: [{ userId: 'user-1', idCuenta: '1001', nombre: 'El Halcón' }],
       });
       expect(result).toHaveLength(1);
     });
@@ -59,27 +61,27 @@ describe('ShipsService', () => {
         {
           id: 'ship-1',
           userId: 'user-1',
-          idCuenta: 'cuenta-1',
+          idCuenta: '1001',
           nombre: 'El Halcón',
         },
         {
           id: 'ship-2',
           userId: 'user-1',
-          idCuenta: 'cuenta-2',
+          idCuenta: '1002',
           nombre: 'La Perla Negra',
         },
       ]);
 
       const result = await service.createMany('user-1', [
-        { idCuenta: 'cuenta-1', nombre: 'El Halcón' },
-        { idCuenta: 'cuenta-2', nombre: 'La Perla Negra' },
+        { idCuenta: '1001', nombre: 'El Halcón' },
+        { idCuenta: '1002', nombre: 'La Perla Negra' },
       ]);
 
       expect(result).toHaveLength(2);
       expect(prisma.ship.createManyAndReturn).toHaveBeenCalledWith({
         data: [
-          { userId: 'user-1', idCuenta: 'cuenta-1', nombre: 'El Halcón' },
-          { userId: 'user-1', idCuenta: 'cuenta-2', nombre: 'La Perla Negra' },
+          { userId: 'user-1', idCuenta: '1001', nombre: 'El Halcón' },
+          { userId: 'user-1', idCuenta: '1002', nombre: 'La Perla Negra' },
         ],
       });
     });
@@ -100,27 +102,59 @@ describe('ShipsService', () => {
     it('rechaza ID de cuenta duplicado dentro de la misma request', async () => {
       await expect(
         service.createMany('user-1', [
-          { idCuenta: 'cuenta-1', nombre: 'Barco A' },
-          { idCuenta: 'cuenta-1', nombre: 'Barco B' },
+          { idCuenta: '1001', nombre: 'Barco A' },
+          { idCuenta: '1001', nombre: 'Barco B' },
         ]),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.ship.findMany).not.toHaveBeenCalled();
     });
 
     it('rechaza ID de cuenta que ya existe en la base', async () => {
-      prisma.ship.findMany.mockResolvedValue([{ idCuenta: 'cuenta-1' }]);
+      prisma.ship.findMany.mockResolvedValue([{ idCuenta: '1001' }]);
 
       await expect(
         service.createMany('user-1', [
-          { idCuenta: 'cuenta-1', nombre: 'El Halcón' },
+          { idCuenta: '1001', nombre: 'El Halcón' },
         ]),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.ship.createManyAndReturn).not.toHaveBeenCalled();
     });
+
+    it('rechaza un idCuenta no numérico', async () => {
+      await expect(
+        service.createMany('user-1', [
+          { idCuenta: 'cuenta-abc', nombre: 'El Halcón' },
+        ]),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.ship.findMany).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un idCuenta de más de 15 dígitos', async () => {
+      await expect(
+        service.createMany('user-1', [
+          { idCuenta: '1234567890123456', nombre: 'El Halcón' },
+        ]),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.ship.findMany).not.toHaveBeenCalled();
+    });
+
+    it('acepta un idCuenta numérico de exactamente 15 dígitos', async () => {
+      const idCuenta = '123456789012345';
+      prisma.ship.findMany.mockResolvedValue([]);
+      prisma.ship.createManyAndReturn.mockResolvedValue([
+        { id: 'ship-1', userId: 'user-1', idCuenta, nombre: 'El Halcón' },
+      ]);
+
+      const result = await service.createMany('user-1', [
+        { idCuenta, nombre: 'El Halcón' },
+      ]);
+
+      expect(result).toHaveLength(1);
+    });
   });
 
   describe('findPlayers', () => {
-    it('devuelve una fila por barco, solo de jugadores APROBADOS, sin exponer el nombre del jugador', async () => {
+    it('devuelve una fila por barco, de jugadores APROBADOS o DESACTIVADOS, sin exponer el nombre del jugador', async () => {
       prisma.ship.findMany.mockResolvedValue([
         {
           id: 'ship-1',
@@ -132,13 +166,15 @@ describe('ShipsService', () => {
           fullMastiles: false,
           fullCubiertasOro: true,
           fullCubiertasPerlas: false,
+          user: { estado: 'APROBADO' },
         },
       ]);
 
       const result = await service.findPlayers();
 
       expect(prisma.ship.findMany).toHaveBeenCalledWith({
-        where: { user: { estado: 'APROBADO' } },
+        where: { user: { estado: { in: ['APROBADO', 'DESACTIVADO'] } } },
+        include: { user: { select: { estado: true } } },
         orderBy: { createdAt: 'asc' },
       });
       expect(result).toEqual([
@@ -152,8 +188,30 @@ describe('ShipsService', () => {
           fullMastiles: false,
           fullCubiertasOro: true,
           fullCubiertasPerlas: false,
+          estadoUsuario: 'APROBADO',
         },
       ]);
+    });
+
+    it('incluye a jugadores DESACTIVADOS, exponiendo su estadoUsuario', async () => {
+      prisma.ship.findMany.mockResolvedValue([
+        {
+          id: 'ship-2',
+          userId: 'user-2',
+          idCuenta: 'cuenta-2',
+          nombre: 'La Perla Negra',
+          nivelMapa: 5,
+          fullCanones: false,
+          fullMastiles: false,
+          fullCubiertasOro: false,
+          fullCubiertasPerlas: false,
+          user: { estado: 'DESACTIVADO' },
+        },
+      ]);
+
+      const result = await service.findPlayers();
+
+      expect(result[0].estadoUsuario).toBe('DESACTIVADO');
     });
   });
 
@@ -314,6 +372,65 @@ describe('ShipsService', () => {
 
       await expect(
         service.updateShip('ship-1', { nombre: '   ' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.ship.update).not.toHaveBeenCalled();
+    });
+
+    it('actualiza el idCuenta de un barco existente cuando el valor es válido y único', async () => {
+      prisma.ship.findUnique.mockResolvedValue({ id: 'ship-1' });
+      prisma.ship.findFirst.mockResolvedValue(null);
+      prisma.ship.update.mockResolvedValue({
+        id: 'ship-1',
+        idCuenta: '123456789',
+      });
+
+      const result = await service.updateShip('ship-1', {
+        idCuenta: '123456789',
+      });
+
+      expect(prisma.ship.findFirst).toHaveBeenCalledWith({
+        where: { idCuenta: '123456789', NOT: { id: 'ship-1' } },
+      });
+      expect(prisma.ship.update).toHaveBeenCalledWith({
+        where: { id: 'ship-1' },
+        data: {
+          idCuenta: '123456789',
+          nombre: undefined,
+          nivelMapa: undefined,
+          fullCanones: undefined,
+          fullMastiles: undefined,
+          fullCubiertasOro: undefined,
+          fullCubiertasPerlas: undefined,
+        },
+      });
+      expect(result.idCuenta).toBe('123456789');
+    });
+
+    it('rechaza un idCuenta no numérico al editar', async () => {
+      prisma.ship.findUnique.mockResolvedValue({ id: 'ship-1' });
+
+      await expect(
+        service.updateShip('ship-1', { idCuenta: 'abc123' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.ship.findFirst).not.toHaveBeenCalled();
+      expect(prisma.ship.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un idCuenta de más de 15 dígitos al editar', async () => {
+      prisma.ship.findUnique.mockResolvedValue({ id: 'ship-1' });
+
+      await expect(
+        service.updateShip('ship-1', { idCuenta: '1234567890123456' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.ship.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza con un error controlado si el idCuenta ya pertenece a otro barco', async () => {
+      prisma.ship.findUnique.mockResolvedValue({ id: 'ship-1' });
+      prisma.ship.findFirst.mockResolvedValue({ id: 'ship-2' });
+
+      await expect(
+        service.updateShip('ship-1', { idCuenta: '999999999' }),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.ship.update).not.toHaveBeenCalled();
     });

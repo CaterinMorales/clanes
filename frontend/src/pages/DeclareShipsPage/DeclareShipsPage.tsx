@@ -7,7 +7,11 @@ import { ApiError } from '../../lib/api';
 import styles from './DeclareShipsPage.module.scss';
 
 const shipSchema = z.object({
-  idCuenta: z.string().trim().min(1, 'Ingresá el ID de cuenta.'),
+  idCuenta: z
+    .string()
+    .trim()
+    .min(1, 'Ingresá el ID de cuenta.')
+    .regex(/^\d{1,15}$/, 'El ID de cuenta debe ser numérico, de máximo 15 dígitos.'),
   nombre: z.string().trim().min(1, 'Ingresá el nombre del barco.'),
 });
 
@@ -108,6 +112,7 @@ export function DeclareShipsPage() {
               <label htmlFor={`idCuenta-${index}`}>ID de cuenta</label>
               <input
                 id={`idCuenta-${index}`}
+                inputMode="numeric"
                 {...register(`ships.${index}.idCuenta`)}
               />
               {errors.ships?.[index]?.idCuenta && (

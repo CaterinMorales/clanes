@@ -44,6 +44,22 @@ export class UsersService {
     return user;
   }
 
+  async deactivate(id: string) {
+    await this.ensureExists(id);
+    return this.prisma.user.update({
+      where: { id },
+      data: { estado: 'DESACTIVADO' },
+    });
+  }
+
+  async activate(id: string) {
+    await this.ensureExists(id);
+    return this.prisma.user.update({
+      where: { id },
+      data: { estado: 'APROBADO' },
+    });
+  }
+
   private async ensureExists(id: string) {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {

@@ -1,8 +1,10 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchPlayers, updateShip } from '../../features/players/api';
+import { activateUser, deactivateUser } from '../../features/users/api';
 import type { PlayerRow } from '../../types/player';
 import { DataTable } from '../../components/DataTable/DataTable';
+import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { clearToken } from '../../lib/session';
 import { ApiError } from '../../lib/api';
@@ -32,6 +34,19 @@ export function PlayersPage() {
       void queryClient.invalidateQueries({ queryKey: ['players'] });
       void queryClient.invalidateQueries({ queryKey: ['design-pending'] });
       void queryClient.invalidateQueries({ queryKey: ['design-winners'] });
+    },
+  });
+
+  const toggleActiveMutation = useMutation({
+    mutationFn: ({
+      userId,
+      activar,
+    }: {
+      userId: string;
+      activar: boolean;
+    }) => (activar ? activateUser(userId) : deactivateUser(userId)),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['players'] });
     },
   });
 
@@ -81,7 +96,34 @@ export function PlayersPage() {
           row.original.nombreBarco
         ),
     },
-    { accessorKey: 'idCuenta', header: 'ID de cuenta' },
+    {
+      accessorKey: 'idCuenta',
+      header: 'ID de cuenta',
+      cell: ({ row }) =>
+        isAdmin ? (
+          <input
+            type="text"
+            inputMode="numeric"
+            defaultValue={row.original.idCuenta}
+            className={styles.editableInput}
+            onBlur={(event) => {
+              const value = event.target.value.trim();
+              if (
+                value &&
+                value !== row.original.idCuenta &&
+                /^\d{1,15}$/.test(value)
+              ) {
+                updateMutation.mutate({
+                  id: row.original.id,
+                  data: { idCuenta: value },
+                });
+              }
+            }}
+          />
+        ) : (
+          row.original.idCuenta
+        ),
+    },
     {
       accessorKey: 'nivelMapa',
       header: 'Nivel de mapa',
@@ -190,6 +232,42 @@ export function PlayersPage() {
           'No'
         ),
     },
+    ...(isAdmin
+      ? [
+          {
+            id: 'cuenta',
+            header: 'Cuenta',
+            cell: ({ row }: { row: { original: PlayerRow } }) =>
+              row.original.estadoUsuario === 'DESACTIVADO' ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    toggleActiveMutation.mutate({
+                      userId: row.original.userId,
+                      activar: true,
+                    })
+                  }
+                >
+                  Reactivar
+                </button>
+              ) : (
+                <ConfirmDialog
+                  trigger={<button type="button">Desactivar</button>}
+                  title="Desactivar cuenta"
+                  description={`¿Confirmás desactivar la cuenta asociada a "${row.original.nombreBarco}"? El jugador perderá acceso al resto de la plataforma hasta que se reactive.`}
+                  confirmLabel="Desactivar"
+                  variant="danger"
+                  onConfirm={() =>
+                    toggleActiveMutation.mutate({
+                      userId: row.original.userId,
+                      activar: false,
+                    })
+                  }
+                />
+              ),
+          } as ColumnDef<PlayerRow, unknown>,
+        ]
+      : []),
   ];
 
   return (

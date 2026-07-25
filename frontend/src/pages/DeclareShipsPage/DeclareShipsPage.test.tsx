@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -25,10 +25,14 @@ function renderPage(queryClient = new QueryClient({
 }
 
 describe('DeclareShipsPage', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
   it('tras declarar un barco con éxito, el listado de "Mis barcos" sigue visible (no se reemplaza por completo)', async () => {
     const barcoExistente: MyShip = {
       id: 'ship-1',
-      idCuenta: 'cuenta-1',
+      idCuenta: '1001',
       nombreBarco: 'Barco Existente',
       nivelMapa: 5,
       fullCanones: false,
@@ -38,7 +42,7 @@ describe('DeclareShipsPage', () => {
     };
     const barcoNuevo: MyShip = {
       id: 'ship-2',
-      idCuenta: 'cuenta-2',
+      idCuenta: '1002',
       nombreBarco: 'Barco Nuevo',
       nivelMapa: 0,
       fullCanones: false,
@@ -56,7 +60,7 @@ describe('DeclareShipsPage', () => {
 
     expect(await screen.findByText('Barco Existente')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('ID de cuenta'), 'cuenta-2');
+    await user.type(screen.getByLabelText('ID de cuenta'), '1002');
     await user.type(screen.getByLabelText('Nombre del barco'), 'Barco Nuevo');
     await user.click(screen.getByRole('button', { name: 'Confirmar' }));
 
@@ -82,7 +86,7 @@ describe('DeclareShipsPage', () => {
     const user = userEvent.setup();
     renderPage(queryClient);
 
-    await user.type(screen.getByLabelText('ID de cuenta'), 'cuenta-1');
+    await user.type(screen.getByLabelText('ID de cuenta'), '1001');
     await user.type(screen.getByLabelText('Nombre del barco'), 'Barco Nuevo');
     await user.click(screen.getByRole('button', { name: 'Confirmar' }));
 
@@ -98,5 +102,23 @@ describe('DeclareShipsPage', () => {
     expect(invalidatedKeys).toContainEqual(['ships-me']);
     expect(invalidatedKeys).toContainEqual(['players']);
     expect(invalidatedKeys).toContainEqual(['design-pending']);
+  });
+
+  it('rechaza un ID de cuenta no numérico antes de enviar el formulario', async () => {
+    mockedFetchMyShips.mockResolvedValue([]);
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.type(screen.getByLabelText('ID de cuenta'), 'cuenta-abc');
+    await user.type(screen.getByLabelText('Nombre del barco'), 'Barco Nuevo');
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+
+    expect(
+      await screen.findByText(
+        'El ID de cuenta debe ser numérico, de máximo 15 dígitos.',
+      ),
+    ).toBeInTheDocument();
+    expect(mockedCreateShips).not.toHaveBeenCalled();
   });
 });
