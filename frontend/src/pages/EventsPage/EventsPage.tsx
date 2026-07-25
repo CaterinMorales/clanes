@@ -7,6 +7,11 @@ import { createEvent, fetchEvents } from '../../features/events/api';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
+import {
+  TIME_ZONE_OPTIONS,
+  getBrowserTimeZone,
+  zonedDateTimeToUtcIso,
+} from '../../lib/timezone';
 import { EventDesigns } from './EventDesigns';
 import styles from './EventsPage.module.scss';
 
@@ -15,6 +20,7 @@ const eventSchema = z
     nombre: z.string().trim().min(1, 'Ingresá el nombre del evento.'),
     fechaInicio: z.string().min(1, 'Ingresá la fecha de inicio.'),
     horaInicio: z.string().min(1, 'Ingresá la hora de inicio.'),
+    zonaHoraria: z.string().min(1, 'Elegí la zona horaria.'),
     fechaFin: z.string(),
     horaFin: z.string(),
   })
@@ -47,6 +53,19 @@ export function EventsPage() {
   const currentUserQuery = useCurrentUser();
   const queryClient = useQueryClient();
   const [verFinalizados, setVerFinalizados] = useState(false);
+  const [zonaHorariaNavegador] = useState(getBrowserTimeZone);
+
+  const zoneOptions = TIME_ZONE_OPTIONS.some(
+    (option) => option.value === zonaHorariaNavegador,
+  )
+    ? TIME_ZONE_OPTIONS
+    : [
+        {
+          value: zonaHorariaNavegador,
+          label: `Mi zona horaria (${zonaHorariaNavegador})`,
+        },
+        ...TIME_ZONE_OPTIONS,
+      ];
 
   const eventsQuery = useQuery({
     queryKey: ['events', { verFinalizados }],
@@ -65,6 +84,7 @@ export function EventsPage() {
       nombre: '',
       fechaInicio: '',
       horaInicio: '',
+      zonaHoraria: zonaHorariaNavegador,
       fechaFin: '',
       horaFin: '',
     },
@@ -74,12 +94,18 @@ export function EventsPage() {
     mutationFn: (values: FormValues) =>
       createEvent({
         nombre: values.nombre,
-        fechaInicio: new Date(
-          `${values.fechaInicio}T${values.horaInicio}:00Z`,
-        ).toISOString(),
+        fechaInicio: zonedDateTimeToUtcIso(
+          values.fechaInicio,
+          values.horaInicio,
+          values.zonaHoraria,
+        ),
         fechaFin:
           values.fechaFin && values.horaFin
-            ? new Date(`${values.fechaFin}T${values.horaFin}:00Z`).toISOString()
+            ? zonedDateTimeToUtcIso(
+                values.fechaFin,
+                values.horaFin,
+                values.zonaHoraria,
+              )
             : undefined,
       }),
     onSuccess: () => {
@@ -145,7 +171,7 @@ export function EventsPage() {
             </div>
 
             <div className={styles.field}>
-              <label htmlFor="horaInicio">Hora de inicio (UTC)</label>
+              <label htmlFor="horaInicio">Hora de inicio</label>
               <input id="horaInicio" type="time" {...register('horaInicio')} />
               {errors.horaInicio && (
                 <span className={styles.error}>
@@ -163,13 +189,35 @@ export function EventsPage() {
             </div>
 
             <div className={styles.field}>
-              <label htmlFor="horaFin">Hora de fin (UTC, opcional)</label>
+              <label htmlFor="horaFin">Hora de fin (opcional)</label>
               <input id="horaFin" type="time" {...register('horaFin')} />
               {errors.horaFin && (
                 <span className={styles.error}>{errors.horaFin.message}</span>
               )}
             </div>
+
+            <div className={styles.field}>
+              <label htmlFor="zonaHoraria">Zona horaria</label>
+              <select id="zonaHoraria" {...register('zonaHoraria')}>
+                {zoneOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              {errors.zonaHoraria && (
+                <span className={styles.error}>
+                  {errors.zonaHoraria.message}
+                </span>
+              )}
+            </div>
           </div>
+
+          <p className={styles.message}>
+            La fecha y hora se interpretan en la zona horaria elegida — el
+            sistema las convierte y las muestra correctamente a cada jugador
+            en su propia zona horaria.
+          </p>
 
           <button
             type="submit"

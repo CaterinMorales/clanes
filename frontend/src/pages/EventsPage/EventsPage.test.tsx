@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { EventsPage } from './EventsPage';
 import { fetchCurrentUser } from '../../features/users/api';
-import { fetchEvents } from '../../features/events/api';
+import { createEvent, fetchEvents } from '../../features/events/api';
 import type { EventRow } from '../../features/events/api';
 import type { User } from '../../types/user';
 
@@ -22,6 +22,7 @@ vi.mock('../../features/events/api', () => ({
 
 const mockedFetchCurrentUser = vi.mocked(fetchCurrentUser);
 const mockedFetchEvents = vi.mocked(fetchEvents);
+const mockedCreateEvent = vi.mocked(createEvent);
 
 const jugador: User = {
   id: 'user-jugador',
@@ -29,6 +30,17 @@ const jugador: User = {
   nombre: 'Jugador',
   googleId: 'google-jugador',
   rol: 'JUGADOR',
+  estado: 'APROBADO',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+
+const admin: User = {
+  id: 'user-admin',
+  email: 'admin@example.com',
+  nombre: 'Admin',
+  googleId: 'google-admin',
+  rol: 'ADMIN',
   estado: 'APROBADO',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
@@ -92,5 +104,32 @@ describe('EventsPage', () => {
     });
     expect(await screen.findByText('Guerra finalizada')).toBeInTheDocument();
     expect(screen.getByText('Finalizado')).toBeInTheDocument();
+  });
+
+  it('un admin puede elegir la zona horaria del evento, y la fecha se convierte a UTC antes de enviarla', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    mockedFetchEvents.mockResolvedValue([]);
+    mockedCreateEvent.mockResolvedValue(eventoEnCurso);
+
+    const user = userEvent.setup();
+    renderPage();
+
+    const nombreInput = await screen.findByLabelText('Nombre del evento');
+    await user.type(nombreInput, 'Evento con zona');
+    await user.type(screen.getByLabelText('Fecha de inicio'), '2026-08-01');
+    await user.type(screen.getByLabelText('Hora de inicio'), '10:00');
+    await user.selectOptions(
+      screen.getByLabelText('Zona horaria'),
+      'America/Bogota',
+    );
+    await user.click(screen.getByRole('button', { name: 'Crear evento' }));
+
+    await waitFor(() => {
+      expect(mockedCreateEvent).toHaveBeenCalled();
+    });
+    const enviado = mockedCreateEvent.mock.calls[0][0];
+    expect(enviado.nombre).toBe('Evento con zona');
+    // 10:00 en Colombia (GMT-5) equivale a 15:00 UTC.
+    expect(enviado.fechaInicio).toBe('2026-08-01T15:00:00.000Z');
   });
 });
