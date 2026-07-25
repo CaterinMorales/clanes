@@ -75,3 +75,13 @@ export function rejectDonation(id: string, motivoRechazo: string) {
     body: JSON.stringify({ motivoRechazo }),
   });
 }
+
+export function attachDonationEvidence(id: string, evidencia: File) {
+  const formData = new FormData();
+  formData.append('evidencia', evidencia);
+
+  return apiFetch<Donation>(`/donations/${id}/evidencia`, {
+    method: 'PATCH',
+    body: formData,
+  });
+}

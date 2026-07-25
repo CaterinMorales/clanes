@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -105,5 +106,20 @@ export class DonationsController {
       },
       evidenciaUrl,
     );
+  }
+
+  @Patch(':id/evidencia')
+  @UseInterceptors(FileInterceptor('evidencia', { storage: memoryStorage() }))
+  async attachEvidence(
+    @Req() req: RequestWithUser,
+    @Param('id') id: string,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    if (!file) {
+      throw new BadRequestException('Debe adjuntar una imagen como evidencia.');
+    }
+    const evidenciaUrl = await this.cloudinaryService.uploadImage(file);
+
+    return this.donationsService.attachEvidence(id, req.user.id, evidenciaUrl);
   }
 }

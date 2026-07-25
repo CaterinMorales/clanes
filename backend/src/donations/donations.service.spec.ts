@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { DonationsService } from './donations.service';
 import type {
   CreateDonationInput,
@@ -280,7 +284,7 @@ describe('DonationsService', () => {
   });
 
   describe('findPending', () => {
-    it('consulta solo donaciones OPCIONAL en estado PENDIENTE, incluyendo evidenciaUrl', async () => {
+    it('consulta donaciones PENDIENTE con evidencia ya cargada, sin importar el tipo', async () => {
       prisma.donation.findMany.mockResolvedValue([
         {
           id: 'donation-1',
@@ -298,7 +302,7 @@ describe('DonationsService', () => {
       const result = await service.findPending();
 
       expect(prisma.donation.findMany).toHaveBeenCalledWith({
-        where: { estado: 'PENDIENTE', tipo: 'OPCIONAL' },
+        where: { estado: 'PENDIENTE', evidenciaUrl: { not: null } },
         include: shipsInclude,
         orderBy: { fecha: 'desc' },
       });
@@ -309,16 +313,97 @@ describe('DonationsService', () => {
       );
     });
 
-    it('no incluye donaciones OBLIGATORIA ni MULTA aunque estén PENDIENTE', async () => {
+    it('no filtra por tipo — una OBLIGATORIA/MULTA con evidencia ya cargada sí aparece', async () => {
       prisma.donation.findMany.mockResolvedValue([]);
 
       await service.findPending();
 
       expect(prisma.donation.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { estado: 'PENDIENTE', tipo: 'OPCIONAL' },
+          where: { estado: 'PENDIENTE', evidenciaUrl: { not: null } },
         }),
       );
+    });
+  });
+
+  describe('attachEvidence', () => {
+    const evidenciaUrl =
+      'https://res.cloudinary.com/demo/image/upload/pago.jpg';
+
+    it('sube la evidencia a una donación propia, pendiente y sin evidencia previa', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        userId: 'user-1',
+        estado: 'PENDIENTE',
+        evidenciaUrl: null,
+      });
+      prisma.donation.update.mockResolvedValue({
+        id: 'donation-1',
+        evidenciaUrl,
+      });
+
+      const result = await service.attachEvidence(
+        'donation-1',
+        'user-1',
+        evidenciaUrl,
+      );
+
+      expect(prisma.donation.update).toHaveBeenCalledWith({
+        where: { id: 'donation-1' },
+        data: { evidenciaUrl },
+      });
+      expect(result.evidenciaUrl).toBe(evidenciaUrl);
+    });
+
+    it('lanza NotFoundException si la donación no existe', async () => {
+      prisma.donation.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.attachEvidence('no-existe', 'user-1', evidenciaUrl),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.donation.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza con ForbiddenException si la donación no es del usuario', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        userId: 'otro-usuario',
+        estado: 'PENDIENTE',
+        evidenciaUrl: null,
+      });
+
+      await expect(
+        service.attachEvidence('donation-1', 'user-1', evidenciaUrl),
+      ).rejects.toThrow(ForbiddenException);
+      expect(prisma.donation.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si la donación ya no está PENDIENTE', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        userId: 'user-1',
+        estado: 'APROBADA',
+        evidenciaUrl: null,
+      });
+
+      await expect(
+        service.attachEvidence('donation-1', 'user-1', evidenciaUrl),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.donation.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si la donación ya tiene evidencia cargada', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        userId: 'user-1',
+        estado: 'PENDIENTE',
+        evidenciaUrl: 'https://res.cloudinary.com/demo/image/upload/ya.jpg',
+      });
+
+      await expect(
+        service.attachEvidence('donation-1', 'user-1', evidenciaUrl),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.donation.update).not.toHaveBeenCalled();
     });
   });
 
