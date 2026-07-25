@@ -50,7 +50,7 @@ export function HomePage() {
 
   const eventsQuery = useQuery({
     queryKey: ['events'],
-    queryFn: fetchEvents,
+    queryFn: () => fetchEvents(),
     retry: false,
   });
 

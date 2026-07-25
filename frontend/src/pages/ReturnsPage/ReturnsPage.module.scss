@@ -1,0 +1,72 @@
+@use '../../styles/mixins';
+
+.wrapper {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+
+  @include mixins.tablet-up {
+    padding: 2.5rem 1.5rem 3rem;
+  }
+}
+
+.header {
+  margin-bottom: 1rem;
+
+  h1 {
+    font-size: 1.4rem;
+    margin: 0;
+  }
+}
+
+.message {
+  color: var(--color-text-muted);
+  margin-bottom: 1.5rem;
+}
+
+.rowForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+
+  button {
+    padding: 0.3rem 0.7rem;
+    border-radius: 6px;
+    border: none;
+    background: var(--color-accent);
+    color: var(--color-bg);
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 0.8rem;
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+}
+
+.rowInput {
+  width: 90px;
+  padding: 0.3rem 0.4rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.rowSelect {
+  padding: 0.3rem 0.4rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.error {
+  display: block;
+  width: 100%;
+  color: var(--color-danger);
+  font-size: 0.75rem;
+}

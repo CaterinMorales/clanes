@@ -10,6 +10,7 @@ function buildEvent(overrides: Partial<EventRow>): EventRow {
     nombre: 'Guerra de clanes',
     fechaInicio: '2026-01-01T00:00:00.000Z',
     fechaFin: null,
+    estado: 'PROXIMAMENTE',
     designs: [],
     ...overrides,
   };

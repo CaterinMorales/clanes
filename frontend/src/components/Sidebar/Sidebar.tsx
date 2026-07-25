@@ -23,6 +23,7 @@ const ADMIN_ITEMS: NavItem[] = [
   { to: '/mis-donaciones', label: 'Mi historial de donaciones' },
   { to: '/eventos', label: 'Eventos y diseños' },
   { to: '/enemigos', label: 'Enemigos' },
+  { to: '/retornos', label: 'Retornos' },
 ];
 
 const JUGADOR_ITEMS: NavItem[] = [

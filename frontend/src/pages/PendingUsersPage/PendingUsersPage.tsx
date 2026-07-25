@@ -29,6 +29,8 @@ export function PendingUsersPage() {
     mutationFn: approveUser,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['pending-users'] });
+      void queryClient.invalidateQueries({ queryKey: ['players'] });
+      void queryClient.invalidateQueries({ queryKey: ['design-pending'] });
     },
   });
 

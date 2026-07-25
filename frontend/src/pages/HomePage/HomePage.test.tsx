@@ -185,6 +185,7 @@ describe('HomePage', () => {
         nombre: 'Guerra de clanes',
         fechaInicio: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
         fechaFin: null,
+        estado: 'PROXIMAMENTE',
         designs: [],
       },
     ]);

@@ -30,6 +30,8 @@ export function PlayersPage() {
     }) => updateShip(id, data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['players'] });
+      void queryClient.invalidateQueries({ queryKey: ['design-pending'] });
+      void queryClient.invalidateQueries({ queryKey: ['design-winners'] });
     },
   });
 

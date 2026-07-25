@@ -100,9 +100,42 @@
   background: var(--color-surface);
 
   h2 {
-    margin: 0 0 0.25rem;
+    margin: 0;
     font-size: 1.1rem;
   }
+}
+
+.eventHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.25rem;
+}
+
+.estadoBadge {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.estadoPROXIMAMENTE {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.estadoEN_CURSO {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+
+.estadoFINALIZADO {
+  border-color: var(--color-border);
+  color: var(--color-text-muted);
 }
 
 .eventDates {

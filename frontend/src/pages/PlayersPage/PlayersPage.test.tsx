@@ -54,10 +54,9 @@ const barco: PlayerRow = {
   fullCubiertasPerlas: false,
 };
 
-function renderPage() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+function renderPage(queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: false } },
+})) {
   return render(
     <QueryClientProvider client={queryClient}>
       <PlayersPage />
@@ -94,5 +93,35 @@ describe('PlayersPage', () => {
 
     expect(await screen.findByText('El Halcón')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('El Halcón')).not.toBeInTheDocument();
+  });
+
+  it('al editar un barco, invalida también las listas de pendientes/ganadores de diseños', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    mockedFetchPlayers.mockResolvedValue([barco]);
+    mockedUpdateShip.mockResolvedValue({ ...barco, nombreBarco: 'Nuevo nombre' });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+
+    const user = userEvent.setup();
+    renderPage(queryClient);
+
+    const input = await screen.findByDisplayValue('El Halcón');
+    await user.clear(input);
+    await user.type(input, 'Nuevo nombre');
+    await user.tab();
+
+    await waitFor(() => {
+      expect(mockedUpdateShip).toHaveBeenCalled();
+    });
+
+    const invalidatedKeys = invalidateSpy.mock.calls.map(
+      (call) => call[0]?.queryKey,
+    );
+    expect(invalidatedKeys).toContainEqual(['players']);
+    expect(invalidatedKeys).toContainEqual(['design-pending']);
+    expect(invalidatedKeys).toContainEqual(['design-winners']);
   });
 });

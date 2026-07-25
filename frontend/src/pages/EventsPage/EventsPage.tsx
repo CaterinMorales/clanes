@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -45,10 +46,11 @@ type FormValues = z.infer<typeof eventSchema>;
 export function EventsPage() {
   const currentUserQuery = useCurrentUser();
   const queryClient = useQueryClient();
+  const [verFinalizados, setVerFinalizados] = useState(false);
 
   const eventsQuery = useQuery({
-    queryKey: ['events'],
-    queryFn: fetchEvents,
+    queryKey: ['events', { verFinalizados }],
+    queryFn: () => fetchEvents(verFinalizados),
     retry: false,
   });
 
@@ -187,9 +189,22 @@ export function EventsPage() {
         </form>
       )}
 
+      <label className={styles.checkboxLabel}>
+        <input
+          type="checkbox"
+          checked={verFinalizados}
+          onChange={(event) => setVerFinalizados(event.target.checked)}
+        />
+        Ver finalizados
+      </label>
+
       <div className={styles.eventsList}>
         {(eventsQuery.data ?? []).length === 0 && (
-          <p className={styles.message}>Todavía no hay eventos creados.</p>
+          <p className={styles.message}>
+            {verFinalizados
+              ? 'Todavía no hay eventos creados.'
+              : 'No hay eventos próximos o en curso. Activá "Ver finalizados" para ver los anteriores.'}
+          </p>
         )}
 
         {(eventsQuery.data ?? []).map((event) => (

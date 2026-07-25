@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -58,7 +59,7 @@ export class EventsController {
   }
 
   @Get()
-  findAll() {
-    return this.eventsService.findAll();
+  findAll(@Query('incluirFinalizados') incluirFinalizados?: string) {
+    return this.eventsService.findAll(incluirFinalizados === 'true');
   }
 }

@@ -11,6 +11,7 @@ import { MyDonationsPage } from './pages/MyDonationsPage/MyDonationsPage';
 import { EventsPage } from './pages/EventsPage/EventsPage';
 import { EnemiesPage } from './pages/EnemiesPage/EnemiesPage';
 import { HomePage } from './pages/HomePage/HomePage';
+import { ReturnsPage } from './pages/ReturnsPage/ReturnsPage';
 import { RequireAuth } from './components/RequireAuth/RequireAuth';
 import { AppLayout } from './components/AppLayout/AppLayout';
 
@@ -115,6 +116,16 @@ function App() {
           <RequireAuth>
             <AppLayout>
               <EnemiesPage />
+            </AppLayout>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/retornos"
+        element={
+          <RequireAuth>
+            <AppLayout>
+              <ReturnsPage />
             </AppLayout>
           </RequireAuth>
         }

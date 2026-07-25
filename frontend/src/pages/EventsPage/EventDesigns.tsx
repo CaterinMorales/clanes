@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createDesign } from '../../features/events/api';
-import type { EventRow } from '../../features/events/api';
+import type { EventEstado, EventRow } from '../../features/events/api';
 import { ApiError } from '../../lib/api';
 import { DesignItem } from './DesignItem';
 import styles from './EventsPage.module.scss';
@@ -10,6 +10,12 @@ interface EventDesignsProps {
   event: EventRow;
   isAdmin: boolean;
 }
+
+const ESTADO_LABELS: Record<EventEstado, string> = {
+  PROXIMAMENTE: 'Próximamente',
+  EN_CURSO: 'En curso',
+  FINALIZADO: 'Finalizado',
+};
 
 export function EventDesigns({ event, isAdmin }: EventDesignsProps) {
   const queryClient = useQueryClient();
@@ -31,7 +37,14 @@ export function EventDesigns({ event, isAdmin }: EventDesignsProps) {
 
   return (
     <div className={styles.eventCard}>
-      <h2>{event.nombre}</h2>
+      <div className={styles.eventHeader}>
+        <h2>{event.nombre}</h2>
+        <span
+          className={`${styles.estadoBadge} ${styles[`estado${event.estado}`]}`}
+        >
+          {ESTADO_LABELS[event.estado]}
+        </span>
+      </div>
       <p className={styles.eventDates}>
         {new Date(event.fechaInicio).toLocaleString('es-AR')}
         {event.fechaFin &&
