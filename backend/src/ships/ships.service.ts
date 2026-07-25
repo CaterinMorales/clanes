@@ -67,7 +67,8 @@ export class ShipsService {
 
   async findPlayers() {
     const ships = await this.prisma.ship.findMany({
-      where: { user: { estado: 'APROBADO' } },
+      where: { user: { estado: { in: ['APROBADO', 'DESACTIVADO'] } } },
+      include: { user: { select: { estado: true } } },
       orderBy: { createdAt: 'asc' },
     });
 
@@ -81,6 +82,7 @@ export class ShipsService {
       fullMastiles: ship.fullMastiles,
       fullCubiertasOro: ship.fullCubiertasOro,
       fullCubiertasPerlas: ship.fullCubiertasPerlas,
+      estadoUsuario: ship.user.estado,
     }));
   }
 

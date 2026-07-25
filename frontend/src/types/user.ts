@@ -1,5 +1,5 @@
 export type Role = 'ADMIN' | 'JUGADOR';
-export type UserStatus = 'PENDIENTE' | 'APROBADO' | 'RECHAZADO';
+export type UserStatus = 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' | 'DESACTIVADO';
 
 export interface User {
   id: string;

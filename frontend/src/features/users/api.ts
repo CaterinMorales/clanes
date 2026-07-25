@@ -16,3 +16,11 @@ export function approveUser(id: string) {
 export function rejectUser(id: string) {
   return apiFetch<User>(`/users/${id}/reject`, { method: 'PATCH' });
 }
+
+export function deactivateUser(id: string) {
+  return apiFetch<User>(`/users/${id}/deactivate`, { method: 'PATCH' });
+}
+
+export function activateUser(id: string) {
+  return apiFetch<User>(`/users/${id}/activate`, { method: 'PATCH' });
+}

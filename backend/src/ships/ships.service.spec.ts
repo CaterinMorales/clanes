@@ -154,7 +154,7 @@ describe('ShipsService', () => {
   });
 
   describe('findPlayers', () => {
-    it('devuelve una fila por barco, solo de jugadores APROBADOS, sin exponer el nombre del jugador', async () => {
+    it('devuelve una fila por barco, de jugadores APROBADOS o DESACTIVADOS, sin exponer el nombre del jugador', async () => {
       prisma.ship.findMany.mockResolvedValue([
         {
           id: 'ship-1',
@@ -166,13 +166,15 @@ describe('ShipsService', () => {
           fullMastiles: false,
           fullCubiertasOro: true,
           fullCubiertasPerlas: false,
+          user: { estado: 'APROBADO' },
         },
       ]);
 
       const result = await service.findPlayers();
 
       expect(prisma.ship.findMany).toHaveBeenCalledWith({
-        where: { user: { estado: 'APROBADO' } },
+        where: { user: { estado: { in: ['APROBADO', 'DESACTIVADO'] } } },
+        include: { user: { select: { estado: true } } },
         orderBy: { createdAt: 'asc' },
       });
       expect(result).toEqual([
@@ -186,8 +188,30 @@ describe('ShipsService', () => {
           fullMastiles: false,
           fullCubiertasOro: true,
           fullCubiertasPerlas: false,
+          estadoUsuario: 'APROBADO',
         },
       ]);
+    });
+
+    it('incluye a jugadores DESACTIVADOS, exponiendo su estadoUsuario', async () => {
+      prisma.ship.findMany.mockResolvedValue([
+        {
+          id: 'ship-2',
+          userId: 'user-2',
+          idCuenta: 'cuenta-2',
+          nombre: 'La Perla Negra',
+          nivelMapa: 5,
+          fullCanones: false,
+          fullMastiles: false,
+          fullCubiertasOro: false,
+          fullCubiertasPerlas: false,
+          user: { estado: 'DESACTIVADO' },
+        },
+      ]);
+
+      const result = await service.findPlayers();
+
+      expect(result[0].estadoUsuario).toBe('DESACTIVADO');
     });
   });
 

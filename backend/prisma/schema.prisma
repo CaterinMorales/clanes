@@ -22,6 +22,7 @@ enum UserStatus {
   PENDIENTE
   APROBADO
   RECHAZADO
+  DESACTIVADO
 }
 
 enum DonationType {

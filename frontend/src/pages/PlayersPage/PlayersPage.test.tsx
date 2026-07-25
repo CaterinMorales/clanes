@@ -3,22 +3,43 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PlayersPage } from './PlayersPage';
-import { fetchCurrentUser } from '../../features/users/api';
+import {
+  activateUser,
+  deactivateUser,
+  fetchCurrentUser,
+} from '../../features/users/api';
 import { fetchPlayers, updateShip } from '../../features/players/api';
 import type { PlayerRow } from '../../types/player';
 import type { User } from '../../types/user';
 
 vi.mock('../../features/users/api', () => ({
   fetchCurrentUser: vi.fn(),
+  activateUser: vi.fn(),
+  deactivateUser: vi.fn(),
 }));
 vi.mock('../../features/players/api', () => ({
   fetchPlayers: vi.fn(),
   updateShip: vi.fn(),
 }));
 
+// El flujo de confirmación (Radix AlertDialog) no tiene precedente estable de
+// test en este proyecto (ver PendingUsersPage.test.tsx) — se mockea para
+// probar solo la lógica de esta pantalla, no la mecánica de Radix.
+vi.mock('../../components/ConfirmDialog/ConfirmDialog', () => ({
+  ConfirmDialog: ({
+    trigger,
+    onConfirm,
+  }: {
+    trigger: React.ReactNode;
+    onConfirm: () => void;
+  }) => <span onClick={onConfirm}>{trigger}</span>,
+}));
+
 const mockedFetchCurrentUser = vi.mocked(fetchCurrentUser);
 const mockedFetchPlayers = vi.mocked(fetchPlayers);
 const mockedUpdateShip = vi.mocked(updateShip);
+const mockedActivateUser = vi.mocked(activateUser);
+const mockedDeactivateUser = vi.mocked(deactivateUser);
 
 const admin: User = {
   id: 'user-admin',
@@ -52,6 +73,7 @@ const barco: PlayerRow = {
   fullMastiles: false,
   fullCubiertasOro: false,
   fullCubiertasPerlas: false,
+  estadoUsuario: 'APROBADO',
 };
 
 function renderPage(queryClient = new QueryClient({
@@ -173,5 +195,72 @@ describe('PlayersPage', () => {
     await screen.findByText('El Halcón');
     expect(screen.getByText('cuenta-1')).toBeInTheDocument();
     expect(screen.queryByDisplayValue('cuenta-1')).not.toBeInTheDocument();
+  });
+
+  it('un admin puede desactivar la cuenta de un jugador APROBADO', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    mockedFetchPlayers.mockResolvedValue([barco]);
+    mockedDeactivateUser.mockResolvedValue({
+      id: 'user-1',
+      email: '',
+      nombre: '',
+      googleId: '',
+      rol: 'JUGADOR',
+      estado: 'DESACTIVADO',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByDisplayValue('El Halcón');
+    await user.click(screen.getByRole('button', { name: 'Desactivar' }));
+
+    await waitFor(() => {
+      expect(mockedDeactivateUser).toHaveBeenCalledWith('user-1');
+    });
+  });
+
+  it('un admin puede reactivar la cuenta de un jugador DESACTIVADO', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    mockedFetchPlayers.mockResolvedValue([
+      { ...barco, estadoUsuario: 'DESACTIVADO' },
+    ]);
+    mockedActivateUser.mockResolvedValue({
+      id: 'user-1',
+      email: '',
+      nombre: '',
+      googleId: '',
+      rol: 'JUGADOR',
+      estado: 'APROBADO',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByDisplayValue('El Halcón');
+    await user.click(screen.getByRole('button', { name: 'Reactivar' }));
+
+    await waitFor(() => {
+      expect(mockedActivateUser).toHaveBeenCalledWith('user-1');
+    });
+  });
+
+  it('un jugador no ve ningún control de activar/desactivar cuentas', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(jugador);
+    mockedFetchPlayers.mockResolvedValue([barco]);
+
+    renderPage();
+
+    await screen.findByText('El Halcón');
+    expect(
+      screen.queryByRole('button', { name: 'Desactivar' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Reactivar' }),
+    ).not.toBeInTheDocument();
   });
 });

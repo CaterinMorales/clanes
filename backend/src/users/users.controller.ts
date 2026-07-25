@@ -26,4 +26,14 @@ export class UsersController {
   reject(@Param('id') id: string) {
     return this.usersService.reject(id);
   }
+
+  @Patch(':id/deactivate')
+  deactivate(@Param('id') id: string) {
+    return this.usersService.deactivate(id);
+  }
+
+  @Patch(':id/activate')
+  activate(@Param('id') id: string) {
+    return this.usersService.activate(id);
+  }
 }

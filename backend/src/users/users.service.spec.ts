@@ -132,4 +132,61 @@ describe('UsersService', () => {
       );
     });
   });
+
+  describe('deactivate', () => {
+    it('cambia el estado a DESACTIVADO', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+      prisma.user.update.mockResolvedValue({
+        id: 'user-1',
+        estado: 'DESACTIVADO',
+      });
+
+      const result = await service.deactivate('user-1');
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { estado: 'DESACTIVADO' },
+      });
+      expect(result.estado).toBe('DESACTIVADO');
+    });
+
+    it('lanza NotFoundException si el usuario no existe', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(service.deactivate('no-existe')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('activate', () => {
+    it('cambia el estado de DESACTIVADO a APROBADO, restaurando el acceso', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        estado: 'DESACTIVADO',
+      });
+      prisma.user.update.mockResolvedValue({
+        id: 'user-1',
+        estado: 'APROBADO',
+      });
+
+      const result = await service.activate('user-1');
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { estado: 'APROBADO' },
+      });
+      expect(result.estado).toBe('APROBADO');
+    });
+
+    it('lanza NotFoundException si el usuario no existe', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(service.activate('no-existe')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+  });
 });
