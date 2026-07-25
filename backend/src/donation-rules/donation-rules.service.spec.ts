@@ -9,6 +9,8 @@ describe('DonationRulesService', () => {
   let service: DonationRulesService;
   let prisma: {
     ship: { findMany: jest.Mock };
+    donationRule: { findMany: jest.Mock };
+    donation: { groupBy: jest.Mock };
     $transaction: jest.Mock;
   };
   let tx: {
@@ -35,6 +37,8 @@ describe('DonationRulesService', () => {
 
     prisma = {
       ship: { findMany: jest.fn() },
+      donationRule: { findMany: jest.fn() },
+      donation: { groupBy: jest.fn() },
       $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
         callback(tx),
       ),
@@ -136,6 +140,7 @@ describe('DonationRulesService', () => {
           motivo: 'Aporte obligatorio de temporada',
           tipo: 'OBLIGATORIA',
           estado: 'PENDIENTE',
+          donationRuleId: 'rule-1',
         },
         {
           userId: 'jugador-2',
@@ -144,7 +149,25 @@ describe('DonationRulesService', () => {
           motivo: 'Aporte obligatorio de temporada',
           tipo: 'OBLIGATORIA',
           estado: 'PENDIENTE',
+          donationRuleId: 'rule-1',
         },
+      ],
+    });
+  });
+
+  it('persiste el donationRuleId de la regla recién creada en cada donación generada', async () => {
+    mockShips();
+
+    await service.create({
+      ...validInput,
+      condicion: 'MAYOR_IGUAL',
+      nivel: 20,
+    });
+
+    expect(tx.donation.createMany).toHaveBeenCalledWith({
+      data: [
+        expect.objectContaining({ donationRuleId: 'rule-1' }),
+        expect.objectContaining({ donationRuleId: 'rule-1' }),
       ],
     });
   });
@@ -240,5 +263,51 @@ describe('DonationRulesService', () => {
     await expect(service.create({ ...validInput, nivel: -1 })).rejects.toThrow(
       BadRequestException,
     );
+  });
+
+  describe('findAllWithSummary', () => {
+    it('devuelve lista vacía si no hay ninguna regla creada', async () => {
+      prisma.donationRule.findMany.mockResolvedValue([]);
+
+      const result = await service.findAllWithSummary();
+
+      expect(result).toEqual([]);
+      expect(prisma.donation.groupBy).not.toHaveBeenCalled();
+    });
+
+    it('cuenta correctamente generadas/aprobadas/pendientes por regla', async () => {
+      prisma.donationRule.findMany.mockResolvedValue([
+        { id: 'rule-1', motivo: 'Regla con pagos' },
+        { id: 'rule-2', motivo: 'Regla sin pagos' },
+      ]);
+      prisma.donation.groupBy.mockResolvedValue([
+        { donationRuleId: 'rule-1', estado: 'APROBADA', _count: { _all: 1 } },
+        { donationRuleId: 'rule-1', estado: 'PENDIENTE', _count: { _all: 2 } },
+      ]);
+
+      const result = await service.findAllWithSummary();
+
+      expect(prisma.donation.groupBy).toHaveBeenCalledWith({
+        by: ['donationRuleId', 'estado'],
+        where: { donationRuleId: { not: null } },
+        _count: { _all: true },
+      });
+      expect(result).toEqual([
+        {
+          id: 'rule-1',
+          motivo: 'Regla con pagos',
+          donacionesGeneradas: 3,
+          donacionesAprobadas: 1,
+          donacionesPendientes: 2,
+        },
+        {
+          id: 'rule-2',
+          motivo: 'Regla sin pagos',
+          donacionesGeneradas: 0,
+          donacionesAprobadas: 0,
+          donacionesPendientes: 0,
+        },
+      ]);
+    });
   });
 });

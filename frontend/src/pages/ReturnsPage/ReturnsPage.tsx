@@ -1,0 +1,89 @@
+import type { ColumnDef } from '@tanstack/react-table';
+import { useQuery } from '@tanstack/react-query';
+import { fetchReturnsSummary } from '../../features/returns/api';
+import type { ReturnSummaryRow } from '../../features/returns/api';
+import { DataTable } from '../../components/DataTable/DataTable';
+import { ReturnRowForm } from './ReturnRowForm';
+import { useCurrentUser } from '../../hooks/useCurrentUser';
+import { ApiError } from '../../lib/api';
+import { clearToken } from '../../lib/session';
+import styles from './ReturnsPage.module.scss';
+
+const columns: ColumnDef<ReturnSummaryRow, unknown>[] = [
+  { accessorKey: 'barco', header: 'Barco' },
+  { accessorKey: 'donadoOro', header: 'Donado (oro)' },
+  { accessorKey: 'donadoPerlas', header: 'Donado (perlas)' },
+  { accessorKey: 'retornadoOro', header: 'Retornado (oro)' },
+  { accessorKey: 'retornadoPerlas', header: 'Retornado (perlas)' },
+  { accessorKey: 'restanteOro', header: 'Restante (oro)' },
+  { accessorKey: 'restantePerlas', header: 'Restante (perlas)' },
+  {
+    id: 'nuevoRetorno',
+    header: 'Nuevo retorno',
+    cell: ({ row }) => (
+      <ReturnRowForm userId={row.original.userId} barco={row.original.barco} />
+    ),
+  },
+];
+
+export function ReturnsPage() {
+  const currentUserQuery = useCurrentUser();
+
+  const summaryQuery = useQuery({
+    queryKey: ['returns-summary'],
+    queryFn: fetchReturnsSummary,
+    retry: false,
+    enabled: currentUserQuery.data?.rol === 'ADMIN',
+  });
+
+  const authError =
+    currentUserQuery.error instanceof ApiError &&
+    currentUserQuery.error.status === 401;
+  const forbidden =
+    currentUserQuery.error instanceof ApiError &&
+    currentUserQuery.error.status === 403;
+
+  if (authError) {
+    clearToken();
+    return <p className={styles.message}>Tu sesión expiró, volvé a loguearte.</p>;
+  }
+
+  if (forbidden) {
+    return (
+      <p className={styles.message}>
+        Tu ingreso al clan todavía no fue aprobado por un administrador.
+      </p>
+    );
+  }
+
+  if (currentUserQuery.data && currentUserQuery.data.rol !== 'ADMIN') {
+    return (
+      <p className={styles.message}>
+        Solo un administrador puede ver y registrar retornos.
+      </p>
+    );
+  }
+
+  return (
+    <div className={styles.wrapper}>
+      <header className={styles.header}>
+        <h1>Retornos de donaciones</h1>
+      </header>
+
+      <p className={styles.message}>
+        Por cada jugador se muestra cuánto donó y cuánto se le retornó, separado
+        por moneda. Registrá un nuevo retorno directamente desde la fila
+        correspondiente.
+      </p>
+
+      {summaryQuery.data && (
+        <DataTable
+          data={summaryQuery.data}
+          columns={columns}
+          fileName="retornos"
+          emptyMessage="Todavía no hay jugadores con barcos declarados."
+        />
+      )}
+    </div>
+  );
+}

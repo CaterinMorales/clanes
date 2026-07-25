@@ -43,6 +43,8 @@ export function DeclareShipsPage() {
     mutationFn: (values: FormValues) => createShips(values.ships),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['ships-me'] });
+      void queryClient.invalidateQueries({ queryKey: ['players'] });
+      void queryClient.invalidateQueries({ queryKey: ['design-pending'] });
       reset({ ships: [{ idCuenta: '', nombre: '' }] });
     },
   });

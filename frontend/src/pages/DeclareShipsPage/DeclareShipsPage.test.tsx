@@ -14,10 +14,9 @@ vi.mock('../../features/ships/api', () => ({
 const mockedFetchMyShips = vi.mocked(fetchMyShips);
 const mockedCreateShips = vi.mocked(createShips);
 
-function renderPage() {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+function renderPage(queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: false } },
+})) {
   return render(
     <QueryClientProvider client={queryClient}>
       <DeclareShipsPage />
@@ -69,5 +68,35 @@ describe('DeclareShipsPage', () => {
 
     expect(screen.getByText('Barco Existente')).toBeInTheDocument();
     expect(await screen.findByText('Barco Nuevo')).toBeInTheDocument();
+  });
+
+  it('al declarar un barco, invalida también el listado de jugadores y las listas de pendientes de diseños', async () => {
+    mockedFetchMyShips.mockResolvedValue([]);
+    mockedCreateShips.mockResolvedValue([]);
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+
+    const user = userEvent.setup();
+    renderPage(queryClient);
+
+    await user.type(screen.getByLabelText('ID de cuenta'), 'cuenta-1');
+    await user.type(screen.getByLabelText('Nombre del barco'), 'Barco Nuevo');
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Registramos tu\(s\) barco\(s\)/),
+      ).toBeInTheDocument();
+    });
+
+    const invalidatedKeys = invalidateSpy.mock.calls.map(
+      (call) => call[0]?.queryKey,
+    );
+    expect(invalidatedKeys).toContainEqual(['ships-me']);
+    expect(invalidatedKeys).toContainEqual(['players']);
+    expect(invalidatedKeys).toContainEqual(['design-pending']);
   });
 });

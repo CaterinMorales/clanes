@@ -208,6 +208,8 @@ describe('EventsService', () => {
         {
           id: 'event-1',
           nombre: 'Torneo de verano',
+          fechaInicio: new Date(Date.now() - 60 * 60 * 1000),
+          fechaFin: null,
           designs: [
             { id: 'design-1', nombre: 'Skin dorado' },
             { id: 'design-2', nombre: 'Skin plateado' },
@@ -222,6 +224,102 @@ describe('EventsService', () => {
         orderBy: { fechaInicio: 'desc' },
       });
       expect(result[0].designs).toHaveLength(2);
+    });
+
+    it('calcula estado PROXIMAMENTE si todavía no llegó fechaInicio', async () => {
+      const enUnaHora = new Date(Date.now() + 60 * 60 * 1000);
+      prisma.event.findMany.mockResolvedValue([
+        {
+          id: 'event-1',
+          nombre: 'Evento futuro',
+          fechaInicio: enUnaHora,
+          fechaFin: null,
+          designs: [],
+        },
+      ]);
+
+      const result = await service.findAll();
+
+      expect(result[0].estado).toBe('PROXIMAMENTE');
+    });
+
+    it('calcula estado EN_CURSO si ya empezó y no terminó (o no tiene fechaFin)', async () => {
+      const haceUnaHora = new Date(Date.now() - 60 * 60 * 1000);
+      prisma.event.findMany.mockResolvedValue([
+        {
+          id: 'event-1',
+          nombre: 'Evento en curso',
+          fechaInicio: haceUnaHora,
+          fechaFin: null,
+          designs: [],
+        },
+      ]);
+
+      const result = await service.findAll();
+
+      expect(result[0].estado).toBe('EN_CURSO');
+    });
+
+    it('calcula estado FINALIZADO si ya pasó la fechaFin', async () => {
+      const haceUnaSemana = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const haceUnDia = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      prisma.event.findMany.mockResolvedValue([
+        {
+          id: 'event-1',
+          nombre: 'Evento pasado',
+          fechaInicio: haceUnaSemana,
+          fechaFin: haceUnDia,
+          designs: [],
+        },
+      ]);
+
+      const result = await service.findAll(true);
+
+      expect(result[0].estado).toBe('FINALIZADO');
+    });
+
+    it('sin incluirFinalizados, excluye los eventos FINALIZADO del listado', async () => {
+      const haceUnaSemana = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const haceUnDia = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const enUnaHora = new Date(Date.now() + 60 * 60 * 1000);
+      prisma.event.findMany.mockResolvedValue([
+        {
+          id: 'event-finalizado',
+          nombre: 'Evento pasado',
+          fechaInicio: haceUnaSemana,
+          fechaFin: haceUnDia,
+          designs: [],
+        },
+        {
+          id: 'event-proximo',
+          nombre: 'Evento futuro',
+          fechaInicio: enUnaHora,
+          fechaFin: null,
+          designs: [],
+        },
+      ]);
+
+      const result = await service.findAll();
+
+      expect(result.map((event) => event.id)).toEqual(['event-proximo']);
+    });
+
+    it('con incluirFinalizados=true, incluye también los eventos FINALIZADO', async () => {
+      const haceUnaSemana = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const haceUnDia = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      prisma.event.findMany.mockResolvedValue([
+        {
+          id: 'event-finalizado',
+          nombre: 'Evento pasado',
+          fechaInicio: haceUnaSemana,
+          fechaFin: haceUnDia,
+          designs: [],
+        },
+      ]);
+
+      const result = await service.findAll(true);
+
+      expect(result.map((event) => event.id)).toEqual(['event-finalizado']);
     });
   });
 });

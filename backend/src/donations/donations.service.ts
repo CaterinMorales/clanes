@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -122,7 +123,70 @@ export class DonationsService {
       orderBy: { fecha: 'desc' },
     });
 
-    return donations.map((donation) => ({
+    return donations.map((donation) => this.mapDonation(donation));
+  }
+
+  async findPending() {
+    const donations = await this.prisma.donation.findMany({
+      where: { estado: 'PENDIENTE', evidenciaUrl: { not: null } },
+      include: {
+        user: {
+          select: {
+            ships: {
+              orderBy: { createdAt: 'asc' },
+              take: 1,
+              select: { nombre: true },
+            },
+          },
+        },
+      },
+      orderBy: { fecha: 'desc' },
+    });
+
+    return donations.map((donation) => this.mapDonation(donation));
+  }
+
+  async attachEvidence(id: string, userId: string, evidenciaUrl: string) {
+    const donation = await this.prisma.donation.findUnique({ where: { id } });
+    if (!donation) {
+      throw new NotFoundException('Donación no encontrada.');
+    }
+    if (donation.userId !== userId) {
+      throw new ForbiddenException(
+        'No podés subir evidencia de una donación que no es tuya.',
+      );
+    }
+    if (donation.estado !== 'PENDIENTE') {
+      throw new BadRequestException(
+        'Solo se puede subir evidencia a una donación pendiente.',
+      );
+    }
+    if (donation.evidenciaUrl) {
+      throw new BadRequestException(
+        'Esta donación ya tiene evidencia cargada.',
+      );
+    }
+
+    return this.prisma.donation.update({
+      where: { id },
+      data: { evidenciaUrl },
+    });
+  }
+
+  private mapDonation(donation: {
+    id: string;
+    user: { ships: { nombre: string }[] };
+    monto: unknown;
+    moneda: Moneda;
+    fecha: Date;
+    motivo: string;
+    tipo: DonationType;
+    estado: DonationStatus;
+    evidenciaUrl: string | null;
+    comentarioAdmin: string | null;
+    motivoRechazo: string | null;
+  }) {
+    return {
       id: donation.id,
       barco: donation.user.ships[0]?.nombre ?? '—',
       monto: donation.monto,
@@ -134,11 +198,7 @@ export class DonationsService {
       evidenciaUrl: donation.evidenciaUrl,
       comentarioAdmin: donation.comentarioAdmin,
       motivoRechazo: donation.motivoRechazo,
-    }));
-  }
-
-  findPending() {
-    return this.findAll({ estado: 'PENDIENTE', tipo: 'OPCIONAL' });
+    };
   }
 
   async findMe(userId: string) {

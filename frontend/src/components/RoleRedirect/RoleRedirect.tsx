@@ -19,7 +19,5 @@ export function RoleRedirect() {
     return <Navigate to="/" replace />;
   }
 
-  return (
-    <Navigate to={data.rol === 'ADMIN' ? '/admin/pendientes' : '/barcos'} replace />
-  );
+  return <Navigate to="/inicio" replace />;
 }

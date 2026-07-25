@@ -1,6 +1,7 @@
 import { apiFetch } from '../../lib/api';
 import type {
   CreateDonationRuleResult,
+  DonationRuleSummary,
   NivelCondicion,
 } from '../../types/donationRule';
 import type { Moneda } from '../../types/donation';
@@ -11,6 +12,10 @@ export interface CreateDonationRuleInput {
   motivo: string;
   condicion: NivelCondicion;
   nivel: number;
+}
+
+export function fetchDonationRules() {
+  return apiFetch<DonationRuleSummary[]>('/donation-rules');
 }
 
 export function createDonationRule(data: CreateDonationRuleInput) {

@@ -10,6 +10,8 @@ import { FinesPage } from './pages/FinesPage/FinesPage';
 import { MyDonationsPage } from './pages/MyDonationsPage/MyDonationsPage';
 import { EventsPage } from './pages/EventsPage/EventsPage';
 import { EnemiesPage } from './pages/EnemiesPage/EnemiesPage';
+import { HomePage } from './pages/HomePage/HomePage';
+import { ReturnsPage } from './pages/ReturnsPage/ReturnsPage';
 import { RequireAuth } from './components/RequireAuth/RequireAuth';
 import { AppLayout } from './components/AppLayout/AppLayout';
 
@@ -18,6 +20,16 @@ function App() {
     <Routes>
       <Route path="/" element={<LoginPage />} />
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
+      <Route
+        path="/inicio"
+        element={
+          <RequireAuth>
+            <AppLayout>
+              <HomePage />
+            </AppLayout>
+          </RequireAuth>
+        }
+      />
       <Route
         path="/admin/pendientes"
         element={
@@ -104,6 +116,16 @@ function App() {
           <RequireAuth>
             <AppLayout>
               <EnemiesPage />
+            </AppLayout>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/retornos"
+        element={
+          <RequireAuth>
+            <AppLayout>
+              <ReturnsPage />
             </AppLayout>
           </RequireAuth>
         }

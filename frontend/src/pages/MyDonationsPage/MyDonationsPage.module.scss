@@ -23,3 +23,18 @@
   color: var(--color-text-muted);
   margin-bottom: 1.5rem;
 }
+
+.section {
+  margin-bottom: 2.5rem;
+
+  h2 {
+    font-size: 1.1rem;
+    margin: 0 0 0.5rem;
+  }
+}
+
+.error {
+  color: var(--color-danger);
+  font-size: 0.85rem;
+  margin: 0.5rem 0 0;
+}

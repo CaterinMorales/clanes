@@ -1,12 +1,42 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation } from '@tanstack/react-query';
-import { createDonationRule } from '../../features/donationRules/api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ColumnDef } from '@tanstack/react-table';
+import {
+  createDonationRule,
+  fetchDonationRules,
+} from '../../features/donationRules/api';
+import type { DonationRuleSummary } from '../../types/donationRule';
+import { DataTable } from '../../components/DataTable/DataTable';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
 import styles from './DonationRulesPage.module.scss';
+
+const CONDICION_LABELS: Record<string, string> = {
+  IGUAL: 'Igual a',
+  MAYOR_IGUAL: 'Mayor o igual a',
+  MENOR_IGUAL: 'Menor o igual a',
+};
+
+const rulesColumns: ColumnDef<DonationRuleSummary, unknown>[] = [
+  { accessorKey: 'motivo', header: 'Motivo' },
+  {
+    id: 'condicionNivel',
+    header: 'Condición',
+    cell: ({ row }) =>
+      `${CONDICION_LABELS[row.original.condicion] ?? row.original.condicion} ${row.original.nivel}`,
+  },
+  {
+    id: 'montoMoneda',
+    header: 'Monto',
+    cell: ({ row }) => `${row.original.monto} ${row.original.moneda}`,
+  },
+  { accessorKey: 'donacionesGeneradas', header: 'Generadas' },
+  { accessorKey: 'donacionesAprobadas', header: 'Aprobadas' },
+  { accessorKey: 'donacionesPendientes', header: 'Pendientes' },
+];
 
 const ruleSchema = z.object({
   monto: z.number().positive('El monto debe ser mayor a 0.'),
@@ -20,6 +50,13 @@ type FormValues = z.infer<typeof ruleSchema>;
 
 export function DonationRulesPage() {
   const currentUserQuery = useCurrentUser();
+  const queryClient = useQueryClient();
+
+  const rulesQuery = useQuery({
+    queryKey: ['donation-rules'],
+    queryFn: fetchDonationRules,
+    retry: false,
+  });
 
   const {
     register,
@@ -39,6 +76,8 @@ export function DonationRulesPage() {
 
   const mutation = useMutation({
     mutationFn: createDonationRule,
+    onSuccess: () =>
+      void queryClient.invalidateQueries({ queryKey: ['donation-rules'] }),
   });
 
   const authError =
@@ -159,6 +198,15 @@ export function DonationRulesPage() {
           </p>
         )}
       </form>
+
+      {rulesQuery.data && (
+        <DataTable
+          data={rulesQuery.data}
+          columns={rulesColumns}
+          fileName="reglas-donacion"
+          emptyMessage="Todavía no hay reglas de donación creadas."
+        />
+      )}
     </div>
   );
 }

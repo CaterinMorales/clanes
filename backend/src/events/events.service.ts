@@ -17,6 +17,8 @@ export interface CreateDesignInput {
   imagenUrl?: string;
 }
 
+export type EventEstado = 'PROXIMAMENTE' | 'EN_CURSO' | 'FINALIZADO';
+
 @Injectable()
 export class EventsService {
   constructor(
@@ -72,11 +74,36 @@ export class EventsService {
     return design;
   }
 
-  findAll() {
-    return this.prisma.event.findMany({
+  async findAll(incluirFinalizados = false) {
+    const events = await this.prisma.event.findMany({
       include: { designs: true },
       orderBy: { fechaInicio: 'desc' },
     });
+
+    const eventosConEstado = events.map((event) => ({
+      ...event,
+      estado: this.calcularEstado(event.fechaInicio, event.fechaFin),
+    }));
+
+    if (incluirFinalizados) {
+      return eventosConEstado;
+    }
+
+    return eventosConEstado.filter((event) => event.estado !== 'FINALIZADO');
+  }
+
+  private calcularEstado(
+    fechaInicio: Date,
+    fechaFin: Date | null,
+    ahora: Date = new Date(),
+  ): EventEstado {
+    if (ahora.getTime() < fechaInicio.getTime()) {
+      return 'PROXIMAMENTE';
+    }
+    if (fechaFin && ahora.getTime() > fechaFin.getTime()) {
+      return 'FINALIZADO';
+    }
+    return 'EN_CURSO';
   }
 
   private validateEvent(input: CreateEventInput) {

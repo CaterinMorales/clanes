@@ -7,11 +7,14 @@ export interface Design {
   imagenUrl: string | null;
 }
 
+export type EventEstado = 'PROXIMAMENTE' | 'EN_CURSO' | 'FINALIZADO';
+
 export interface EventRow {
   id: string;
   nombre: string;
   fechaInicio: string;
   fechaFin: string | null;
+  estado: EventEstado;
   designs: Design[];
 }
 
@@ -26,8 +29,10 @@ export interface CreateDesignInput {
   imagen?: File;
 }
 
-export function fetchEvents() {
-  return apiFetch<EventRow[]>('/events');
+export function fetchEvents(incluirFinalizados = false) {
+  return apiFetch<EventRow[]>(
+    `/events${incluirFinalizados ? '?incluirFinalizados=true' : ''}`,
+  );
 }
 
 export function createEvent(data: CreateEventInput) {

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -13,12 +14,29 @@ const eventSchema = z
   .object({
     nombre: z.string().trim().min(1, 'Ingresá el nombre del evento.'),
     fechaInicio: z.string().min(1, 'Ingresá la fecha de inicio.'),
+    horaInicio: z.string().min(1, 'Ingresá la hora de inicio.'),
     fechaFin: z.string(),
+    horaFin: z.string(),
+  })
+  .refine((data) => !data.fechaFin || !!data.horaFin, {
+    message: 'Ingresá también la hora de fin.',
+    path: ['horaFin'],
+  })
+  .refine((data) => !data.horaFin || !!data.fechaFin, {
+    message: 'Ingresá también la fecha de fin.',
+    path: ['fechaFin'],
   })
   .refine(
-    (data) => !data.fechaFin || data.fechaFin >= data.fechaInicio,
+    (data) => {
+      if (!data.fechaFin || !data.horaFin) {
+        return true;
+      }
+      const inicio = `${data.fechaInicio}T${data.horaInicio}:00Z`;
+      const fin = `${data.fechaFin}T${data.horaFin}:00Z`;
+      return fin >= inicio;
+    },
     {
-      message: 'La fecha de fin no puede ser anterior a la de inicio.',
+      message: 'La fecha/hora de fin no puede ser anterior a la de inicio.',
       path: ['fechaFin'],
     },
   );
@@ -28,10 +46,11 @@ type FormValues = z.infer<typeof eventSchema>;
 export function EventsPage() {
   const currentUserQuery = useCurrentUser();
   const queryClient = useQueryClient();
+  const [verFinalizados, setVerFinalizados] = useState(false);
 
   const eventsQuery = useQuery({
-    queryKey: ['events'],
-    queryFn: fetchEvents,
+    queryKey: ['events', { verFinalizados }],
+    queryFn: () => fetchEvents(verFinalizados),
     retry: false,
   });
 
@@ -42,17 +61,26 @@ export function EventsPage() {
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(eventSchema),
-    defaultValues: { nombre: '', fechaInicio: '', fechaFin: '' },
+    defaultValues: {
+      nombre: '',
+      fechaInicio: '',
+      horaInicio: '',
+      fechaFin: '',
+      horaFin: '',
+    },
   });
 
   const mutation = useMutation({
     mutationFn: (values: FormValues) =>
       createEvent({
         nombre: values.nombre,
-        fechaInicio: new Date(`${values.fechaInicio}T00:00:00`).toISOString(),
-        fechaFin: values.fechaFin
-          ? new Date(`${values.fechaFin}T23:59:59`).toISOString()
-          : undefined,
+        fechaInicio: new Date(
+          `${values.fechaInicio}T${values.horaInicio}:00Z`,
+        ).toISOString(),
+        fechaFin:
+          values.fechaFin && values.horaFin
+            ? new Date(`${values.fechaFin}T${values.horaFin}:00Z`).toISOString()
+            : undefined,
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['events'] });
@@ -117,10 +145,28 @@ export function EventsPage() {
             </div>
 
             <div className={styles.field}>
+              <label htmlFor="horaInicio">Hora de inicio (UTC)</label>
+              <input id="horaInicio" type="time" {...register('horaInicio')} />
+              {errors.horaInicio && (
+                <span className={styles.error}>
+                  {errors.horaInicio.message}
+                </span>
+              )}
+            </div>
+
+            <div className={styles.field}>
               <label htmlFor="fechaFin">Fecha de fin (opcional)</label>
               <input id="fechaFin" type="date" {...register('fechaFin')} />
               {errors.fechaFin && (
                 <span className={styles.error}>{errors.fechaFin.message}</span>
+              )}
+            </div>
+
+            <div className={styles.field}>
+              <label htmlFor="horaFin">Hora de fin (UTC, opcional)</label>
+              <input id="horaFin" type="time" {...register('horaFin')} />
+              {errors.horaFin && (
+                <span className={styles.error}>{errors.horaFin.message}</span>
               )}
             </div>
           </div>
@@ -143,9 +189,22 @@ export function EventsPage() {
         </form>
       )}
 
+      <label className={styles.checkboxLabel}>
+        <input
+          type="checkbox"
+          checked={verFinalizados}
+          onChange={(event) => setVerFinalizados(event.target.checked)}
+        />
+        Ver finalizados
+      </label>
+
       <div className={styles.eventsList}>
         {(eventsQuery.data ?? []).length === 0 && (
-          <p className={styles.message}>Todavía no hay eventos creados.</p>
+          <p className={styles.message}>
+            {verFinalizados
+              ? 'Todavía no hay eventos creados.'
+              : 'No hay eventos próximos o en curso. Activá "Ver finalizados" para ver los anteriores.'}
+          </p>
         )}
 
         {(eventsQuery.data ?? []).map((event) => (
