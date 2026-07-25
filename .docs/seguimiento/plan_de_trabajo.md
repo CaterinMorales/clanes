@@ -367,7 +367,7 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 ## Etapa 15 — DataTable con paginación
 
 #### [15.1] Paginación en el componente DataTable compartido
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** `DataTable` (componente estandarizado para toda tabla del sistema, `desiciones.md`) hoy no pagina — cualquier tabla con muchas filas (el caso disparador es "Solicitudes pendientes de aprobación de ingreso", que puede acumularse sin límite) renderiza todas las filas de una. Agregar `getPaginationRowModel` de TanStack Table al componente compartido (controles de página anterior/siguiente + tamaño de página, ej. 20 filas por defecto), beneficiando automáticamente a todas las pantallas que ya usan `DataTable` (jugadores, donaciones, enemigos, historial personal, solicitudes pendientes), no solo a la señalada.
 - **Verificación:** con más de 20 registros en "Solicitudes pendientes de aprobación", la tabla muestra solo la primera página y permite navegar a las siguientes sin romper el buscador global ni el ordenamiento por columna ya existentes.
 - **Prueba unitaria:** no aplica prueba de backend (cambio de UI); test de componente de `DataTable` (Testing Library, patrón ya establecido en `[10.1]`) verificando que con más filas que el tamaño de página, solo se renderiza la cantidad esperada y que el botón "Siguiente" avanza la página.
