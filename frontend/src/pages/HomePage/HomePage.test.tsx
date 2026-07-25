@@ -12,6 +12,7 @@ import {
   fetchClanSettings,
   updateClanSettings,
 } from '../../features/clanSettings/api';
+import { fetchEvents } from '../../features/events/api';
 import type { Announcement } from '../../features/announcements/api';
 import type { ClanSettings } from '../../features/clanSettings/api';
 import type { User } from '../../types/user';
@@ -29,12 +30,16 @@ vi.mock('../../features/clanSettings/api', () => ({
   fetchClanSettings: vi.fn(),
   updateClanSettings: vi.fn(),
 }));
+vi.mock('../../features/events/api', () => ({
+  fetchEvents: vi.fn(),
+}));
 
 const mockedFetchCurrentUser = vi.mocked(fetchCurrentUser);
 const mockedFetchAnnouncements = vi.mocked(fetchAnnouncements);
 const mockedCreateAnnouncement = vi.mocked(createAnnouncement);
 const mockedFetchClanSettings = vi.mocked(fetchClanSettings);
 const mockedUpdateClanSettings = vi.mocked(updateClanSettings);
+const mockedFetchEvents = vi.mocked(fetchEvents);
 
 const admin: User = {
   id: 'user-admin',
@@ -95,6 +100,7 @@ describe('HomePage', () => {
       ...emptySettings,
       discordUrl: 'https://discord.gg/clan',
     });
+    mockedFetchEvents.mockResolvedValue([]);
 
     renderPage();
 
@@ -122,6 +128,7 @@ describe('HomePage', () => {
     mockedFetchAnnouncements.mockResolvedValueOnce([nuevoAnuncio]);
     mockedCreateAnnouncement.mockResolvedValue(nuevoAnuncio);
     mockedFetchClanSettings.mockResolvedValue(emptySettings);
+    mockedFetchEvents.mockResolvedValue([]);
 
     const user = userEvent.setup();
     renderPage();
@@ -147,6 +154,7 @@ describe('HomePage', () => {
     mockedFetchCurrentUser.mockResolvedValue(admin);
     mockedFetchAnnouncements.mockResolvedValue([]);
     mockedFetchClanSettings.mockResolvedValue(emptySettings);
+    mockedFetchEvents.mockResolvedValue([]);
     mockedUpdateClanSettings.mockResolvedValue({
       ...emptySettings,
       discordUrl: 'https://discord.gg/clan',
@@ -165,5 +173,26 @@ describe('HomePage', () => {
     expect(mockedUpdateClanSettings.mock.calls[0][0]).toEqual({
       discordUrl: 'https://discord.gg/clan',
     });
+  });
+
+  it('muestra la cuenta regresiva del próximo evento', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(jugador);
+    mockedFetchAnnouncements.mockResolvedValue([]);
+    mockedFetchClanSettings.mockResolvedValue(emptySettings);
+    mockedFetchEvents.mockResolvedValue([
+      {
+        id: 'event-1',
+        nombre: 'Guerra de clanes',
+        fechaInicio: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        fechaFin: null,
+        designs: [],
+      },
+    ]);
+
+    renderPage();
+
+    expect(await screen.findByText('Próximo evento')).toBeInTheDocument();
+    expect(screen.getByText('Guerra de clanes')).toBeInTheDocument();
+    expect(screen.getByText('Comienza en')).toBeInTheDocument();
   });
 });

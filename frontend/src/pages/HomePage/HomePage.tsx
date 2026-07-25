@@ -11,7 +11,9 @@ import {
   updateClanSettings,
 } from '../../features/clanSettings/api';
 import type { UpdateClanSettingsInput } from '../../features/clanSettings/api';
+import { fetchEvents } from '../../features/events/api';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
+import { EventCountdown } from '../../components/EventCountdown/EventCountdown';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
@@ -43,6 +45,12 @@ export function HomePage() {
   const clanSettingsQuery = useQuery({
     queryKey: ['clan-settings'],
     queryFn: fetchClanSettings,
+    retry: false,
+  });
+
+  const eventsQuery = useQuery({
+    queryKey: ['events'],
+    queryFn: fetchEvents,
     retry: false,
   });
 
@@ -110,6 +118,13 @@ export function HomePage() {
       <header className={styles.header}>
         <h1>Inicio</h1>
       </header>
+
+      {eventsQuery.data && (
+        <section className={styles.section}>
+          <h2>Próximo evento</h2>
+          <EventCountdown events={eventsQuery.data} />
+        </section>
+      )}
 
       <section className={styles.section}>
         <h2>Redes sociales del clan</h2>

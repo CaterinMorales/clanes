@@ -33,9 +33,9 @@ export function EventDesigns({ event, isAdmin }: EventDesignsProps) {
     <div className={styles.eventCard}>
       <h2>{event.nombre}</h2>
       <p className={styles.eventDates}>
-        {new Date(event.fechaInicio).toLocaleDateString('es-AR')}
+        {new Date(event.fechaInicio).toLocaleString('es-AR')}
         {event.fechaFin &&
-          ` — ${new Date(event.fechaFin).toLocaleDateString('es-AR')}`}
+          ` — ${new Date(event.fechaFin).toLocaleString('es-AR')}`}
       </p>
 
       <ul className={styles.designList}>
