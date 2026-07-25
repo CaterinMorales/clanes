@@ -1,0 +1,73 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { DeclareShipsPage } from './DeclareShipsPage';
+import { createShips, fetchMyShips } from '../../features/ships/api';
+import type { MyShip } from '../../types/ship';
+
+vi.mock('../../features/ships/api', () => ({
+  createShips: vi.fn(),
+  fetchMyShips: vi.fn(),
+}));
+
+const mockedFetchMyShips = vi.mocked(fetchMyShips);
+const mockedCreateShips = vi.mocked(createShips);
+
+function renderPage() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <DeclareShipsPage />
+    </QueryClientProvider>,
+  );
+}
+
+describe('DeclareShipsPage', () => {
+  it('tras declarar un barco con éxito, el listado de "Mis barcos" sigue visible (no se reemplaza por completo)', async () => {
+    const barcoExistente: MyShip = {
+      id: 'ship-1',
+      idCuenta: 'cuenta-1',
+      nombreBarco: 'Barco Existente',
+      nivelMapa: 5,
+      fullCanones: false,
+      fullMastiles: false,
+      fullCubiertasOro: false,
+      fullCubiertasPerlas: false,
+    };
+    const barcoNuevo: MyShip = {
+      id: 'ship-2',
+      idCuenta: 'cuenta-2',
+      nombreBarco: 'Barco Nuevo',
+      nivelMapa: 0,
+      fullCanones: false,
+      fullMastiles: false,
+      fullCubiertasOro: false,
+      fullCubiertasPerlas: false,
+    };
+
+    mockedFetchMyShips.mockResolvedValueOnce([barcoExistente]);
+    mockedFetchMyShips.mockResolvedValueOnce([barcoExistente, barcoNuevo]);
+    mockedCreateShips.mockResolvedValue([]);
+
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByText('Barco Existente')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('ID de cuenta'), 'cuenta-2');
+    await user.type(screen.getByLabelText('Nombre del barco'), 'Barco Nuevo');
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Registramos tu\(s\) barco\(s\)/),
+      ).toBeInTheDocument();
+    });
+
+    expect(screen.getByText('Barco Existente')).toBeInTheDocument();
+    expect(await screen.findByText('Barco Nuevo')).toBeInTheDocument();
+  });
+});

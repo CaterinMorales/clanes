@@ -306,7 +306,13 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 - **Verificación:** un jugador con barcos ya declarados entra a "Mis barcos" y los ve listados de inmediato, sin necesidad de recargar ni de volver a declarar; uno sin barcos ve la lista vacía y el formulario de alta debajo.
 - **Prueba unitaria:** `ships.service.spec.ts` — `findMine(userId)` filtra estrictamente por el userId del token.
 
-**Definición de hecho de la etapa:** los barcos tienen la característica "full cubiertas" (oro/perlas) editable solo por admin, y cualquier jugador puede ver de inmediato los barcos que ya declaró.
+#### [11.3] Bug: la lista de "Mis barcos" ya declarados queda oculta justo después de declarar uno nuevo en la misma sesión
+- **Estado:** [x] Completada
+- **Descripción:** `DeclareShipsPage.tsx` (`[11.2]`) tiene un `return` incondicional al inicio del render: `if (mutation.isSuccess) { return <>¡Listo!...</>; }`. Como `mutation.isSuccess` de TanStack Query queda en `true` de forma persistente tras un éxito (no se resetea solo), en cuanto un jugador declara uno o más barcos, la página completa se reemplaza por ese mensaje de éxito y nunca vuelve a mostrar el listado de "Mis barcos" (aunque `['ships-me']` ya se invalidó e internamente trajo los barcos nuevos) — el jugador tiene que recargar la página a mano para verlos. Un admin no lo nota porque normalmente entra a `/barcos` sin acabar de enviar el formulario en esa misma sesión de navegación. Fix: eliminar el `return` incondicional; en su lugar, mostrar un mensaje de éxito transitorio (ej. banner sobre la lista, o inline en el propio formulario) sin ocultar el listado de barcos ya declarados ni el resto de la página — y limpiar el formulario (`reset()` de `react-hook-form`) para que quede listo para declarar otro barco si hace falta, en vez de depender de que el usuario recargue.
+- **Verificación:** un jugador sin barcos declarados entra a "Mis barcos", completa el formulario y confirma — sin recargar la página, ve de inmediato el barco recién creado listado arriba (con sus datos correctos) junto con un mensaje de confirmación, y puede seguir usando la página con normalidad (declarar otro barco si quiere).
+- **Prueba unitaria:** no aplica prueba de backend (bug puramente de UI); test de componente (Testing Library, patrón ya establecido en `[10.1]`) de `DeclareShipsPage` verificando que tras una mutación exitosa el listado de barcos declarados sigue visible en el DOM (no se reemplaza por completo).
+
+**Definición de hecho de la etapa:** los barcos tienen la característica "full cubiertas" (oro/perlas) editable solo por admin, y cualquier jugador puede ver de inmediato los barcos que ya declaró — incluidos los que acaba de declarar en la misma sesión, sin necesidad de recargar la página.
 
 ---
 
@@ -412,6 +418,20 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 
 ---
 
+## Etapa 18 — "Moneda" como selector fijo (ORO / PERLAS) en vez de texto libre
+
+**Origen:** pedido explícito de la usuaria. Hoy el campo "moneda" es texto libre en los 4 formularios que lo usan (solicitar donación, cargar donación como admin, multas, reglas de donación) — el placeholder sugiere "ORO, PERLAS…" pero nada lo obliga, por lo que se puede escribir cualquier cosa (typos, mayúsculas/minúsculas inconsistentes, otros valores), lo que rompe cualquier futuro filtro/agrupación por moneda. Pasa a ser un selector (`<select>`) con exactamente dos opciones fijas: ORO y PERLAS, igual que ya se hace con "Condición de nivel de mapa" en `DonationRulesPage` (`<select>` sobre el enum `NivelCondicion`).
+
+#### [18.1] Modelo `Moneda` (enum) + migración + selector en los 4 formularios que hoy piden moneda como texto libre
+- **Estado:** [ ] Pendiente
+- **Descripción:** en `backend/prisma/schema.prisma`, se agrega `enum Moneda { ORO PERLAS }` (mismo patrón que los enums ya existentes — `DonationType`, `NivelCondicion`, etc.) y se cambia el tipo del campo `moneda` de `String` a `Moneda` tanto en `model Donation` (línea `moneda String`) como en `model DonationRule` (línea `moneda String`) — consultar la skill `prisma-cli`/`prisma-client-api` (`backend/.claude/skills/`, obligatorio por `agents.md` para cualquier cambio de `schema.prisma`) antes de escribir la migración, en particular para el manejo de datos existentes: como ya hay filas reales con texto libre en `moneda` (donaciones/reglas ya creadas en desarrollo/producción), la migración tiene que normalizar los valores existentes a `ORO`/`PERLAS` antes de aplicar el cambio de tipo (revisar con un `SELECT DISTINCT moneda FROM "Donation"` / `"DonationRule"` qué valores hay realmente cargados antes de decidir el mapeo — no asumir que ya están todos en mayúsculas correctas). En el backend, `CreateDonationRequestInput`/`CreateDonationInput`/`CreateFineInput`/`CreateDonationRuleInput` (y sus respectivos DTOs de validación, si los usan) pasan `moneda: string` a `moneda: Moneda`, y las validaciones manuales `if (!input.moneda?.trim())` en `DonationsService`/`FinesService`/`DonationRulesService` (`validateMonto`, ~3 lugares) dejan de tener sentido tal cual (ya no puede venir vacío/inválido si el tipo es el enum) — revisar si conviene reemplazarlas por una validación de pertenencia al enum a nivel de `class-validator` (`@IsEnum(Moneda)`) si los inputs usan DTOs decorados, o dejar que Prisma/TypeScript lo garanticen en compilación si son interfaces planas (usar criterio según el patrón ya existente para `tipo: DonationType`/`condicion: NivelCondicion` en esos mismos servicios). En el frontend, los 4 formularios con `<input id="moneda" placeholder="ORO, PERLAS…" {...register('moneda')} />` (`RequestDonationForm.tsx`, `AdminDonationForm.tsx`, `FinesPage.tsx`, `DonationRulesPage.tsx`) pasan a `<select id="moneda" {...register('moneda')}><option value="ORO">Oro</option><option value="PERLAS">Perlas</option></select>` (mismo patrón ya usado para `condicion` en `DonationRulesPage.tsx:120`), y el esquema Zod correspondiente en cada archivo pasa de `moneda: z.string().trim().min(1, ...)` a `moneda: z.enum(['ORO', 'PERLAS'])`.
+- **Verificación:** en cada uno de los 4 formularios (solicitar donación, cargar donación admin, multa, regla de donación), el campo "Moneda" es un desplegable con exactamente "Oro" y "Perlas" como únicas opciones (sin poder escribir texto libre); al guardar, el valor persistido en la base es exactamente `ORO` o `PERLAS`; los registros de donaciones/reglas ya existentes antes de la migración siguen mostrándose correctamente (sin quedar en un valor inválido o `null`) en las pantallas de listado (`DonationsList`, `MyDonationsPage`, `PendingDonationsReview`, `DonationRulesPage`).
+- **Prueba unitaria:** `donations.service.spec.ts`/`fines.service.spec.ts`/`donation-rules.service.spec.ts` — actualizar los tests existentes que arman inputs con `moneda: 'ORO'`/`'oro'`/valores string sueltos para reflejar el nuevo tipo `Moneda`; si se agrega validación explícita de pertenencia al enum en algún servicio, sumar un test que confirme el rechazo de un valor fuera de `ORO`/`PERLAS`.
+
+**Definición de hecho de la etapa:** en ningún formulario del sistema se puede cargar una moneda distinta de ORO o PERLAS, ni por typo ni por inconsistencia de mayúsculas — el dato queda normalizado en la base para cualquier filtro o reporte futuro que dependa de la moneda.
+
+---
+
 ## Cobertura de funcionalidades
 
 | Funcionalidad (`funcionalidades.md`) | Etapa(s) |
@@ -436,3 +456,4 @@ Etapas agregadas después del cierre de la v1.0 (MVP), a partir de una tanda de 
 | Paginación de tablas (v1.1) | Etapa 15 |
 | Página de inicio: anuncios, redes sociales y cuenta regresiva de eventos (v1.1) | Etapa 16 |
 | Tabla de reglas de donación con estado de pago + evidencia para obligatorias (v1.1) | Etapa 17 |
+| "Moneda" como selector fijo ORO/PERLAS en vez de texto libre (v1.1) | Etapa 18 |
