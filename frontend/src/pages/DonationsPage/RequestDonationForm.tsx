@@ -8,7 +8,7 @@ import styles from './DonationsPage.module.scss';
 
 const requestSchema = z.object({
   monto: z.number().positive('El monto debe ser mayor a 0.'),
-  moneda: z.string().trim().min(1, 'Ingresá la moneda.'),
+  moneda: z.enum(['ORO', 'PERLAS']),
   motivo: z.string().trim().min(1, 'Ingresá el motivo.'),
   evidencia: z
     .custom<FileList>((value) => value instanceof FileList && value.length > 0, {
@@ -26,6 +26,7 @@ export function RequestDonationForm() {
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(requestSchema),
+    defaultValues: { moneda: 'ORO' },
   });
 
   const mutation = useMutation({
@@ -67,11 +68,10 @@ export function RequestDonationForm() {
 
           <div className={styles.field}>
             <label htmlFor="moneda">Moneda</label>
-            <input
-              id="moneda"
-              placeholder="ORO, PERLAS…"
-              {...register('moneda')}
-            />
+            <select id="moneda" {...register('moneda')}>
+              <option value="ORO">Oro</option>
+              <option value="PERLAS">Perlas</option>
+            </select>
             {errors.moneda && (
               <span className={styles.error}>{errors.moneda.message}</span>
             )}

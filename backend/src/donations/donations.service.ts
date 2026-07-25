@@ -4,20 +4,24 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { DonationType, DonationStatus } from '../generated/prisma/enums';
+import {
+  DonationType,
+  DonationStatus,
+  Moneda,
+} from '../generated/prisma/enums';
 import { NotificationsService } from '../notifications/notifications.service';
 
 export interface CreateDonationInput {
   userId: string;
   monto: number;
-  moneda: string;
+  moneda: Moneda;
   motivo: string;
   tipo: DonationType;
 }
 
 export interface CreateDonationRequestInput {
   monto: number;
-  moneda: string;
+  moneda: Moneda;
   motivo: string;
 }
 
@@ -28,6 +32,7 @@ export interface FindDonationsFilters {
 
 const TIPOS_VALIDOS = Object.values(DonationType);
 const ESTADOS_VALIDOS = Object.values(DonationStatus);
+const MONEDAS_VALIDAS = Object.values(Moneda);
 
 @Injectable()
 export class DonationsService {
@@ -56,7 +61,7 @@ export class DonationsService {
       data: {
         userId: input.userId,
         monto: input.monto,
-        moneda: input.moneda.trim(),
+        moneda: input.moneda,
         motivo: input.motivo.trim(),
         tipo: input.tipo,
         estado: 'APROBADA',
@@ -78,7 +83,7 @@ export class DonationsService {
       data: {
         userId,
         monto: input.monto,
-        moneda: input.moneda.trim(),
+        moneda: input.moneda,
         motivo: input.motivo.trim(),
         tipo: 'OPCIONAL',
         estado: 'PENDIENTE',
@@ -206,7 +211,7 @@ export class DonationsService {
 
   private validateMonto(input: {
     monto: number;
-    moneda: string;
+    moneda: Moneda;
     motivo: string;
   }) {
     if (
@@ -216,8 +221,8 @@ export class DonationsService {
     ) {
       throw new BadRequestException('El monto debe ser mayor a 0.');
     }
-    if (!input.moneda?.trim()) {
-      throw new BadRequestException('La moneda es obligatoria.');
+    if (!MONEDAS_VALIDAS.includes(input.moneda)) {
+      throw new BadRequestException('Moneda inválida.');
     }
     if (!input.motivo?.trim()) {
       throw new BadRequestException('El motivo es obligatorio.');

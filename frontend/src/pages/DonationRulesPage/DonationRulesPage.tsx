@@ -10,7 +10,7 @@ import styles from './DonationRulesPage.module.scss';
 
 const ruleSchema = z.object({
   monto: z.number().positive('El monto debe ser mayor a 0.'),
-  moneda: z.string().trim().min(1, 'Ingresá la moneda.'),
+  moneda: z.enum(['ORO', 'PERLAS']),
   motivo: z.string().trim().min(1, 'Ingresá el motivo.'),
   condicion: z.enum(['IGUAL', 'MAYOR_IGUAL', 'MENOR_IGUAL']),
   nivel: z.number().min(0, 'El nivel debe ser 0 o mayor.'),
@@ -30,7 +30,7 @@ export function DonationRulesPage() {
     resolver: zodResolver(ruleSchema),
     defaultValues: {
       monto: 0,
-      moneda: '',
+      moneda: 'ORO',
       motivo: '',
       condicion: 'MAYOR_IGUAL',
       nivel: 0,
@@ -95,11 +95,10 @@ export function DonationRulesPage() {
 
           <div className={styles.field}>
             <label htmlFor="moneda">Moneda</label>
-            <input
-              id="moneda"
-              placeholder="ORO, PERLAS…"
-              {...register('moneda')}
-            />
+            <select id="moneda" {...register('moneda')}>
+              <option value="ORO">Oro</option>
+              <option value="PERLAS">Perlas</option>
+            </select>
             {errors.moneda && (
               <span className={styles.error}>{errors.moneda.message}</span>
             )}

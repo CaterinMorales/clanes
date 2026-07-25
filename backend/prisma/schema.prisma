@@ -42,6 +42,11 @@ enum NivelCondicion {
   MENOR_IGUAL
 }
 
+enum Moneda {
+  ORO
+  PERLAS
+}
+
 model User {
   id            String         @id @default(cuid())
   email         String         @unique
@@ -77,7 +82,7 @@ model Donation {
   userId          String
   user            User           @relation(fields: [userId], references: [id])
   monto           Decimal        @db.Decimal(12, 2)
-  moneda          String
+  moneda          Moneda
   fecha           DateTime       @default(now())
   fechaLimite     DateTime?
   motivo          String
@@ -93,7 +98,7 @@ model Donation {
 model DonationRule {
   id        String         @id @default(cuid())
   monto     Decimal        @db.Decimal(12, 2)
-  moneda    String
+  moneda    Moneda
   motivo    String
   condicion NivelCondicion
   nivel     Int

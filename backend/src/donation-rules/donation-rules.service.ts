@@ -1,17 +1,18 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { NivelCondicion } from '../generated/prisma/enums';
+import { NivelCondicion, Moneda } from '../generated/prisma/enums';
 import { NotificationsService } from '../notifications/notifications.service';
 
 export interface CreateDonationRuleInput {
   monto: number;
-  moneda: string;
+  moneda: Moneda;
   motivo: string;
   condicion: NivelCondicion;
   nivel: number;
 }
 
 const CONDICIONES_VALIDAS = Object.values(NivelCondicion);
+const MONEDAS_VALIDAS = Object.values(Moneda);
 
 @Injectable()
 export class DonationRulesService {
@@ -32,7 +33,7 @@ export class DonationRulesService {
       const rule = await tx.donationRule.create({
         data: {
           monto: input.monto,
-          moneda: input.moneda.trim(),
+          moneda: input.moneda,
           motivo: input.motivo.trim(),
           condicion: input.condicion,
           nivel: input.nivel,
@@ -44,7 +45,7 @@ export class DonationRulesService {
           data: jugadoresQueCumplen.map((userId) => ({
             userId,
             monto: input.monto,
-            moneda: input.moneda.trim(),
+            moneda: input.moneda,
             motivo: input.motivo.trim(),
             tipo: 'OBLIGATORIA' as const,
             estado: 'PENDIENTE' as const,
@@ -123,8 +124,8 @@ export class DonationRulesService {
     ) {
       throw new BadRequestException('El monto debe ser mayor a 0.');
     }
-    if (!input.moneda?.trim()) {
-      throw new BadRequestException('La moneda es obligatoria.');
+    if (!MONEDAS_VALIDAS.includes(input.moneda)) {
+      throw new BadRequestException('Moneda inválida.');
     }
     if (!input.motivo?.trim()) {
       throw new BadRequestException('El motivo es obligatorio.');

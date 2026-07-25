@@ -1,10 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { Moneda } from '../generated/prisma/enums';
+
+const MONEDAS_VALIDAS = Object.values(Moneda);
 
 export interface CreateFineInput {
   monto: number;
-  moneda: string;
+  moneda: Moneda;
   motivo: string;
   fechaLimite: string;
   paraTodos: boolean;
@@ -28,7 +31,7 @@ export class FinesService {
         data: destinatarios.map((userId) => ({
           userId,
           monto: input.monto,
-          moneda: input.moneda.trim(),
+          moneda: input.moneda,
           motivo: input.motivo.trim(),
           tipo: 'MULTA' as const,
           estado: 'PENDIENTE' as const,
@@ -84,8 +87,8 @@ export class FinesService {
     ) {
       throw new BadRequestException('El monto debe ser mayor a 0.');
     }
-    if (!input.moneda?.trim()) {
-      throw new BadRequestException('La moneda es obligatoria.');
+    if (!MONEDAS_VALIDAS.includes(input.moneda)) {
+      throw new BadRequestException('Moneda inválida.');
     }
     if (!input.motivo?.trim()) {
       throw new BadRequestException('El motivo es obligatorio.');

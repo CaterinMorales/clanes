@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
 import { FinesService } from './fines.service';
+import type { CreateFineInput } from './fines.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
@@ -18,7 +19,7 @@ describe('FinesService', () => {
   const fechaFutura = new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString();
   const fechaPasada = new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString();
 
-  const validInput = {
+  const validInput: CreateFineInput = {
     monto: 20,
     moneda: 'ORO',
     motivo: 'Incumplimiento de norma del clan',
@@ -159,9 +160,12 @@ describe('FinesService', () => {
       );
     });
 
-    it('rechaza si la moneda está vacía', async () => {
+    it('rechaza una moneda fuera de ORO/PERLAS', async () => {
       await expect(
-        service.create({ ...validInput, moneda: '  ' }),
+        service.create({
+          ...validInput,
+          moneda: 'DOLARES' as unknown as typeof validInput.moneda,
+        }),
       ).rejects.toThrow(BadRequestException);
     });
 

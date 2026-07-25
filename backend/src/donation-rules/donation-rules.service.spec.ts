@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
 import { DonationRulesService } from './donation-rules.service';
+import type { CreateDonationRuleInput } from './donation-rules.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
@@ -16,11 +17,11 @@ describe('DonationRulesService', () => {
   };
   let notificationsService: { create: jest.Mock; createMany: jest.Mock };
 
-  const validInput = {
+  const validInput: CreateDonationRuleInput = {
     monto: 100,
     moneda: 'ORO',
     motivo: 'Aporte obligatorio de temporada',
-    condicion: 'MAYOR_IGUAL' as const,
+    condicion: 'MAYOR_IGUAL',
     nivel: 20,
   };
 
@@ -185,12 +186,11 @@ describe('DonationRulesService', () => {
     expect(notificationsService.createMany).not.toHaveBeenCalled();
   });
 
-  it('crea la DonationRule con los datos normalizados', async () => {
+  it('crea la DonationRule con el motivo recortado', async () => {
     mockShips();
 
     await service.create({
       ...validInput,
-      moneda: '  ORO  ',
       motivo: '  Aporte obligatorio  ',
     });
 
@@ -212,9 +212,12 @@ describe('DonationRulesService', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('rechaza si la moneda está vacía', async () => {
+  it('rechaza una moneda fuera de ORO/PERLAS', async () => {
     await expect(
-      service.create({ ...validInput, moneda: '  ' }),
+      service.create({
+        ...validInput,
+        moneda: 'DOLARES' as unknown as typeof validInput.moneda,
+      }),
     ).rejects.toThrow(BadRequestException);
   });
 
