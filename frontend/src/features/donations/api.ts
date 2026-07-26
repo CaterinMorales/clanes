@@ -9,7 +9,7 @@ import type {
 } from '../../types/donation';
 
 export interface CreateDonationInput {
-  userId: string;
+  shipId: string;
   monto: number;
   moneda: Moneda;
   motivo: string;

@@ -95,7 +95,7 @@ describe('MyDonationsPage', () => {
     mockedFetchMyDonations.mockResolvedValue([pendienteSinEvidencia]);
     mockedAttachDonationEvidence.mockResolvedValue({
       id: 'don-1',
-      userId: 'user-jugador',
+      shipId: 'ship-1',
       monto: '50',
       moneda: 'ORO',
       fecha: '2026-01-01T00:00:00.000Z',

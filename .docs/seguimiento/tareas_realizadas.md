@@ -1,3 +1,13 @@
+## [2026-07-26] Fix puntual urgente: `AdminDonationForm.tsx` seguía mostrando un solo barco por jugador y enviando `userId` al backend (roto tras `[32.1]`)
+
+- **Reporte de la usuaria:** después de cerrar `[32.1]` (backend migrado a `shipId`), el selector de barcos de `AdminDonationForm.tsx` seguía mostrando solo el último barco registrado de cada jugador — el frontend de esa pantalla es justamente la parte que corresponde a `[32.3]` (todavía no implementada), así que quedó momentáneamente roto: seguía dedupeando por `userId` con un `Map` y enviando `{ userId, ... }` al `POST /donations`, que desde `[32.1]` espera `{ shipId, ... }` — la creación de donaciones desde esta pantalla no funcionaba en absoluto, no solo mostraba mal los barcos.
+- **Fix aplicado de inmediato** (adelanto puntual de la porción de `[32.3]` para este formulario, dado lo urgente): `AdminDonationForm.tsx` lista **todos** los barcos (sin dedupear), usando `barco.id` (shipId) como value y `"Nombre (ID de cuenta)"` como etiqueta para distinguir cuentas de un mismo jugador. `features/donations/api.ts#CreateDonationInput` y `types/donation.ts#Donation` pasan de `userId` a `shipId`.
+- **Test nuevo** `AdminDonationForm.test.tsx` (no existía cobertura previa de este formulario): confirma que se listan los 2 barcos de un mismo jugador (no solo uno) y que se envía el `shipId` del barco elegido, no el `userId`.
+- **Verificado en vivo:** creada una donación real contra el backend apuntando al segundo barco (`chilenita`) del jugador con 2 cuentas, confirmada y borrada al finalizar.
+- Suite completa frontend 77/77 (75 + 2 nuevos), `tsc -b --force` y `npm run build` limpios.
+- **Pendiente:** `FinesPage.tsx` y `ReturnsPage.tsx` tienen el mismo patrón de dedupe por `userId` sin corregir todavía — quedan para `[32.3]` como estaba planeado (no se tocaron en este fix puntual, que se limitó al selector de donaciones reportado).
+- Archivos tocados: `frontend/src/pages/DonationsPage/{AdminDonationForm.tsx,AdminDonationForm.test.tsx (nuevo)}`, `frontend/src/features/donations/api.ts`, `frontend/src/types/donation.ts`, `frontend/src/pages/MyDonationsPage/MyDonationsPage.test.tsx` (ajuste de tipo).
+
 ## [2026-07-26] [32.1] Migrar `Donation` y `Retorno` de `userId` a `shipId`
 
 - **Pedido de la usuaria:** primera sub-tarea de la Etapa 32, tras reportar que no todos los barcos aparecían en el selector de `AdminDonationForm.tsx`. Diagnóstico confirmado con investigación previa: `Donation`/`Retorno` estaban modelados por `userId`, mismo bug de fondo que la Etapa 23 (diseños) pero nunca corregido en donaciones/multas/retornos.
