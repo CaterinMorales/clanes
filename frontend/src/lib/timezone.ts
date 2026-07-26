@@ -76,3 +76,36 @@ export function zonedDateTimeToUtcIso(
   const real = new Date(supuestoUtc.getTime() - offsetMinutos * 60000);
   return real.toISOString();
 }
+
+/**
+ * Conversión inversa a `zonedDateTimeToUtcIso`: dado un instante UTC ya
+ * guardado, devuelve la fecha/hora de pared equivalente en `timeZone`, en el
+ * formato que esperan los inputs `type="date"`/`type="time"`.
+ */
+export function utcIsoToZonedDateTime(
+  isoUtc: string,
+  timeZone: string,
+): { fecha: string; hora: string } {
+  const date = new Date(isoUtc);
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
+  const values: Record<string, string> = {};
+  for (const part of formatter.formatToParts(date)) {
+    if (part.type !== 'literal') {
+      values[part.type] = part.value;
+    }
+  }
+
+  return {
+    fecha: `${values.year}-${values.month}-${values.day}`,
+    hora: `${values.hour}:${values.minute}`,
+  };
+}

@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { EventsPage } from './EventsPage';
 import { fetchCurrentUser } from '../../features/users/api';
-import { createEvent, fetchEvents } from '../../features/events/api';
+import {
+  createEvent,
+  fetchEvents,
+  updateEvent,
+} from '../../features/events/api';
 import type { EventRow } from '../../features/events/api';
 import type { User } from '../../types/user';
 
@@ -14,6 +18,7 @@ vi.mock('../../features/users/api', () => ({
 vi.mock('../../features/events/api', () => ({
   fetchEvents: vi.fn(),
   createEvent: vi.fn(),
+  updateEvent: vi.fn(),
   createDesign: vi.fn(),
   fetchDesignPending: vi.fn(),
   fetchDesignWinners: vi.fn(),
@@ -27,6 +32,7 @@ vi.mock('../../features/events/api', () => ({
 const mockedFetchCurrentUser = vi.mocked(fetchCurrentUser);
 const mockedFetchEvents = vi.mocked(fetchEvents);
 const mockedCreateEvent = vi.mocked(createEvent);
+const mockedUpdateEvent = vi.mocked(updateEvent);
 
 const jugador: User = {
   id: 'user-jugador',
@@ -135,5 +141,90 @@ describe('EventsPage', () => {
     expect(enviado.nombre).toBe('Evento con zona');
     // 10:00 en Colombia (GMT-5) equivale a 15:00 UTC.
     expect(enviado.fechaInicio).toBe('2026-08-01T15:00:00.000Z');
+  });
+
+  it('un jugador no ve ningún botón "Editar evento"', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(jugador);
+    mockedFetchEvents.mockResolvedValue([eventoEnCurso]);
+
+    renderPage();
+
+    await screen.findByText('Guerra en curso');
+    expect(
+      screen.queryByRole('button', { name: 'Editar evento' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('un admin puede editar un evento existente y las fechas se convierten a UTC', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    mockedFetchEvents.mockResolvedValue([eventoEnCurso]);
+    mockedUpdateEvent.mockResolvedValue(eventoEnCurso);
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByText('Guerra en curso');
+    await user.click(screen.getByRole('button', { name: 'Editar evento' }));
+
+    const editForm = screen
+      .getByRole('button', { name: 'Guardar cambios' })
+      .closest('form') as HTMLFormElement;
+    const scoped = within(editForm);
+
+    await user.selectOptions(
+      scoped.getByLabelText('Zona horaria'),
+      'America/Bogota',
+    );
+    const fechaInicioInput = scoped.getByLabelText(
+      'Fecha de inicio',
+    ) as HTMLInputElement;
+    await user.clear(fechaInicioInput);
+    await user.type(fechaInicioInput, '2026-09-01');
+    const horaInicioInput = scoped.getByLabelText(
+      'Hora de inicio',
+    ) as HTMLInputElement;
+    await user.clear(horaInicioInput);
+    await user.type(horaInicioInput, '10:00');
+
+    await user.click(scoped.getByRole('button', { name: 'Guardar cambios' }));
+
+    await waitFor(() => {
+      expect(mockedUpdateEvent).toHaveBeenCalled();
+    });
+    const [id, enviado] = mockedUpdateEvent.mock.calls[0];
+    expect(id).toBe('event-1');
+    // 10:00 en Colombia (GMT-5) equivale a 15:00 UTC.
+    expect(enviado.fechaInicio).toBe('2026-09-01T15:00:00.000Z');
+  });
+
+  it('al cambiar la zona horaria en el formulario de edición, los campos se recalculan desde el UTC original', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    // 2026-01-01T00:00:00.000Z equivale a 2025-12-31 19:00 en Colombia (GMT-5).
+    mockedFetchEvents.mockResolvedValue([eventoEnCurso]);
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByText('Guerra en curso');
+    await user.click(screen.getByRole('button', { name: 'Editar evento' }));
+
+    const editForm = screen
+      .getByRole('button', { name: 'Guardar cambios' })
+      .closest('form') as HTMLFormElement;
+    const scoped = within(editForm);
+
+    await user.selectOptions(
+      scoped.getByLabelText('Zona horaria'),
+      'America/Bogota',
+    );
+
+    await waitFor(() => {
+      expect(
+        (scoped.getByLabelText('Fecha de inicio') as HTMLInputElement).value,
+      ).toBe('2025-12-31');
+      expect(
+        (scoped.getByLabelText('Hora de inicio') as HTMLInputElement).value,
+      ).toBe('19:00');
+    });
   });
 });

@@ -7,7 +7,12 @@ import { NotificationsService } from '../notifications/notifications.service';
 describe('EventsService', () => {
   let service: EventsService;
   let prisma: {
-    event: { create: jest.Mock; findUnique: jest.Mock; findMany: jest.Mock };
+    event: {
+      create: jest.Mock;
+      update: jest.Mock;
+      findUnique: jest.Mock;
+      findMany: jest.Mock;
+    };
     design: { create: jest.Mock };
     user: { findMany: jest.Mock };
   };
@@ -17,6 +22,7 @@ describe('EventsService', () => {
     prisma = {
       event: {
         create: jest.fn(),
+        update: jest.fn(),
         findUnique: jest.fn(),
         findMany: jest.fn(),
       },
@@ -102,6 +108,69 @@ describe('EventsService', () => {
         }),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.event.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('update', () => {
+    const validInput = {
+      nombre: 'Torneo de verano (editado)',
+      fechaInicio: '2026-08-02T00:00:00.000Z',
+      fechaFin: '2026-08-16T00:00:00.000Z',
+    };
+
+    it('actualiza nombre y fechas del evento existente', async () => {
+      prisma.event.findUnique.mockResolvedValue({ id: 'event-1' });
+      prisma.event.update.mockResolvedValue({ id: 'event-1', ...validInput });
+
+      const result = await service.update('event-1', validInput);
+
+      expect(prisma.event.update).toHaveBeenCalledWith({
+        where: { id: 'event-1' },
+        data: {
+          nombre: 'Torneo de verano (editado)',
+          fechaInicio: new Date(validInput.fechaInicio),
+          fechaFin: new Date(validInput.fechaFin),
+        },
+      });
+      expect(result.id).toBe('event-1');
+    });
+
+    it('permite limpiar fechaFin pasando undefined', async () => {
+      prisma.event.findUnique.mockResolvedValue({ id: 'event-1' });
+      prisma.event.update.mockResolvedValue({ id: 'event-1' });
+
+      await service.update('event-1', { ...validInput, fechaFin: undefined });
+
+      expect(prisma.event.update).toHaveBeenCalledWith({
+        where: { id: 'event-1' },
+        data: {
+          nombre: 'Torneo de verano (editado)',
+          fechaInicio: new Date(validInput.fechaInicio),
+          fechaFin: null,
+        },
+      });
+    });
+
+    it('rechaza si el evento no existe', async () => {
+      prisma.event.findUnique.mockResolvedValue(null);
+
+      await expect(service.update('no-existe', validInput)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.event.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si fechaFin queda antes de fechaInicio', async () => {
+      prisma.event.findUnique.mockResolvedValue({ id: 'event-1' });
+
+      await expect(
+        service.update('event-1', {
+          ...validInput,
+          fechaInicio: '2026-08-15T00:00:00.000Z',
+          fechaFin: '2026-08-01T00:00:00.000Z',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.event.update).not.toHaveBeenCalled();
     });
   });
 

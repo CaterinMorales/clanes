@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  Patch,
   Post,
   Query,
   UploadedFile,
@@ -61,5 +62,12 @@ export class EventsController {
   @Get()
   findAll(@Query('incluirFinalizados') incluirFinalizados?: string) {
     return this.eventsService.findAll(incluirFinalizados === 'true');
+  }
+
+  @Patch(':id')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  update(@Param('id') id: string, @Body() body: CreateEventInput) {
+    return this.eventsService.update(id, body);
   }
 }

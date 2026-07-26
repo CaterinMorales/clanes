@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { zonedDateTimeToUtcIso } from './timezone';
+import { utcIsoToZonedDateTime, zonedDateTimeToUtcIso } from './timezone';
 
 describe('zonedDateTimeToUtcIso', () => {
   it('interpreta la fecha/hora tal cual cuando la zona es UTC', () => {
@@ -35,5 +35,26 @@ describe('zonedDateTimeToUtcIso', () => {
       'Europe/Madrid',
     );
     expect(invierno).toBe('2026-01-15T15:00:00.000Z');
+  });
+});
+
+describe('utcIsoToZonedDateTime', () => {
+  it('devuelve la misma fecha/hora cuando la zona es UTC', () => {
+    const result = utcIsoToZonedDateTime('2026-08-01T15:00:00.000Z', 'UTC');
+    expect(result).toEqual({ fecha: '2026-08-01', hora: '15:00' });
+  });
+
+  it('convierte un instante UTC a la hora de pared de Colombia (GMT-5)', () => {
+    const result = utcIsoToZonedDateTime(
+      '2026-08-01T15:00:00.000Z',
+      'America/Bogota',
+    );
+    expect(result).toEqual({ fecha: '2026-08-01', hora: '10:00' });
+  });
+
+  it('es la inversa exacta de zonedDateTimeToUtcIso para el mismo instante en distintas zonas', () => {
+    const iso = zonedDateTimeToUtcIso('2026-08-01', '17:00', 'Europe/Madrid');
+    const result = utcIsoToZonedDateTime(iso, 'Europe/Madrid');
+    expect(result).toEqual({ fecha: '2026-08-01', hora: '17:00' });
   });
 });
