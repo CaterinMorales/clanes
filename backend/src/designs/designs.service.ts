@@ -6,11 +6,11 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface MarkWinnersInput {
-  userIds: string[];
+  shipIds: string[];
 }
 
 export interface SetQueueInput {
-  userIds: string[];
+  shipIds: string[];
 }
 
 export interface ResolveTurnInput {
@@ -22,67 +22,48 @@ export class DesignsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async markWinners(designId: string, input: MarkWinnersInput) {
-    if (!input.userIds || input.userIds.length === 0) {
+    if (!input.shipIds || input.shipIds.length === 0) {
       throw new BadRequestException('Debe indicar al menos un ganador.');
     }
 
     await this.ensureDesignExists(designId);
 
-    const jugadores = await this.prisma.user.findMany({
-      where: { id: { in: input.userIds }, estado: 'APROBADO' },
-      select: { id: true },
-    });
-    if (jugadores.length !== new Set(input.userIds).size) {
-      throw new BadRequestException(
-        'Uno o más jugadores indicados no existen o no están aprobados.',
-      );
-    }
+    const barcos = await this.ensureShipsAprobados(input.shipIds);
 
     await this.prisma.designWinner.createMany({
-      data: jugadores.map((jugador) => ({
+      data: barcos.map((barco) => ({
         designId,
-        userId: jugador.id,
+        shipId: barco.id,
       })),
       skipDuplicates: true,
     });
 
-    return { ganadoresMarcados: jugadores.length };
+    return { ganadoresMarcados: barcos.length };
   }
 
   async findPending(designId: string) {
     await this.ensureDesignExists(designId);
 
-    const [ganadores, ships] = await Promise.all([
+    const [ganadores, barcos] = await Promise.all([
       this.prisma.designWinner.findMany({
         where: { designId },
-        select: { userId: true },
+        select: { shipId: true },
       }),
       this.prisma.ship.findMany({
         where: { user: { estado: 'APROBADO' } },
       }),
     ]);
 
-    const ganadoresIds = new Set(ganadores.map((g) => g.userId));
+    const ganadoresIds = new Set(ganadores.map((g) => g.shipId));
 
-    const maxPorUsuario = new Map<
-      string,
-      { nombreBarco: string; nivelMapa: number }
-    >();
-    for (const ship of ships) {
-      if (ganadoresIds.has(ship.userId)) {
-        continue;
-      }
-      const actual = maxPorUsuario.get(ship.userId);
-      if (!actual || ship.nivelMapa > actual.nivelMapa) {
-        maxPorUsuario.set(ship.userId, {
-          nombreBarco: ship.nombre,
-          nivelMapa: ship.nivelMapa,
-        });
-      }
-    }
-
-    return Array.from(maxPorUsuario.entries())
-      .map(([userId, data]) => ({ userId, ...data }))
+    return barcos
+      .filter((barco) => !ganadoresIds.has(barco.id))
+      .map((barco) => ({
+        shipId: barco.id,
+        userId: barco.userId,
+        nombreBarco: barco.nombre,
+        nivelMapa: barco.nivelMapa,
+      }))
       .sort((a, b) => b.nivelMapa - a.nivelMapa);
   }
 
@@ -91,56 +72,39 @@ export class DesignsService {
 
     const winners = await this.prisma.designWinner.findMany({
       where: { designId },
-      include: {
-        user: {
-          select: {
-            ships: {
-              orderBy: { createdAt: 'asc' },
-              take: 1,
-              select: { nombre: true },
-            },
-          },
-        },
-      },
+      include: { ship: true },
     });
 
     return winners.map((winner) => ({
-      userId: winner.userId,
-      nombreBarco: winner.user.ships[0]?.nombre ?? '—',
+      shipId: winner.shipId,
+      userId: winner.ship.userId,
+      nombreBarco: winner.ship.nombre,
     }));
   }
 
   async setQueue(designId: string, input: SetQueueInput) {
-    if (!input.userIds || input.userIds.length === 0) {
+    if (!input.shipIds || input.shipIds.length === 0) {
       throw new BadRequestException(
-        'Debe indicar al menos un jugador para armar la cola.',
+        'Debe indicar al menos un barco para armar la cola.',
       );
     }
 
     await this.ensureDesignExists(designId);
 
-    const jugadores = await this.prisma.user.findMany({
-      where: { id: { in: input.userIds }, estado: 'APROBADO' },
-      select: { id: true },
-    });
-    if (jugadores.length !== new Set(input.userIds).size) {
-      throw new BadRequestException(
-        'Uno o más jugadores indicados no existen o no están aprobados.',
-      );
-    }
+    await this.ensureShipsAprobados(input.shipIds);
 
     await this.prisma.$transaction([
       this.prisma.designQueueEntry.deleteMany({ where: { designId } }),
       this.prisma.designQueueEntry.createMany({
-        data: input.userIds.map((userId, index) => ({
+        data: input.shipIds.map((shipId, index) => ({
           designId,
-          userId,
+          shipId,
           orden: index,
         })),
       }),
     ]);
 
-    return { enCola: input.userIds.length };
+    return { enCola: input.shipIds.length };
   }
 
   async findQueue(designId: string) {
@@ -150,31 +114,22 @@ export class DesignsService {
       this.prisma.designQueueEntry.findMany({
         where: { designId },
         orderBy: { orden: 'asc' },
-        include: {
-          user: {
-            select: {
-              ships: {
-                orderBy: { createdAt: 'asc' },
-                take: 1,
-                select: { nombre: true },
-              },
-            },
-          },
-        },
+        include: { ship: true },
       }),
       this.prisma.designWinner.findMany({
         where: { designId },
-        select: { userId: true },
+        select: { shipId: true },
       }),
     ]);
 
-    const ganadoresIds = new Set(ganadores.map((g) => g.userId));
+    const ganadoresIds = new Set(ganadores.map((g) => g.shipId));
 
     return entradas
-      .filter((entrada) => !ganadoresIds.has(entrada.userId))
+      .filter((entrada) => !ganadoresIds.has(entrada.shipId))
       .map((entrada) => ({
-        userId: entrada.userId,
-        nombreBarco: entrada.user.ships[0]?.nombre ?? '—',
+        shipId: entrada.shipId,
+        userId: entrada.ship.userId,
+        nombreBarco: entrada.ship.nombre,
       }));
   }
 
@@ -184,6 +139,7 @@ export class DesignsService {
     const primero = await this.prisma.designQueueEntry.findFirst({
       where: { designId },
       orderBy: { orden: 'asc' },
+      include: { ship: true },
     });
     if (!primero) {
       throw new BadRequestException('La cola de este diseño está vacía.');
@@ -192,12 +148,12 @@ export class DesignsService {
     if (input.gano) {
       await this.prisma.$transaction([
         this.prisma.designWinner.createMany({
-          data: [{ designId, userId: primero.userId }],
+          data: [{ designId, shipId: primero.shipId }],
           skipDuplicates: true,
         }),
         this.prisma.designQueueEntry.delete({ where: { id: primero.id } }),
       ]);
-      return { userId: primero.userId, gano: true };
+      return { shipId: primero.shipId, userId: primero.ship.userId, gano: true };
     }
 
     const ultimo = await this.prisma.designQueueEntry.findFirst({
@@ -210,15 +166,27 @@ export class DesignsService {
       data: { orden: (ultimo?.orden ?? primero.orden) + 1 },
     });
 
-    return { userId: primero.userId, gano: false };
+    return { shipId: primero.shipId, userId: primero.ship.userId, gano: false };
   }
 
-  async removeFromQueue(designId: string, userId: string) {
+  async removeFromQueue(designId: string, shipId: string) {
     await this.ensureDesignExists(designId);
 
     await this.prisma.designQueueEntry.deleteMany({
-      where: { designId, userId },
+      where: { designId, shipId },
     });
+  }
+
+  private async ensureShipsAprobados(shipIds: string[]) {
+    const barcos = await this.prisma.ship.findMany({
+      where: { id: { in: shipIds }, user: { estado: 'APROBADO' } },
+    });
+    if (barcos.length !== new Set(shipIds).size) {
+      throw new BadRequestException(
+        'Uno o más barcos indicados no existen o no pertenecen a un jugador aprobado.',
+      );
+    }
+    return barcos;
   }
 
   private async ensureDesignExists(designId: string) {

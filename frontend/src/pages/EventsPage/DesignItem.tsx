@@ -24,10 +24,10 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
   const [showPending, setShowPending] = useState(false);
   const [showWinnersList, setShowWinnersList] = useState(false);
   const [showWinnersForm, setShowWinnersForm] = useState(false);
-  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [selectedShipIds, setSelectedShipIds] = useState<string[]>([]);
   const [showQueue, setShowQueue] = useState(false);
   const [showQueueForm, setShowQueueForm] = useState(false);
-  const [selectedQueueUserIds, setSelectedQueueUserIds] = useState<string[]>(
+  const [selectedQueueShipIds, setSelectedQueueShipIds] = useState<string[]>(
     [],
   );
 
@@ -53,7 +53,7 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
   });
 
   const mutation = useMutation({
-    mutationFn: () => markDesignWinners(design.id, selectedUserIds),
+    mutationFn: () => markDesignWinners(design.id, selectedShipIds),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ['design-pending', design.id],
@@ -61,18 +61,18 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
       void queryClient.invalidateQueries({
         queryKey: ['design-winners', design.id],
       });
-      setSelectedUserIds([]);
+      setSelectedShipIds([]);
       setShowWinnersForm(false);
     },
   });
 
   const setQueueMutation = useMutation({
-    mutationFn: () => setDesignQueue(design.id, selectedQueueUserIds),
+    mutationFn: () => setDesignQueue(design.id, selectedQueueShipIds),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ['design-queue', design.id],
       });
-      setSelectedQueueUserIds([]);
+      setSelectedQueueShipIds([]);
       setShowQueueForm(false);
     },
   });
@@ -95,7 +95,7 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
   });
 
   const removeFromQueueMutation = useMutation({
-    mutationFn: (userId: string) => removeFromDesignQueue(design.id, userId),
+    mutationFn: (shipId: string) => removeFromDesignQueue(design.id, shipId),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: ['design-queue', design.id],
@@ -104,7 +104,7 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
   });
 
   const jugadoresPendientes = (pendingQuery.data ?? []).map(
-    (jugador) => [jugador.userId, jugador.nombreBarco] as const,
+    (jugador) => [jugador.shipId, jugador.nombreBarco] as const,
   );
 
   return (
@@ -159,13 +159,13 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
           {pendingQuery.isLoading && <p className={styles.message}>Cargando…</p>}
           {pendingQuery.data && pendingQuery.data.length === 0 && (
             <p className={styles.message}>
-              No quedan jugadores pendientes de ganar este diseño.
+              No quedan cuentas pendientes de ganar este diseño.
             </p>
           )}
           {pendingQuery.data && pendingQuery.data.length > 0 && (
             <ol>
               {pendingQuery.data.map((jugador) => (
-                <li key={jugador.userId}>
+                <li key={jugador.shipId}>
                   {jugador.nombreBarco} — nivel {jugador.nivelMapa}
                 </li>
               ))}
@@ -187,7 +187,7 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
           {winnersListQuery.data && winnersListQuery.data.length > 0 && (
             <ol>
               {winnersListQuery.data.map((jugador) => (
-                <li key={jugador.userId}>{jugador.nombreBarco}</li>
+                <li key={jugador.shipId}>{jugador.nombreBarco}</li>
               ))}
             </ol>
           )}
@@ -197,16 +197,16 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
       {isAdmin && showWinnersForm && (
         <div className={styles.winnersForm}>
           <div className={styles.playersList}>
-            {jugadoresPendientes.map(([userId, nombreBarco]) => (
-              <label key={userId} className={styles.checkboxLabel}>
+            {jugadoresPendientes.map(([shipId, nombreBarco]) => (
+              <label key={shipId} className={styles.checkboxLabel}>
                 <input
                   type="checkbox"
-                  checked={selectedUserIds.includes(userId)}
+                  checked={selectedShipIds.includes(shipId)}
                   onChange={(event) => {
-                    setSelectedUserIds((prev) =>
+                    setSelectedShipIds((prev) =>
                       event.target.checked
-                        ? [...prev, userId]
-                        : prev.filter((id) => id !== userId),
+                        ? [...prev, shipId]
+                        : prev.filter((id) => id !== shipId),
                     );
                   }}
                 />
@@ -216,7 +216,7 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
           </div>
           <button
             type="button"
-            disabled={mutation.isPending || selectedUserIds.length === 0}
+            disabled={mutation.isPending || selectedShipIds.length === 0}
             onClick={() => mutation.mutate()}
           >
             {mutation.isPending ? 'Marcando…' : 'Confirmar ganadores'}
@@ -240,7 +240,7 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
           {queueQuery.data && queueQuery.data.length > 0 && (
             <ol>
               {queueQuery.data.map((jugador, index) => (
-                <li key={jugador.userId}>
+                <li key={jugador.shipId}>
                   {jugador.nombreBarco}
                   {index === 0 && (
                     <>
@@ -280,12 +280,12 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
                           Quitar de la cola
                         </button>
                       }
-                      title="Quitar jugador de la cola"
+                      title="Quitar cuenta de la cola"
                       description={`¿Seguro que querés sacar a ${jugador.nombreBarco} de la cola de turnos?`}
                       confirmLabel="Quitar"
                       variant="danger"
                       onConfirm={() =>
-                        removeFromQueueMutation.mutate(jugador.userId)
+                        removeFromQueueMutation.mutate(jugador.shipId)
                       }
                     />
                   )}
@@ -313,16 +313,16 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
           {isAdmin && showQueueForm && (
             <div className={styles.winnersForm}>
               <div className={styles.playersList}>
-                {jugadoresPendientes.map(([userId, nombreBarco]) => (
-                  <label key={userId} className={styles.checkboxLabel}>
+                {jugadoresPendientes.map(([shipId, nombreBarco]) => (
+                  <label key={shipId} className={styles.checkboxLabel}>
                     <input
                       type="checkbox"
-                      checked={selectedQueueUserIds.includes(userId)}
+                      checked={selectedQueueShipIds.includes(shipId)}
                       onChange={(event) => {
-                        setSelectedQueueUserIds((prev) =>
+                        setSelectedQueueShipIds((prev) =>
                           event.target.checked
-                            ? [...prev, userId]
-                            : prev.filter((id) => id !== userId),
+                            ? [...prev, shipId]
+                            : prev.filter((id) => id !== shipId),
                         );
                       }}
                     />
@@ -336,7 +336,7 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
                     type="button"
                     disabled={
                       setQueueMutation.isPending ||
-                      selectedQueueUserIds.length === 0
+                      selectedQueueShipIds.length === 0
                     }
                   >
                     {setQueueMutation.isPending ? 'Armando…' : 'Confirmar cola'}
@@ -346,7 +346,7 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
                 description={
                   queueQuery.data && queueQuery.data.length > 0
                     ? 'Ya existe una cola para este diseño — armar una nueva la reemplaza por completo. ¿Continuar?'
-                    : '¿Armar la cola de turnos con los jugadores seleccionados, en el orden en que fueron marcados?'
+                    : '¿Armar la cola de turnos con las cuentas seleccionadas, en el orden en que fueron marcadas?'
                 }
                 onConfirm={() => setQueueMutation.mutate()}
               />

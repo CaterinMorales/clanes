@@ -62,14 +62,14 @@ export class DesignsController {
     return this.designsService.resolveTurn(id, body);
   }
 
-  @Delete(':id/queue/:userId')
+  @Delete(':id/queue/:shipId')
   @HttpCode(204)
   @UseGuards(RolesGuard)
   @Roles(Role.ADMIN)
   removeFromQueue(
     @Param('id') id: string,
-    @Param('userId') userId: string,
+    @Param('shipId') shipId: string,
   ) {
-    return this.designsService.removeFromQueue(id, userId);
+    return this.designsService.removeFromQueue(id, shipId);
   }
 }

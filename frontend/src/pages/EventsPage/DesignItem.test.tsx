@@ -68,8 +68,8 @@ describe('DesignItem — cola de turnos', () => {
 
   it('un admin puede armar una cola seleccionando pendientes', async () => {
     mockedFetchDesignPending.mockResolvedValue([
-      { userId: 'jugador-1', nombreBarco: 'Barco Uno', nivelMapa: 10 },
-      { userId: 'jugador-2', nombreBarco: 'Barco Dos', nivelMapa: 5 },
+      { shipId: 'barco-1', userId: 'jugador-1', nombreBarco: 'Barco Uno', nivelMapa: 10 },
+      { shipId: 'barco-2', userId: 'jugador-2', nombreBarco: 'Barco Dos', nivelMapa: 5 },
     ]);
     mockedFetchDesignQueue.mockResolvedValue([]);
     mockedSetDesignQueue.mockResolvedValue({ enCola: 2 });
@@ -87,17 +87,43 @@ describe('DesignItem — cola de turnos', () => {
 
     await waitFor(() => {
       expect(mockedSetDesignQueue).toHaveBeenCalledWith('design-1', [
-        'jugador-1',
-        'jugador-2',
+        'barco-1',
+        'barco-2',
       ]);
+    });
+  });
+
+  it('un jugador con 2 barcos pendientes muestra 2 filas independientes y se puede seleccionar solo una', async () => {
+    mockedFetchDesignPending.mockResolvedValue([
+      { shipId: 'barco-1', userId: 'jugador-1', nombreBarco: 'Barco Uno', nivelMapa: 10 },
+      { shipId: 'barco-2', userId: 'jugador-1', nombreBarco: 'Barco Dos', nivelMapa: 3 },
+    ]);
+    mockedFetchDesignQueue.mockResolvedValue([]);
+    mockedSetDesignQueue.mockResolvedValue({ enCola: 1 });
+
+    const user = userEvent.setup();
+    renderItem(true);
+
+    await user.click(screen.getByRole('button', { name: 'Ver cola de turnos' }));
+    await user.click(screen.getByRole('button', { name: 'Armar cola' }));
+
+    expect(await screen.findByText('Barco Uno')).toBeInTheDocument();
+    expect(screen.getByText('Barco Dos')).toBeInTheDocument();
+
+    await user.click(screen.getByText('Barco Uno'));
+    await user.click(screen.getByRole('button', { name: 'Confirmar cola' }));
+
+    await waitFor(() => {
+      expect(mockedSetDesignQueue).toHaveBeenCalledWith('design-1', ['barco-1']);
     });
   });
 
   it('al confirmar "Ganó el diseño" llama resolveDesignTurn con gano true e invalida cola y ganadores', async () => {
     mockedFetchDesignQueue.mockResolvedValue([
-      { userId: 'jugador-1', nombreBarco: 'Barco Uno' },
+      { shipId: 'barco-1', userId: 'jugador-1', nombreBarco: 'Barco Uno' },
     ]);
     mockedResolveDesignTurn.mockResolvedValue({
+      shipId: 'barco-1',
       userId: 'jugador-1',
       gano: true,
     });
@@ -115,9 +141,10 @@ describe('DesignItem — cola de turnos', () => {
 
   it('al confirmar "No lo ganó" llama resolveDesignTurn con gano false', async () => {
     mockedFetchDesignQueue.mockResolvedValue([
-      { userId: 'jugador-1', nombreBarco: 'Barco Uno' },
+      { shipId: 'barco-1', userId: 'jugador-1', nombreBarco: 'Barco Uno' },
     ]);
     mockedResolveDesignTurn.mockResolvedValue({
+      shipId: 'barco-1',
       userId: 'jugador-1',
       gano: false,
     });
@@ -137,7 +164,7 @@ describe('DesignItem — cola de turnos', () => {
 
   it('un jugador ve la cola pero no ve controles de armar/resolver/quitar', async () => {
     mockedFetchDesignQueue.mockResolvedValue([
-      { userId: 'jugador-1', nombreBarco: 'Barco Uno' },
+      { shipId: 'barco-1', userId: 'jugador-1', nombreBarco: 'Barco Uno' },
     ]);
 
     const user = userEvent.setup();
