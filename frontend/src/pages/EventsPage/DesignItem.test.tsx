@@ -4,10 +4,14 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DesignItem } from './DesignItem';
 import {
+  createWinClaim,
   fetchDesignPending,
   fetchDesignQueue,
+  fetchWinClaims,
+  joinDesignQueue,
   removeFromDesignQueue,
   resolveDesignTurn,
+  resolveWinClaim,
   setDesignQueue,
 } from '../../features/events/api';
 import type { Design } from '../../features/events/api';
@@ -20,6 +24,11 @@ vi.mock('../../features/events/api', () => ({
   setDesignQueue: vi.fn(),
   resolveDesignTurn: vi.fn(),
   removeFromDesignQueue: vi.fn(),
+  joinDesignQueue: vi.fn(),
+  leaveDesignQueue: vi.fn(),
+  createWinClaim: vi.fn(),
+  fetchWinClaims: vi.fn(),
+  resolveWinClaim: vi.fn(),
 }));
 
 // El flujo de confirmación (Radix AlertDialog) no tiene precedente estable de
@@ -40,6 +49,10 @@ const mockedFetchDesignQueue = vi.mocked(fetchDesignQueue);
 const mockedSetDesignQueue = vi.mocked(setDesignQueue);
 const mockedResolveDesignTurn = vi.mocked(resolveDesignTurn);
 const mockedRemoveFromDesignQueue = vi.mocked(removeFromDesignQueue);
+const mockedJoinDesignQueue = vi.mocked(joinDesignQueue);
+const mockedCreateWinClaim = vi.mocked(createWinClaim);
+const mockedFetchWinClaims = vi.mocked(fetchWinClaims);
+const mockedResolveWinClaim = vi.mocked(resolveWinClaim);
 
 const design: Design = {
   id: 'design-1',
@@ -48,14 +61,14 @@ const design: Design = {
   imagenUrl: null,
 };
 
-function renderItem(isAdmin: boolean) {
+function renderItem(isAdmin: boolean, currentUserId?: string) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
       <ul>
-        <DesignItem design={design} isAdmin={isAdmin} />
+        <DesignItem design={design} isAdmin={isAdmin} currentUserId={currentUserId} />
       </ul>
     </QueryClientProvider>,
   );
@@ -188,5 +201,123 @@ describe('DesignItem — cola de turnos', () => {
     ).not.toBeInTheDocument();
 
     expect(mockedRemoveFromDesignQueue).not.toHaveBeenCalled();
+  });
+
+  it('un jugador ve "Unirme a la cola de turnos" solo en sus propias cuentas pendientes', async () => {
+    mockedFetchDesignPending.mockResolvedValue([
+      { shipId: 'barco-1', userId: 'jugador-1', nombreBarco: 'Barco Propio', nivelMapa: 10 },
+      { shipId: 'barco-2', userId: 'jugador-2', nombreBarco: 'Barco Ajeno', nivelMapa: 8 },
+    ]);
+    mockedJoinDesignQueue.mockResolvedValue(undefined);
+
+    const user = userEvent.setup();
+    renderItem(false, 'jugador-1');
+
+    await user.click(screen.getByRole('button', { name: 'Ver pendientes' }));
+    await screen.findByText(/Barco Propio/);
+
+    const botonesUnirme = screen.getAllByRole('button', {
+      name: 'Unirme a la cola de turnos',
+    });
+    expect(botonesUnirme).toHaveLength(1);
+
+    await user.click(botonesUnirme[0]);
+
+    await waitFor(() => {
+      expect(mockedJoinDesignQueue).toHaveBeenCalledWith('design-1', 'barco-1');
+    });
+  });
+
+  it('un jugador puede reportar que ganó y ve el mensaje de confirmación', async () => {
+    mockedFetchDesignPending.mockResolvedValue([
+      { shipId: 'barco-1', userId: 'jugador-1', nombreBarco: 'Barco Propio', nivelMapa: 10 },
+    ]);
+    mockedCreateWinClaim.mockResolvedValue({ id: 'claim-1', estado: 'PENDIENTE' });
+
+    const user = userEvent.setup();
+    renderItem(false, 'jugador-1');
+
+    await user.click(screen.getByRole('button', { name: 'Ver pendientes' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Reportar que gané' }),
+    );
+
+    await waitFor(() => {
+      expect(mockedCreateWinClaim).toHaveBeenCalledWith('design-1', 'barco-1');
+    });
+    expect(
+      await screen.findByText('Reporte enviado, pendiente de aprobación.'),
+    ).toBeInTheDocument();
+  });
+
+  it('un admin ve la lista de reclamos pendientes y puede aprobar', async () => {
+    mockedFetchWinClaims.mockResolvedValue([
+      { claimId: 'claim-1', shipId: 'barco-1', userId: 'jugador-1', nombreBarco: 'Barco Uno' },
+    ]);
+    mockedResolveWinClaim.mockResolvedValue({ estado: 'APROBADA' });
+
+    const user = userEvent.setup();
+    renderItem(true);
+
+    await user.click(screen.getByRole('button', { name: 'Reclamos pendientes' }));
+    await screen.findByText('Barco Uno');
+
+    await user.click(screen.getByRole('button', { name: 'Aprobar' }));
+
+    await waitFor(() => {
+      expect(mockedResolveWinClaim).toHaveBeenCalledWith('design-1', 'claim-1', {
+        aprobar: true,
+      });
+    });
+  });
+
+  it('un admin puede rechazar un reclamo indicando un motivo', async () => {
+    mockedFetchWinClaims.mockResolvedValue([
+      { claimId: 'claim-1', shipId: 'barco-1', userId: 'jugador-1', nombreBarco: 'Barco Uno' },
+    ]);
+    mockedResolveWinClaim.mockResolvedValue({ estado: 'RECHAZADA' });
+
+    const user = userEvent.setup();
+    renderItem(true);
+
+    await user.click(screen.getByRole('button', { name: 'Reclamos pendientes' }));
+    await screen.findByText('Barco Uno');
+
+    expect(screen.getByRole('button', { name: 'Rechazar' })).toBeDisabled();
+    await user.type(
+      screen.getByPlaceholderText('Motivo de rechazo'),
+      'No hay evidencia',
+    );
+    await user.click(screen.getByRole('button', { name: 'Rechazar' }));
+
+    await waitFor(() => {
+      expect(mockedResolveWinClaim).toHaveBeenCalledWith('design-1', 'claim-1', {
+        aprobar: false,
+        motivoRechazo: 'No hay evidencia',
+      });
+    });
+  });
+
+  it('un jugador no ve la sección de reclamos ni controles sobre cuentas ajenas', async () => {
+    mockedFetchDesignPending.mockResolvedValue([
+      { shipId: 'barco-2', userId: 'jugador-2', nombreBarco: 'Barco Ajeno', nivelMapa: 8 },
+    ]);
+
+    const user = userEvent.setup();
+    renderItem(false, 'jugador-1');
+
+    expect(
+      screen.queryByRole('button', { name: 'Reclamos pendientes' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ver pendientes' }));
+    await screen.findByText(/Barco Ajeno/);
+
+    expect(
+      screen.queryByRole('button', { name: 'Unirme a la cola de turnos' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Reportar que gané' }),
+    ).not.toBeInTheDocument();
   });
 });

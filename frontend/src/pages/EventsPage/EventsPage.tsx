@@ -226,7 +226,12 @@ export function EventsPage() {
         )}
 
         {(eventsQuery.data ?? []).map((event) => (
-          <EventDesigns key={event.id} event={event} isAdmin={isAdmin} />
+          <EventDesigns
+            key={event.id}
+            event={event}
+            isAdmin={isAdmin}
+            currentUserId={currentUserQuery.data?.id}
+          />
         ))}
       </div>
     </div>

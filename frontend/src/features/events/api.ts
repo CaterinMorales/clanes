@@ -125,3 +125,49 @@ export function removeFromDesignQueue(designId: string, shipId: string) {
     method: 'DELETE',
   });
 }
+
+export function joinDesignQueue(designId: string, shipId: string) {
+  return apiFetch<void>(`/designs/${designId}/queue/join`, {
+    method: 'POST',
+    body: JSON.stringify({ shipId }),
+  });
+}
+
+export function leaveDesignQueue(designId: string, shipId: string) {
+  return removeFromDesignQueue(designId, shipId);
+}
+
+export function createWinClaim(designId: string, shipId: string) {
+  return apiFetch<{ id: string; estado: string }>(
+    `/designs/${designId}/winners/claim`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ shipId }),
+    },
+  );
+}
+
+export interface WinClaimRow {
+  claimId: string;
+  shipId: string;
+  userId: string;
+  nombreBarco: string;
+}
+
+export function fetchWinClaims(designId: string) {
+  return apiFetch<WinClaimRow[]>(`/designs/${designId}/winners/claims`);
+}
+
+export function resolveWinClaim(
+  designId: string,
+  claimId: string,
+  input: { aprobar: boolean; motivoRechazo?: string },
+) {
+  return apiFetch<{ estado: string }>(
+    `/designs/${designId}/winners/claims/${claimId}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    },
+  );
+}

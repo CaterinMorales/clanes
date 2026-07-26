@@ -7,19 +7,28 @@ import {
   Param,
   Patch,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { DesignsService } from './designs.service';
 import type {
+  CreateWinClaimInput,
+  JoinQueueInput,
   MarkWinnersInput,
   ResolveTurnInput,
+  ResolveWinClaimInput,
   SetQueueInput,
 } from './designs.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApprovedGuard } from '../auth/guards/approved.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { Role } from '../generated/prisma/client';
+import { Role, User } from '../generated/prisma/client';
+
+interface RequestWithUser extends Request {
+  user: User;
+}
 
 @Controller('designs')
 @UseGuards(JwtAuthGuard, ApprovedGuard)
@@ -62,14 +71,60 @@ export class DesignsController {
     return this.designsService.resolveTurn(id, body);
   }
 
+  @Post(':id/queue/join')
+  joinQueue(
+    @Param('id') id: string,
+    @Req() req: RequestWithUser,
+    @Body() body: JoinQueueInput,
+  ) {
+    return this.designsService.joinQueue(
+      id,
+      { id: req.user.id, rol: req.user.rol },
+      body,
+    );
+  }
+
   @Delete(':id/queue/:shipId')
   @HttpCode(204)
-  @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN)
   removeFromQueue(
     @Param('id') id: string,
     @Param('shipId') shipId: string,
+    @Req() req: RequestWithUser,
   ) {
-    return this.designsService.removeFromQueue(id, shipId);
+    return this.designsService.removeFromQueue(id, shipId, {
+      id: req.user.id,
+      rol: req.user.rol,
+    });
+  }
+
+  @Post(':id/winners/claim')
+  createWinClaim(
+    @Param('id') id: string,
+    @Req() req: RequestWithUser,
+    @Body() body: CreateWinClaimInput,
+  ) {
+    return this.designsService.createWinClaim(
+      id,
+      { id: req.user.id, rol: req.user.rol },
+      body,
+    );
+  }
+
+  @Get(':id/winners/claims')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  findWinClaims(@Param('id') id: string) {
+    return this.designsService.findWinClaims(id);
+  }
+
+  @Patch(':id/winners/claims/:claimId')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  resolveWinClaim(
+    @Param('id') id: string,
+    @Param('claimId') claimId: string,
+    @Body() body: ResolveWinClaimInput,
+  ) {
+    return this.designsService.resolveWinClaim(id, claimId, body);
   }
 }
