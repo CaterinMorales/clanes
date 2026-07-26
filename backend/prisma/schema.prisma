@@ -14,6 +14,7 @@ datasource db {
 }
 
 enum Role {
+  SUPER_ADMIN
   ADMIN
   JUGADOR
 }
@@ -237,4 +238,23 @@ model Notification {
   leida        Boolean          @default(false)
   referenciaId String?
   createdAt    DateTime         @default(now())
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  clave       String           @unique
+  etiqueta    String
+  descripcion String?
+  createdAt   DateTime         @default(now())
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  id           String     @id @default(cuid())
+  role         Role
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id])
+  createdAt    DateTime   @default(now())
+
+  @@unique([role, permissionId])
 }

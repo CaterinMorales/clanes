@@ -25,7 +25,12 @@ export class RolesGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<{ user: User }>();
     const user = request.user;
 
-    if (!user || !requiredRoles.includes(user.rol)) {
+    const isSatisfied =
+      !!user &&
+      (requiredRoles.includes(user.rol) ||
+        (user.rol === Role.SUPER_ADMIN && requiredRoles.includes(Role.ADMIN)));
+
+    if (!isSatisfied) {
       throw new ForbiddenException(
         'No tenés el rol necesario para esta acción.',
       );
