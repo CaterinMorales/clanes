@@ -7,6 +7,7 @@ import { ReturnRowForm } from './ReturnRowForm';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
+import { isAdminOrAbove } from '../../lib/roles';
 import styles from './ReturnsPage.module.scss';
 
 const columns: ColumnDef<ReturnSummaryRow, unknown>[] = [
@@ -33,7 +34,7 @@ export function ReturnsPage() {
     queryKey: ['returns-summary'],
     queryFn: fetchReturnsSummary,
     retry: false,
-    enabled: currentUserQuery.data?.rol === 'ADMIN',
+    enabled: isAdminOrAbove(currentUserQuery.data?.rol),
   });
 
   const authError =
@@ -56,7 +57,7 @@ export function ReturnsPage() {
     );
   }
 
-  if (currentUserQuery.data && currentUserQuery.data.rol !== 'ADMIN') {
+  if (currentUserQuery.data && !isAdminOrAbove(currentUserQuery.data.rol)) {
     return (
       <p className={styles.message}>
         Solo un administrador puede ver y registrar retornos.

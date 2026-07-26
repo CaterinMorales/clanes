@@ -1,3 +1,5 @@
+import type { Role } from './user';
+
 export interface PlayerRow {
   id: string;
   userId: string;
@@ -9,4 +11,5 @@ export interface PlayerRow {
   fullCubiertasOro: boolean;
   fullCubiertasPerlas: boolean;
   estadoUsuario: 'APROBADO' | 'DESACTIVADO';
+  rolUsuario: Role;
 }

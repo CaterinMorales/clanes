@@ -12,6 +12,7 @@ import { EventsPage } from './pages/EventsPage/EventsPage';
 import { EnemiesPage } from './pages/EnemiesPage/EnemiesPage';
 import { HomePage } from './pages/HomePage/HomePage';
 import { ReturnsPage } from './pages/ReturnsPage/ReturnsPage';
+import { PermissionsPage } from './pages/PermissionsPage/PermissionsPage';
 import { RequireAuth } from './components/RequireAuth/RequireAuth';
 import { AppLayout } from './components/AppLayout/AppLayout';
 
@@ -126,6 +127,16 @@ function App() {
           <RequireAuth>
             <AppLayout>
               <ReturnsPage />
+            </AppLayout>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/permisos"
+        element={
+          <RequireAuth>
+            <AppLayout>
+              <PermissionsPage />
             </AppLayout>
           </RequireAuth>
         }

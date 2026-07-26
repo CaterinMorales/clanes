@@ -13,6 +13,7 @@ import { Alert } from '../../components/Alert/Alert';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
+import { isAdminOrAbove } from '../../lib/roles';
 import styles from './DonationRulesPage.module.scss';
 
 const CONDICION_LABELS: Record<string, string> = {
@@ -93,7 +94,7 @@ export function DonationRulesPage() {
     return <p className={styles.message}>Tu sesión expiró, volvé a loguearte.</p>;
   }
 
-  if (forbidden || currentUserQuery.data?.rol !== 'ADMIN') {
+  if (forbidden || !isAdminOrAbove(currentUserQuery.data?.rol)) {
     return (
       <p className={styles.message}>
         Solo un administrador puede configurar reglas de donación.

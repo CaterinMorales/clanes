@@ -1,4 +1,4 @@
-export type Role = 'ADMIN' | 'JUGADOR';
+export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'JUGADOR';
 export type UserStatus = 'PENDIENTE' | 'APROBADO' | 'RECHAZADO' | 'DESACTIVADO';
 
 export interface User {

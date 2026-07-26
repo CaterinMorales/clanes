@@ -6,6 +6,7 @@ import { createEvent, fetchEvents } from '../../features/events/api';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
+import { isAdminOrAbove } from '../../lib/roles';
 import { Alert } from '../../components/Alert/Alert';
 import {
   TIME_ZONE_OPTIONS,
@@ -104,7 +105,7 @@ export function EventsPage() {
     );
   }
 
-  const isAdmin = currentUserQuery.data?.rol === 'ADMIN';
+  const isAdmin = isAdminOrAbove(currentUserQuery.data?.rol);
 
   return (
     <div className={styles.wrapper}>

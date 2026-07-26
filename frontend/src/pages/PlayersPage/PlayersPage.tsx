@@ -1,17 +1,73 @@
+import { useState } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchPlayers, updateShip } from '../../features/players/api';
-import { activateUser, deactivateUser } from '../../features/users/api';
+import {
+  activateUser,
+  deactivateUser,
+  updateUserRole,
+} from '../../features/users/api';
 import type { PlayerRow } from '../../types/player';
+import type { Role } from '../../types/user';
 import { DataTable } from '../../components/DataTable/DataTable';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
+import { Alert } from '../../components/Alert/Alert';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { clearToken } from '../../lib/session';
 import { ApiError } from '../../lib/api';
+import { isAdminOrAbove, isSuperAdmin as isSuperAdminRole } from '../../lib/roles';
 import styles from './PlayersPage.module.scss';
+
+const ROLE_LABELS: Record<Role, string> = {
+  SUPER_ADMIN: 'Super Admin',
+  ADMIN: 'Admin',
+  JUGADOR: 'Jugador',
+};
+
+function RoleCell({
+  userId,
+  rolActual,
+  onConfirm,
+}: {
+  userId: string;
+  rolActual: Role;
+  onConfirm: (userId: string, nuevoRol: Role) => void;
+}) {
+  const [selected, setSelected] = useState<Role>(rolActual);
+  const changed = selected !== rolActual;
+
+  return (
+    <div className={styles.roleCell}>
+      <select
+        value={selected}
+        onChange={(event) => setSelected(event.target.value as Role)}
+      >
+        {(Object.keys(ROLE_LABELS) as Role[]).map((rol) => (
+          <option key={rol} value={rol}>
+            {ROLE_LABELS[rol]}
+          </option>
+        ))}
+      </select>
+      {changed && (
+        <ConfirmDialog
+          trigger={
+            <button type="button" className="btn-primary">
+              Confirmar
+            </button>
+          }
+          title="Cambiar rol"
+          description={`¿Confirmás cambiar el rol de este jugador a "${ROLE_LABELS[selected]}"?`}
+          confirmLabel="Cambiar rol"
+          onConfirm={() => onConfirm(userId, selected)}
+        />
+      )}
+    </div>
+  );
+}
 
 export function PlayersPage() {
   const queryClient = useQueryClient();
+  const [roleError, setRoleError] = useState<string | null>(null);
 
   const currentUserQuery = useCurrentUser();
 
@@ -50,6 +106,22 @@ export function PlayersPage() {
     },
   });
 
+  const updateRoleMutation = useMutation({
+    mutationFn: ({ userId, rol }: { userId: string; rol: Role }) =>
+      updateUserRole(userId, rol),
+    onSuccess: () => {
+      setRoleError(null);
+      void queryClient.invalidateQueries({ queryKey: ['players'] });
+    },
+    onError: (error: unknown) => {
+      setRoleError(
+        error instanceof ApiError
+          ? error.message
+          : 'No se pudo cambiar el rol del jugador.',
+      );
+    },
+  });
+
   const authError =
     currentUserQuery.error instanceof ApiError &&
     currentUserQuery.error.status === 401;
@@ -70,7 +142,8 @@ export function PlayersPage() {
     );
   }
 
-  const isAdmin = currentUserQuery.data?.rol === 'ADMIN';
+  const isAdmin = isAdminOrAbove(currentUserQuery.data?.rol);
+  const isSuperAdmin = isSuperAdminRole(currentUserQuery.data?.rol);
 
   const columns: ColumnDef<PlayerRow, unknown>[] = [
     {
@@ -273,6 +346,23 @@ export function PlayersPage() {
           } as ColumnDef<PlayerRow, unknown>,
         ]
       : []),
+    ...(isSuperAdmin
+      ? [
+          {
+            id: 'rol',
+            header: 'Rol',
+            cell: ({ row }: { row: { original: PlayerRow } }) => (
+              <RoleCell
+                userId={row.original.userId}
+                rolActual={row.original.rolUsuario}
+                onConfirm={(userId, nuevoRol) =>
+                  updateRoleMutation.mutate({ userId, rol: nuevoRol })
+                }
+              />
+            ),
+          } as ColumnDef<PlayerRow, unknown>,
+        ]
+      : []),
   ];
 
   return (
@@ -280,6 +370,8 @@ export function PlayersPage() {
       <header className={styles.header}>
         <h1>Jugadores del clan</h1>
       </header>
+
+      {roleError && <Alert variant="error">{roleError}</Alert>}
 
       {playersQuery.data && (
         <DataTable

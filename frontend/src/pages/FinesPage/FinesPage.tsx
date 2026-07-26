@@ -7,6 +7,7 @@ import { createFine } from '../../features/fines/api';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
+import { isAdminOrAbove } from '../../lib/roles';
 import { Alert } from '../../components/Alert/Alert';
 import styles from './FinesPage.module.scss';
 
@@ -80,7 +81,7 @@ export function FinesPage() {
     return <p className={styles.message}>Tu sesión expiró, volvé a loguearte.</p>;
   }
 
-  if (forbidden || currentUserQuery.data?.rol !== 'ADMIN') {
+  if (forbidden || !isAdminOrAbove(currentUserQuery.data?.rol)) {
     return (
       <p className={styles.message}>Solo un administrador puede aplicar multas.</p>
     );

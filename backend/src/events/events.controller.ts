@@ -18,7 +18,9 @@ import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApprovedGuard } from '../auth/guards/approved.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { PermissionGuard } from '../auth/guards/permission.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequiresPermission } from '../auth/decorators/requires-permission.decorator';
 import { Role } from '../generated/prisma/client';
 
 interface CreateDesignBody {
@@ -34,8 +36,8 @@ export class EventsController {
   ) {}
 
   @Post()
-  @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN)
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('eventos.crear')
   create(@Body() body: CreateEventInput) {
     return this.eventsService.create(body);
   }
@@ -65,8 +67,8 @@ export class EventsController {
   }
 
   @Patch(':id')
-  @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN)
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('eventos.editar')
   update(@Param('id') id: string, @Body() body: CreateEventInput) {
     return this.eventsService.update(id, body);
   }

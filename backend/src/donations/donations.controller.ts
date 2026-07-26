@@ -21,7 +21,9 @@ import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApprovedGuard } from '../auth/guards/approved.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { PermissionGuard } from '../auth/guards/permission.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { RequiresPermission } from '../auth/decorators/requires-permission.decorator';
 import { Role, User } from '../generated/prisma/client';
 import type { Moneda } from '../generated/prisma/enums';
 
@@ -70,15 +72,15 @@ export class DonationsController {
   }
 
   @Patch(':id/approve')
-  @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN)
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('donaciones.aprobar')
   approve(@Param('id') id: string) {
     return this.donationsService.approve(id);
   }
 
   @Patch(':id/reject')
-  @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN)
+  @UseGuards(PermissionGuard)
+  @RequiresPermission('donaciones.rechazar')
   reject(
     @Param('id') id: string,
     @Body('motivoRechazo') motivoRechazo: string,

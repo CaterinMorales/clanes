@@ -1,0 +1,29 @@
+@use '../../styles/mixins';
+
+.wrapper {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+
+  @include mixins.tablet-up {
+    padding: 2.5rem 1.5rem 3rem;
+  }
+}
+
+.header {
+  margin-bottom: 1.5rem;
+
+  h1 {
+    font-size: 1.4rem;
+    margin: 0;
+  }
+}
+
+.subtitle {
+  color: var(--color-text-muted);
+  margin: 0.35rem 0 0;
+}
+
+.message {
+  color: var(--color-text-muted);
+}

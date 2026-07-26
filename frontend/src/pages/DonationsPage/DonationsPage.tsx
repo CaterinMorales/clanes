@@ -1,6 +1,7 @@
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
+import { isAdminOrAbove } from '../../lib/roles';
 import { AdminDonationForm } from './AdminDonationForm';
 import { RequestDonationForm } from './RequestDonationForm';
 import { PendingDonationsReview } from './PendingDonationsReview';
@@ -30,7 +31,7 @@ export function DonationsPage() {
     );
   }
 
-  const isAdmin = currentUserQuery.data?.rol === 'ADMIN';
+  const isAdmin = isAdminOrAbove(currentUserQuery.data?.rol);
 
   return (
     <div className={isAdmin ? styles.wrapperWide : styles.wrapper}>
