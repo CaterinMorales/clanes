@@ -4,6 +4,7 @@ import { createDesign } from '../../features/events/api';
 import type { EventEstado, EventRow } from '../../features/events/api';
 import { ApiError } from '../../lib/api';
 import { DesignItem } from './DesignItem';
+import { EventEditForm } from './EventEditForm';
 import styles from './EventsPage.module.scss';
 
 interface EventDesignsProps {
@@ -21,6 +22,7 @@ export function EventDesigns({ event, isAdmin }: EventDesignsProps) {
   const queryClient = useQueryClient();
   const [nombre, setNombre] = useState('');
   const [imagen, setImagen] = useState<File | null>(null);
+  const [showEditForm, setShowEditForm] = useState(false);
 
   const mutation = useMutation({
     mutationFn: (input: { nombre: string; imagen: File | null }) =>
@@ -44,12 +46,24 @@ export function EventDesigns({ event, isAdmin }: EventDesignsProps) {
         >
           {ESTADO_LABELS[event.estado]}
         </span>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => setShowEditForm((prev) => !prev)}
+          >
+            {showEditForm ? 'Cancelar' : 'Editar evento'}
+          </button>
+        )}
       </div>
       <p className={styles.eventDates}>
         {new Date(event.fechaInicio).toLocaleString('es-AR')}
         {event.fechaFin &&
           ` — ${new Date(event.fechaFin).toLocaleString('es-AR')}`}
       </p>
+
+      {isAdmin && showEditForm && (
+        <EventEditForm event={event} onDone={() => setShowEditForm(false)} />
+      )}
 
       <ul className={styles.designList}>
         {event.designs.length === 0 && (

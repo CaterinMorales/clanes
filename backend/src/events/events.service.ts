@@ -38,6 +38,24 @@ export class EventsService {
     });
   }
 
+  async update(id: string, input: CreateEventInput) {
+    const event = await this.prisma.event.findUnique({ where: { id } });
+    if (!event) {
+      throw new NotFoundException('Evento no encontrado.');
+    }
+
+    const { fechaInicio, fechaFin } = this.validateEvent(input);
+
+    return this.prisma.event.update({
+      where: { id },
+      data: {
+        nombre: input.nombre.trim(),
+        fechaInicio,
+        fechaFin: fechaFin ?? null,
+      },
+    });
+  }
+
   async createDesign(eventId: string, input: CreateDesignInput) {
     if (!input.nombre?.trim()) {
       throw new BadRequestException('El nombre del diseño es obligatorio.');

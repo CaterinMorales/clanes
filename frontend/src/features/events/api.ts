@@ -42,6 +42,13 @@ export function createEvent(data: CreateEventInput) {
   });
 }
 
+export function updateEvent(id: string, data: CreateEventInput) {
+  return apiFetch<EventRow>(`/events/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  });
+}
+
 export function createDesign(eventId: string, data: CreateDesignInput) {
   const formData = new FormData();
   formData.append('nombre', data.nombre);
