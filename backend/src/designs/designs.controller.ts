@@ -8,8 +8,12 @@ import {
   Patch,
   Post,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import type { Request } from 'express';
 import { DesignsService } from './designs.service';
 import type {
@@ -20,6 +24,7 @@ import type {
   ResolveWinClaimInput,
   SetQueueInput,
 } from './designs.service';
+import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApprovedGuard } from '../auth/guards/approved.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -30,10 +35,44 @@ interface RequestWithUser extends Request {
   user: User;
 }
 
+interface UpdateDesignBody {
+  nombre?: string;
+}
+
 @Controller('designs')
 @UseGuards(JwtAuthGuard, ApprovedGuard)
 export class DesignsController {
-  constructor(private readonly designsService: DesignsService) {}
+  constructor(
+    private readonly designsService: DesignsService,
+    private readonly cloudinaryService: CloudinaryService,
+  ) {}
+
+  @Patch(':id')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  @UseInterceptors(FileInterceptor('imagen', { storage: memoryStorage() }))
+  async update(
+    @Param('id') id: string,
+    @Body() body: UpdateDesignBody,
+    @UploadedFile() file?: Express.Multer.File,
+  ) {
+    const imagenUrl = file
+      ? await this.cloudinaryService.uploadImage(file, 'clanes/disenos')
+      : undefined;
+
+    return this.designsService.update(id, {
+      nombre: body.nombre,
+      imagenUrl,
+    });
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  remove(@Param('id') id: string) {
+    return this.designsService.remove(id);
+  }
 
   @Post(':id/winners')
   @UseGuards(RolesGuard)

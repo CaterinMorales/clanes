@@ -10,11 +10,12 @@ import { PrismaService } from '../prisma/prisma.service';
 describe('DesignsService', () => {
   let service: DesignsService;
   let prisma: {
-    design: { findUnique: jest.Mock };
+    design: { findUnique: jest.Mock; update: jest.Mock; delete: jest.Mock };
     designWinner: {
       createMany: jest.Mock;
       findMany: jest.Mock;
       findUnique: jest.Mock;
+      deleteMany: jest.Mock;
     };
     designQueueEntry: {
       deleteMany: jest.Mock;
@@ -31,6 +32,7 @@ describe('DesignsService', () => {
       findUnique: jest.Mock;
       create: jest.Mock;
       update: jest.Mock;
+      deleteMany: jest.Mock;
     };
     ship: { findMany: jest.Mock; findUnique: jest.Mock };
     $transaction: jest.Mock;
@@ -38,11 +40,12 @@ describe('DesignsService', () => {
 
   beforeEach(async () => {
     prisma = {
-      design: { findUnique: jest.fn() },
+      design: { findUnique: jest.fn(), update: jest.fn(), delete: jest.fn() },
       designWinner: {
         createMany: jest.fn(),
         findMany: jest.fn(),
         findUnique: jest.fn(),
+        deleteMany: jest.fn(),
       },
       designQueueEntry: {
         deleteMany: jest.fn(),
@@ -59,6 +62,7 @@ describe('DesignsService', () => {
         findUnique: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        deleteMany: jest.fn(),
       },
       ship: { findMany: jest.fn(), findUnique: jest.fn() },
       $transaction: jest.fn((operations: unknown[]) =>
@@ -652,6 +656,70 @@ describe('DesignsService', () => {
       await expect(
         service.resolveWinClaim('design-1', 'claim-1', { aprobar: true }),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('update', () => {
+    it('actualiza nombre e imagen del diseño', async () => {
+      prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
+      prisma.design.update.mockResolvedValue({
+        id: 'design-1',
+        nombre: 'Nuevo nombre',
+        imagenUrl: 'https://cloudinary.example/nueva.png',
+      });
+
+      const result = await service.update('design-1', {
+        nombre: 'Nuevo nombre',
+        imagenUrl: 'https://cloudinary.example/nueva.png',
+      });
+
+      expect(prisma.design.update).toHaveBeenCalledWith({
+        where: { id: 'design-1' },
+        data: {
+          nombre: 'Nuevo nombre',
+          imagenUrl: 'https://cloudinary.example/nueva.png',
+        },
+      });
+      expect(result.nombre).toBe('Nuevo nombre');
+    });
+
+    it('rechaza si el diseño no existe', async () => {
+      prisma.design.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.update('no-existe', { nombre: 'X' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.design.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('remove', () => {
+    it('borra el diseño y sus filas de DesignWinner/DesignQueueEntry/DesignWinClaim asociadas', async () => {
+      prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
+
+      await service.remove('design-1');
+
+      expect(prisma.designWinner.deleteMany).toHaveBeenCalledWith({
+        where: { designId: 'design-1' },
+      });
+      expect(prisma.designQueueEntry.deleteMany).toHaveBeenCalledWith({
+        where: { designId: 'design-1' },
+      });
+      expect(prisma.designWinClaim.deleteMany).toHaveBeenCalledWith({
+        where: { designId: 'design-1' },
+      });
+      expect(prisma.design.delete).toHaveBeenCalledWith({
+        where: { id: 'design-1' },
+      });
+    });
+
+    it('rechaza si el diseño no existe', async () => {
+      prisma.design.findUnique.mockResolvedValue(null);
+
+      await expect(service.remove('no-existe')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.design.delete).not.toHaveBeenCalled();
     });
   });
 });

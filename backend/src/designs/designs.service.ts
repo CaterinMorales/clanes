@@ -31,6 +31,11 @@ export interface ResolveWinClaimInput {
   motivoRechazo?: string;
 }
 
+export interface UpdateDesignInput {
+  nombre?: string;
+  imagenUrl?: string;
+}
+
 interface Requester {
   id: string;
   rol: string;
@@ -319,6 +324,29 @@ export class DesignsService {
       data: { estado: 'RECHAZADA', motivoRechazo: input.motivoRechazo.trim() },
     });
     return { estado: 'RECHAZADA' as const };
+  }
+
+  async update(designId: string, input: UpdateDesignInput) {
+    await this.ensureDesignExists(designId);
+
+    return this.prisma.design.update({
+      where: { id: designId },
+      data: {
+        nombre: input.nombre?.trim(),
+        imagenUrl: input.imagenUrl,
+      },
+    });
+  }
+
+  async remove(designId: string) {
+    await this.ensureDesignExists(designId);
+
+    await this.prisma.$transaction([
+      this.prisma.designWinner.deleteMany({ where: { designId } }),
+      this.prisma.designQueueEntry.deleteMany({ where: { designId } }),
+      this.prisma.designWinClaim.deleteMany({ where: { designId } }),
+      this.prisma.design.delete({ where: { id: designId } }),
+    ]);
   }
 
   private async ensureOwnsShipOrIsAdmin(shipId: string, requester: Requester) {

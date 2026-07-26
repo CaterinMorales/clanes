@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createWinClaim,
+  deleteDesign,
   fetchDesignPending,
   fetchDesignQueue,
   fetchDesignWinners,
@@ -12,6 +13,7 @@ import {
   resolveDesignTurn,
   resolveWinClaim,
   setDesignQueue,
+  updateDesign,
 } from '../../features/events/api';
 import type { Design } from '../../features/events/api';
 import { ApiError } from '../../lib/api';
@@ -41,6 +43,9 @@ export function DesignItem({ design, isAdmin, currentUserId }: DesignItemProps) 
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>(
     {},
   );
+  const [showEditForm, setShowEditForm] = useState(false);
+  const [editNombre, setEditNombre] = useState(design.nombre);
+  const [editImagen, setEditImagen] = useState<File | null>(null);
 
   const pendingQuery = useQuery({
     queryKey: ['design-pending', design.id],
@@ -163,6 +168,26 @@ export function DesignItem({ design, isAdmin, currentUserId }: DesignItemProps) 
     },
   });
 
+  const updateDesignMutation = useMutation({
+    mutationFn: () =>
+      updateDesign(design.id, {
+        nombre: editNombre,
+        imagen: editImagen ?? undefined,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['events'] });
+      setEditImagen(null);
+      setShowEditForm(false);
+    },
+  });
+
+  const deleteDesignMutation = useMutation({
+    mutationFn: () => deleteDesign(design.id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['events'] });
+    },
+  });
+
   const jugadoresPendientes = (pendingQuery.data ?? []).map(
     (jugador) => [jugador.shipId, jugador.nombreBarco] as const,
   );
@@ -227,8 +252,82 @@ export function DesignItem({ design, isAdmin, currentUserId }: DesignItemProps) 
               {showClaims ? 'Ocultar reclamos' : 'Reclamos pendientes'}
             </button>
           )}
+          {isAdmin && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setShowEditForm((prev) => !prev)}
+            >
+              {showEditForm ? 'Cancelar' : 'Editar diseño'}
+            </button>
+          )}
+          {isAdmin && (
+            <ConfirmDialog
+              trigger={
+                <button
+                  type="button"
+                  className="btn-danger"
+                  disabled={deleteDesignMutation.isPending}
+                >
+                  Eliminar diseño
+                </button>
+              }
+              title="Eliminar diseño"
+              description={`¿Seguro que querés eliminar "${design.nombre}"? También se borran sus ganadores y su cola de turnos, si los tuviera.`}
+              confirmLabel="Eliminar"
+              variant="danger"
+              onConfirm={() => deleteDesignMutation.mutate()}
+            />
+          )}
         </div>
       </div>
+
+      {isAdmin && showEditForm && (
+        <form
+          className={styles.designForm}
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (editNombre.trim()) {
+              updateDesignMutation.mutate();
+            }
+          }}
+        >
+          <input
+            type="text"
+            placeholder="Nombre del diseño…"
+            value={editNombre}
+            onChange={(event) => setEditNombre(event.target.value)}
+          />
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(event) =>
+              setEditImagen(event.target.files?.[0] ?? null)
+            }
+          />
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={updateDesignMutation.isPending || !editNombre.trim()}
+          >
+            {updateDesignMutation.isPending ? 'Guardando…' : 'Guardar cambios'}
+          </button>
+          {updateDesignMutation.isError && (
+            <Alert variant="error">
+              {updateDesignMutation.error instanceof ApiError
+                ? updateDesignMutation.error.message
+                : 'No se pudo editar el diseño.'}
+            </Alert>
+          )}
+        </form>
+      )}
+      {deleteDesignMutation.isError && (
+        <Alert variant="error">
+          {deleteDesignMutation.error instanceof ApiError
+            ? deleteDesignMutation.error.message
+            : 'No se pudo eliminar el diseño.'}
+        </Alert>
+      )}
 
       {showPending && (
         <div className={styles.pendingList}>

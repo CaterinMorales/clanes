@@ -62,6 +62,30 @@ export function createDesign(eventId: string, data: CreateDesignInput) {
   });
 }
 
+export interface UpdateDesignInput {
+  nombre: string;
+  imagen?: File;
+}
+
+export function updateDesign(id: string, data: UpdateDesignInput) {
+  const formData = new FormData();
+  formData.append('nombre', data.nombre);
+  if (data.imagen) {
+    formData.append('imagen', data.imagen);
+  }
+
+  return apiFetch<Design>(`/designs/${id}`, {
+    method: 'PATCH',
+    body: formData,
+  });
+}
+
+export function deleteDesign(id: string) {
+  return apiFetch<void>(`/designs/${id}`, {
+    method: 'DELETE',
+  });
+}
+
 export interface PendingPlayer {
   shipId: string;
   userId: string;

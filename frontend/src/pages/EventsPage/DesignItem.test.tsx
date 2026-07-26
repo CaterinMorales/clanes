@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DesignItem } from './DesignItem';
 import {
   createWinClaim,
+  deleteDesign,
   fetchDesignPending,
   fetchDesignQueue,
   fetchWinClaims,
@@ -13,6 +14,7 @@ import {
   resolveDesignTurn,
   resolveWinClaim,
   setDesignQueue,
+  updateDesign,
 } from '../../features/events/api';
 import type { Design } from '../../features/events/api';
 
@@ -29,6 +31,8 @@ vi.mock('../../features/events/api', () => ({
   createWinClaim: vi.fn(),
   fetchWinClaims: vi.fn(),
   resolveWinClaim: vi.fn(),
+  updateDesign: vi.fn(),
+  deleteDesign: vi.fn(),
 }));
 
 // El flujo de confirmación (Radix AlertDialog) no tiene precedente estable de
@@ -53,6 +57,8 @@ const mockedJoinDesignQueue = vi.mocked(joinDesignQueue);
 const mockedCreateWinClaim = vi.mocked(createWinClaim);
 const mockedFetchWinClaims = vi.mocked(fetchWinClaims);
 const mockedResolveWinClaim = vi.mocked(resolveWinClaim);
+const mockedUpdateDesign = vi.mocked(updateDesign);
+const mockedDeleteDesign = vi.mocked(deleteDesign);
 
 const design: Design = {
   id: 'design-1',
@@ -318,6 +324,50 @@ describe('DesignItem — cola de turnos', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Reportar que gané' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('un admin puede editar el nombre de un diseño', async () => {
+    mockedUpdateDesign.mockResolvedValue({ ...design, nombre: 'Diseño azul' });
+
+    const user = userEvent.setup();
+    renderItem(true);
+
+    await user.click(screen.getByRole('button', { name: 'Editar diseño' }));
+    const nombreInput = screen.getByDisplayValue('Diseño rojo');
+    await user.clear(nombreInput);
+    await user.type(nombreInput, 'Diseño azul');
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    await waitFor(() => {
+      expect(mockedUpdateDesign).toHaveBeenCalledWith('design-1', {
+        nombre: 'Diseño azul',
+        imagen: undefined,
+      });
+    });
+  });
+
+  it('un admin puede eliminar un diseño confirmando el diálogo', async () => {
+    mockedDeleteDesign.mockResolvedValue(undefined);
+
+    const user = userEvent.setup();
+    renderItem(true);
+
+    await user.click(screen.getByRole('button', { name: 'Eliminar diseño' }));
+
+    await waitFor(() => {
+      expect(mockedDeleteDesign).toHaveBeenCalledWith('design-1');
+    });
+  });
+
+  it('un jugador no ve los botones de editar/eliminar diseño', async () => {
+    renderItem(false);
+
+    expect(
+      screen.queryByRole('button', { name: 'Editar diseño' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Eliminar diseño' }),
     ).not.toBeInTheDocument();
   });
 });
