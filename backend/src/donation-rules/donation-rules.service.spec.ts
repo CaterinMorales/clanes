@@ -58,12 +58,14 @@ describe('DonationRulesService', () => {
 
   // Dataset mixto: jugador-1 tiene 2 barcos (niveles 10 y 25 → se evalúa por
   // el más alto, 25), jugador-2 un solo barco de nivel 20, jugador-3 nivel 15.
+  // La donación generada hoy (pendiente [32.2]) se le imputa al barco más
+  // antiguo del jugador — para jugador-1 es "ship-1a" (aparece primero).
   function mockShips() {
     prisma.ship.findMany.mockResolvedValue([
-      { userId: 'jugador-1', nivelMapa: 10 },
-      { userId: 'jugador-1', nivelMapa: 25 },
-      { userId: 'jugador-2', nivelMapa: 20 },
-      { userId: 'jugador-3', nivelMapa: 15 },
+      { id: 'ship-1a', userId: 'jugador-1', nivelMapa: 10 },
+      { id: 'ship-1b', userId: 'jugador-1', nivelMapa: 25 },
+      { id: 'ship-2', userId: 'jugador-2', nivelMapa: 20 },
+      { id: 'ship-3', userId: 'jugador-3', nivelMapa: 15 },
     ]);
   }
 
@@ -78,8 +80,8 @@ describe('DonationRulesService', () => {
 
     expect(tx.donation.createMany).toHaveBeenCalledWith({
       data: [
-        expect.objectContaining({ userId: 'jugador-1' }),
-        expect.objectContaining({ userId: 'jugador-2' }),
+        expect.objectContaining({ shipId: 'ship-1a' }),
+        expect.objectContaining({ shipId: 'ship-2' }),
       ],
     });
   });
@@ -95,8 +97,8 @@ describe('DonationRulesService', () => {
 
     expect(tx.donation.createMany).toHaveBeenCalledWith({
       data: [
-        expect.objectContaining({ userId: 'jugador-2' }),
-        expect.objectContaining({ userId: 'jugador-3' }),
+        expect.objectContaining({ shipId: 'ship-2' }),
+        expect.objectContaining({ shipId: 'ship-3' }),
       ],
     });
   });
@@ -107,7 +109,7 @@ describe('DonationRulesService', () => {
     await service.create({ ...validInput, condicion: 'IGUAL', nivel: 15 });
 
     expect(tx.donation.createMany).toHaveBeenCalledWith({
-      data: [expect.objectContaining({ userId: 'jugador-3' })],
+      data: [expect.objectContaining({ shipId: 'ship-3' })],
     });
   });
 
@@ -118,7 +120,7 @@ describe('DonationRulesService', () => {
     // con IGUAL a 10 no (se evalúa por el máximo, no por cualquiera).
     await service.create({ ...validInput, condicion: 'IGUAL', nivel: 25 });
     expect(tx.donation.createMany).toHaveBeenCalledWith({
-      data: [expect.objectContaining({ userId: 'jugador-1' })],
+      data: [expect.objectContaining({ shipId: 'ship-1a' })],
     });
   });
 
@@ -134,7 +136,7 @@ describe('DonationRulesService', () => {
     expect(tx.donation.createMany).toHaveBeenCalledWith({
       data: [
         {
-          userId: 'jugador-1',
+          shipId: 'ship-1a',
           monto: 100,
           moneda: 'ORO',
           motivo: 'Aporte obligatorio de temporada',
@@ -143,7 +145,7 @@ describe('DonationRulesService', () => {
           donationRuleId: 'rule-1',
         },
         {
-          userId: 'jugador-2',
+          shipId: 'ship-2',
           monto: 100,
           moneda: 'ORO',
           motivo: 'Aporte obligatorio de temporada',

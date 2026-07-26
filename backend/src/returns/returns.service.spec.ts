@@ -8,6 +8,7 @@ describe('ReturnsService', () => {
   let service: ReturnsService;
   let prisma: {
     user: { findUnique: jest.Mock; findMany: jest.Mock };
+    ship: { findUnique: jest.Mock };
     retorno: { create: jest.Mock; groupBy: jest.Mock };
     donation: { groupBy: jest.Mock };
   };
@@ -15,6 +16,7 @@ describe('ReturnsService', () => {
   beforeEach(async () => {
     prisma = {
       user: { findUnique: jest.fn(), findMany: jest.fn() },
+      ship: { findUnique: jest.fn() },
       retorno: { create: jest.fn(), groupBy: jest.fn() },
       donation: { groupBy: jest.fn() },
     };
@@ -28,13 +30,13 @@ describe('ReturnsService', () => {
 
   describe('create', () => {
     const validInput: CreateReturnInput = {
-      userId: 'user-1',
+      shipId: 'ship-1',
       monto: 40,
       moneda: 'ORO',
     };
 
     it('crea el retorno con los datos indicados', async () => {
-      prisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+      prisma.ship.findUnique.mockResolvedValue({ id: 'ship-1' });
       prisma.retorno.create.mockResolvedValue({
         id: 'retorno-1',
         ...validInput,
@@ -43,14 +45,14 @@ describe('ReturnsService', () => {
       const result = await service.create(validInput);
 
       expect(prisma.retorno.create).toHaveBeenCalledWith({
-        data: { userId: 'user-1', monto: 40, moneda: 'ORO' },
+        data: { shipId: 'ship-1', monto: 40, moneda: 'ORO' },
       });
       expect(result.id).toBe('retorno-1');
     });
 
-    it('rechaza si falta el userId', async () => {
+    it('rechaza si falta el shipId', async () => {
       await expect(
-        service.create({ ...validInput, userId: '' }),
+        service.create({ ...validInput, shipId: '' }),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.retorno.create).not.toHaveBeenCalled();
     });
@@ -71,8 +73,8 @@ describe('ReturnsService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('rechaza si el jugador destinatario no existe', async () => {
-      prisma.user.findUnique.mockResolvedValue(null);
+    it('rechaza si el barco destinatario no existe', async () => {
+      prisma.ship.findUnique.mockResolvedValue(null);
 
       await expect(service.create(validInput)).rejects.toThrow(
         NotFoundException,
@@ -92,28 +94,28 @@ describe('ReturnsService', () => {
       expect(result).toEqual([]);
     });
 
-    it('calcula donado/retornado por moneda para cada jugador', async () => {
+    it('calcula donado/retornado por moneda para cada jugador, sumando todos sus barcos', async () => {
       prisma.user.findMany.mockResolvedValue([
-        { id: 'user-1', ships: [{ nombre: 'El Halcón' }] },
-        { id: 'user-2', ships: [{ nombre: 'La Perla Negra' }] },
+        { id: 'user-1', ships: [{ id: 'ship-1', nombre: 'El Halcón' }] },
+        { id: 'user-2', ships: [{ id: 'ship-2', nombre: 'La Perla Negra' }] },
       ]);
       prisma.donation.groupBy.mockResolvedValue([
-        { userId: 'user-1', moneda: 'ORO', _sum: { monto: 80 } },
-        { userId: 'user-1', moneda: 'PERLAS', _sum: { monto: 20 } },
+        { shipId: 'ship-1', moneda: 'ORO', _sum: { monto: 80 } },
+        { shipId: 'ship-1', moneda: 'PERLAS', _sum: { monto: 20 } },
       ]);
       prisma.retorno.groupBy.mockResolvedValue([
-        { userId: 'user-1', moneda: 'ORO', _sum: { monto: 40 } },
+        { shipId: 'ship-1', moneda: 'ORO', _sum: { monto: 40 } },
       ]);
 
       const result = await service.findSummary();
 
       expect(prisma.donation.groupBy).toHaveBeenCalledWith({
-        by: ['userId', 'moneda'],
+        by: ['shipId', 'moneda'],
         where: { estado: 'APROBADA' },
         _sum: { monto: true },
       });
       expect(prisma.retorno.groupBy).toHaveBeenCalledWith({
-        by: ['userId', 'moneda'],
+        by: ['shipId', 'moneda'],
         _sum: { monto: true },
       });
       expect(result).toEqual([
@@ -142,19 +144,50 @@ describe('ReturnsService', () => {
 
     it('calcula el restante como donado menos retornado, por moneda', async () => {
       prisma.user.findMany.mockResolvedValue([
-        { id: 'user-1', ships: [{ nombre: 'El Halcón' }] },
+        { id: 'user-1', ships: [{ id: 'ship-1', nombre: 'El Halcón' }] },
       ]);
       prisma.donation.groupBy.mockResolvedValue([
-        { userId: 'user-1', moneda: 'ORO', _sum: { monto: 100 } },
+        { shipId: 'ship-1', moneda: 'ORO', _sum: { monto: 100 } },
       ]);
       prisma.retorno.groupBy.mockResolvedValue([
-        { userId: 'user-1', moneda: 'ORO', _sum: { monto: 30 } },
+        { shipId: 'ship-1', moneda: 'ORO', _sum: { monto: 30 } },
       ]);
 
       const result = await service.findSummary();
 
       expect(result[0].restanteOro).toBe(70);
       expect(result[0].restantePerlas).toBe(0);
+    });
+
+    it('suma el donado/retornado de dos barcos distintos del mismo jugador en un solo total', async () => {
+      prisma.user.findMany.mockResolvedValue([
+        {
+          id: 'user-1',
+          ships: [
+            { id: 'ship-1', nombre: 'El Halcón' },
+            { id: 'ship-2', nombre: 'La Perla Negra' },
+          ],
+        },
+      ]);
+      prisma.donation.groupBy.mockResolvedValue([
+        { shipId: 'ship-1', moneda: 'ORO', _sum: { monto: 50 } },
+        { shipId: 'ship-2', moneda: 'ORO', _sum: { monto: 30 } },
+      ]);
+      prisma.retorno.groupBy.mockResolvedValue([
+        { shipId: 'ship-2', moneda: 'ORO', _sum: { monto: 10 } },
+      ]);
+
+      const result = await service.findSummary();
+
+      expect(result).toEqual([
+        expect.objectContaining({
+          userId: 'user-1',
+          barco: 'El Halcón',
+          donadoOro: 80,
+          retornadoOro: 10,
+          restanteOro: 70,
+        }),
+      ]);
     });
   });
 });

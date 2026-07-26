@@ -7,7 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { Moneda } from '../generated/prisma/enums';
 
 export interface CreateReturnInput {
-  userId: string;
+  shipId: string;
   monto: number;
   moneda: Moneda;
 }
@@ -21,22 +21,27 @@ export class ReturnsService {
   async create(input: CreateReturnInput) {
     this.validate(input);
 
-    const user = await this.prisma.user.findUnique({
-      where: { id: input.userId },
+    const ship = await this.prisma.ship.findUnique({
+      where: { id: input.shipId },
     });
-    if (!user) {
-      throw new NotFoundException('Jugador no encontrado.');
+    if (!ship) {
+      throw new NotFoundException('Barco no encontrado.');
     }
 
     return this.prisma.retorno.create({
       data: {
-        userId: input.userId,
+        shipId: input.shipId,
         monto: input.monto,
         moneda: input.moneda,
       },
     });
   }
 
+  /**
+   * Resumen por jugador (no todavía por barco individual — eso es [32.2]):
+   * suma el donado/retornado de todos los barcos de cada jugador, mostrando
+   * el nombre de su barco más antiguo como etiqueta.
+   */
   async findSummary() {
     const users = await this.prisma.user.findMany({
       where: { estado: 'APROBADO', ships: { some: {} } },
@@ -45,37 +50,38 @@ export class ReturnsService {
         id: true,
         ships: {
           orderBy: { createdAt: 'asc' },
-          take: 1,
-          select: { nombre: true },
+          select: { id: true, nombre: true },
         },
       },
     });
 
     const [donaciones, retornos] = await Promise.all([
       this.prisma.donation.groupBy({
-        by: ['userId', 'moneda'],
+        by: ['shipId', 'moneda'],
         where: { estado: 'APROBADA' },
         _sum: { monto: true },
       }),
       this.prisma.retorno.groupBy({
-        by: ['userId', 'moneda'],
+        by: ['shipId', 'moneda'],
         _sum: { monto: true },
       }),
     ]);
 
     const sumaPara = (
-      rows: { userId: string; moneda: Moneda; _sum: { monto: unknown } }[],
-      userId: string,
+      rows: { shipId: string; moneda: Moneda; _sum: { monto: unknown } }[],
+      shipIds: string[],
       moneda: Moneda,
     ) =>
-      rows.find((row) => row.userId === userId && row.moneda === moneda)?._sum
-        .monto ?? 0;
+      rows
+        .filter((row) => shipIds.includes(row.shipId) && row.moneda === moneda)
+        .reduce((total, row) => total + Number(row._sum.monto ?? 0), 0);
 
     return users.map((user) => {
-      const donadoOro = sumaPara(donaciones, user.id, 'ORO');
-      const donadoPerlas = sumaPara(donaciones, user.id, 'PERLAS');
-      const retornadoOro = sumaPara(retornos, user.id, 'ORO');
-      const retornadoPerlas = sumaPara(retornos, user.id, 'PERLAS');
+      const shipIds = user.ships.map((ship) => ship.id);
+      const donadoOro = sumaPara(donaciones, shipIds, 'ORO');
+      const donadoPerlas = sumaPara(donaciones, shipIds, 'PERLAS');
+      const retornadoOro = sumaPara(retornos, shipIds, 'ORO');
+      const retornadoPerlas = sumaPara(retornos, shipIds, 'PERLAS');
 
       return {
         userId: user.id,
@@ -84,15 +90,15 @@ export class ReturnsService {
         donadoPerlas,
         retornadoOro,
         retornadoPerlas,
-        restanteOro: Number(donadoOro) - Number(retornadoOro),
-        restantePerlas: Number(donadoPerlas) - Number(retornadoPerlas),
+        restanteOro: donadoOro - retornadoOro,
+        restantePerlas: donadoPerlas - retornadoPerlas,
       };
     });
   }
 
   private validate(input: CreateReturnInput) {
-    if (!input.userId) {
-      throw new BadRequestException('Falta el jugador destinatario.');
+    if (!input.shipId) {
+      throw new BadRequestException('Falta el barco destinatario.');
     }
     if (
       typeof input.monto !== 'number' ||
