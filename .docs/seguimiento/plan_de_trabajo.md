@@ -693,13 +693,13 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 **Origen:** mejora agregada a `.docs/proximas-mejoras.md`, para completar el rediseño visual (Etapa 25) más allá de paleta/botones/alertas — hoy el sitio usa el favicon por defecto de Vite y no tiene ningún logo, solo el texto "Clanes".
 
 #### [30.1] Favicon con temática pirata
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** diseñar un favicon simple (SVG, sin depender de un ícono de terceros) con motivo pirata coherente con la paleta ya definida (ej. una calavera/timón/ancla estilizada en `--color-accent` sobre `--color-bg`), reemplazando `frontend/public/favicon.svg` (o el que corresponda) y el `<link rel="icon">` de `index.html` si el nombre de archivo cambia.
 - **Verificación:** visualmente, confirmar que la pestaña del navegador muestra el nuevo ícono en vez del de Vite por defecto, en la pestaña normal y en marcadores/favoritos.
 - **Prueba unitaria:** no aplica (asset estático sin lógica).
 
 #### [30.2] Logo en el layout autenticado
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Completada
 - **Descripción:** agregar un logo simple (mismo estilo/paleta que el favicon, puede ser el mismo SVG o una variante con el texto "Clanes" integrado) en `Sidebar.tsx`, reemplazando o acompañando el texto plano actual, manteniendo la responsividad ya existente del sidebar (mobile/tablet/desktop).
 - **Verificación:** visualmente, en mobile y desktop, confirmar que el logo se ve bien en ambos modos de tema (oscuro/claro) y no rompe el layout del sidebar en ningún breakpoint.
 - **Prueba unitaria:** si el logo se implementa como componente con lógica (ej. distinto asset por tema), agregar un test de que renderiza; si es solo una imagen estática sin lógica condicional, no aplica prueba automatizada.
