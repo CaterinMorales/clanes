@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateEvent } from '../../features/events/api';
 import type { EventRow } from '../../features/events/api';
 import { ApiError } from '../../lib/api';
+import { Alert } from '../../components/Alert/Alert';
 import {
   TIME_ZONE_OPTIONS,
   getBrowserTimeZone,
@@ -192,22 +193,22 @@ export function EventEditForm({ event, onDone }: EventEditFormProps) {
       <div className={styles.formActions}>
         <button
           type="submit"
-          className={styles.submitButton}
+          className="btn-primary"
           disabled={mutation.isPending}
         >
           {mutation.isPending ? 'Guardando…' : 'Guardar cambios'}
         </button>
-        <button type="button" onClick={onDone}>
+        <button type="button" className="btn-secondary" onClick={onDone}>
           Cancelar
         </button>
       </div>
 
       {mutation.isError && (
-        <p className={styles.error}>
+        <Alert variant="error">
           {mutation.error instanceof ApiError
             ? mutation.error.message
             : 'No se pudo guardar el evento. Intentá de nuevo.'}
-        </p>
+        </Alert>
       )}
     </form>
   );

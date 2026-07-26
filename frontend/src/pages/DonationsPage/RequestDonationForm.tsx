@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { useMutation } from '@tanstack/react-query';
 import { createDonationRequest } from '../../features/donations/api';
 import { ApiError } from '../../lib/api';
+import { Alert } from '../../components/Alert/Alert';
 import styles from './DonationsPage.module.scss';
 
 const requestSchema = z.object({
@@ -108,17 +109,17 @@ export function RequestDonationForm() {
         </button>
 
         {mutation.isSuccess && (
-          <p className={styles.success}>
+          <Alert variant="success">
             Solicitud enviada. Queda pendiente de aprobación.
-          </p>
+          </Alert>
         )}
 
         {mutation.isError && (
-          <p className={styles.error}>
+          <Alert variant="error">
             {mutation.error instanceof ApiError
               ? mutation.error.message
               : 'No se pudo enviar la solicitud. Intentá de nuevo.'}
-          </p>
+          </Alert>
         )}
       </form>
     </>

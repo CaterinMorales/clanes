@@ -9,6 +9,7 @@ import {
 } from '../../features/donationRules/api';
 import type { DonationRuleSummary } from '../../types/donationRule';
 import { DataTable } from '../../components/DataTable/DataTable';
+import { Alert } from '../../components/Alert/Alert';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
@@ -184,18 +185,18 @@ export function DonationRulesPage() {
         </button>
 
         {mutation.isSuccess && (
-          <p className={styles.success}>
+          <Alert variant="success">
             Regla creada. Se generaron {mutation.data.donacionesGeneradas}{' '}
             donación(es) obligatoria(s) pendiente(s).
-          </p>
+          </Alert>
         )}
 
         {mutation.isError && (
-          <p className={styles.error}>
+          <Alert variant="error">
             {mutation.error instanceof ApiError
               ? mutation.error.message
               : 'No se pudo crear la regla. Intentá de nuevo.'}
-          </p>
+          </Alert>
         )}
       </form>
 

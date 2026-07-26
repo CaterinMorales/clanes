@@ -59,22 +59,6 @@
   }
 }
 
-.submitButton {
-  align-self: flex-start;
-  padding: 0.55rem 1.1rem;
-  border-radius: 6px;
-  border: none;
-  background: var(--color-accent);
-  color: var(--color-bg);
-  font-weight: 600;
-  cursor: pointer;
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-}
-
 .error {
   color: var(--color-danger);
   font-size: 0.85rem;
@@ -85,21 +69,6 @@
   display: flex;
   gap: 0.5rem;
   align-items: center;
-
-  button:not(.submitButton) {
-    padding: 0.55rem 1.1rem;
-    border-radius: 6px;
-    border: 1px solid var(--color-border);
-    background: var(--color-bg);
-    color: var(--color-text);
-    cursor: pointer;
-  }
-}
-
-.success {
-  color: var(--color-success);
-  font-size: 0.9rem;
-  margin: 0;
 }
 
 .eventsList {
@@ -203,21 +172,8 @@
 .designActions {
   display: flex;
   gap: 0.4rem;
-
-  button {
-    padding: 0.25rem 0.6rem;
-    border-radius: 6px;
-    border: 1px solid var(--color-border);
-    background: var(--color-bg);
-    color: var(--color-text);
-    cursor: pointer;
-    font-size: 0.8rem;
-
-    &:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-  }
+  flex-wrap: wrap;
+  align-items: center;
 }
 
 .pendingList {
@@ -235,22 +191,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-
-  button {
-    align-self: flex-start;
-    padding: 0.35rem 0.8rem;
-    border-radius: 6px;
-    border: none;
-    background: var(--color-accent);
-    color: var(--color-bg);
-    font-weight: 600;
-    cursor: pointer;
-
-    &:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-  }
+  align-items: flex-start;
 }
 
 .playersList {
@@ -290,20 +231,5 @@
     color: var(--color-text);
     flex: 1;
     min-width: 160px;
-  }
-
-  button {
-    padding: 0.4rem 0.9rem;
-    border-radius: 6px;
-    border: none;
-    background: var(--color-accent);
-    color: var(--color-bg);
-    font-weight: 600;
-    cursor: pointer;
-
-    &:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
   }
 }

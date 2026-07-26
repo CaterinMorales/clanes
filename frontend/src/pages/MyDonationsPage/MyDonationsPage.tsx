@@ -6,6 +6,7 @@ import {
 } from '../../features/donations/api';
 import type { MyDonationRow } from '../../types/donation';
 import { DataTable } from '../../components/DataTable/DataTable';
+import { Alert } from '../../components/Alert/Alert';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
@@ -126,11 +127,11 @@ export function MyDonationsPage() {
               emptyMessage="No tenés donaciones pendientes."
             />
             {attachEvidenceMutation.isError && (
-              <p className={styles.error}>
+              <Alert variant="error">
                 {attachEvidenceMutation.error instanceof ApiError
                   ? attachEvidenceMutation.error.message
                   : 'No se pudo subir la evidencia. Intentá de nuevo.'}
-              </p>
+              </Alert>
             )}
           </section>
 

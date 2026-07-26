@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createShips, fetchMyShips } from '../../features/ships/api';
 import { ApiError } from '../../lib/api';
+import { Alert } from '../../components/Alert/Alert';
 import styles from './DeclareShipsPage.module.scss';
 
 const shipSchema = z.object({
@@ -167,18 +168,18 @@ export function DeclareShipsPage() {
         </div>
 
         {mutation.isSuccess && (
-          <p className={styles.success}>
+          <Alert variant="success">
             Registramos tu(s) barco(s). Tu solicitud de ingreso está pendiente
             de aprobación por un administrador del clan.
-          </p>
+          </Alert>
         )}
 
         {mutation.isError && (
-          <p className={styles.error}>
+          <Alert variant="error">
             {mutation.error instanceof ApiError
               ? mutation.error.message
               : 'No se pudo guardar. Intentá de nuevo.'}
-          </p>
+          </Alert>
         )}
       </form>
     </div>

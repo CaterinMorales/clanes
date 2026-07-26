@@ -34,16 +34,14 @@ export function ConfirmDialog({
           </AlertDialog.Description>
           <div className={styles.actions}>
             <AlertDialog.Cancel asChild>
-              <button type="button" className={styles.cancelButton}>
+              <button type="button" className="btn-secondary">
                 {cancelLabel}
               </button>
             </AlertDialog.Cancel>
             <AlertDialog.Action asChild>
               <button
                 type="button"
-                className={
-                  variant === 'danger' ? styles.dangerButton : styles.confirmButton
-                }
+                className={variant === 'danger' ? 'btn-danger' : 'btn-primary'}
                 onClick={onConfirm}
               >
                 {confirmLabel}
