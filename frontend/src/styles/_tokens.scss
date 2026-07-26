@@ -22,6 +22,8 @@
   --color-border: rgba(163, 154, 139, 0.25);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --overlay-hero: rgba(13, 27, 42, 0.55);
+  --overlay-app: rgba(13, 27, 42, 0.93);
 }
 
 @mixin light-theme-tokens {
@@ -44,6 +46,8 @@
   --color-border: rgba(13, 27, 42, 0.14);
   --shadow-sm: 0 1px 2px rgba(13, 27, 42, 0.1);
   --shadow-md: 0 4px 12px rgba(13, 27, 42, 0.14);
+  --overlay-hero: rgba(234, 224, 213, 0.6);
+  --overlay-app: rgba(234, 224, 213, 0.94);
 }
 
 :root {

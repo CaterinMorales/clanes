@@ -13,7 +13,17 @@ No hay que "seguir con la siguiente tarea del plan" porque no queda ninguna. Las
 
 **No asumir de memoria que sigue existiendo una tarea `[ ]` pendiente sin volver a leer `plan_de_trabajo.md` primero.**
 
-### Última tarea cerrada: fix de contraste en ventanas emergentes en modo oscuro (fix puntual, no es una etapa formal)
+### Última tarea cerrada: imagen de fondo pirata en Login y AppLayout (fix puntual, no es una etapa formal)
+
+- La usuaria proveyó `frontend/src/assets/public/fondo_inicio.png` (9.5 MB, sin comprimir) para decorar el login y el fondo general de la plataforma.
+- **Se optimizó antes de usarla:** convertida a WebP redimensionado (1920px máx, calidad 75) con `sharp` instalado/desinstalado temporalmente para esta única tarea — resultado 313 KB (~30x más liviano). El PNG original y cualquier intermedio se descartaron; el único asset final es `frontend/src/assets/public/fondo_inicio_701.webp`.
+- Aplicada como `background` en `LoginPage.module.scss` (overlay más transparente, `--overlay-hero`, para que se note la imagen) y en `AppLayout.module.scss` (overlay mucho más opaco, `--overlay-app`, para que sea una textura sutil detrás de pantallas densas sin afectar legibilidad), con tokens nuevos por tema en `_tokens.scss`.
+- Verificado con `npm run build` (asset hasheado/deduplicado correctamente, 313 KB en `dist/assets`) y con el dev server (SCSS compila con la ruta resuelta). **No se pudo verificar visualmente con captura de pantalla** (no hay navegador headless en este entorno) — si la usuaria nota algo raro visualmente (posición, tamaño, contraste del overlay), revisar primero `LoginPage.module.scss`/`AppLayout.module.scss` antes de asumir que el bug está en otro lado.
+- Suite completa frontend 58/58 (un fallo transitorio de workers de Vitest por el churn de instalar/desinstalar `sharp`, se resolvió al reintentar — no relacionado con el código).
+- Archivos tocados: `frontend/src/assets/public/fondo_inicio_701.webp` (nuevo), `_tokens.scss`, `LoginPage.module.scss`, `AppLayout.module.scss`.
+- **No commiteado** — igual que el resto de los cambios de esta sesión. Ojo: la imagen original de 9.5 MB que trajo la usuaria **ya no existe** en el working tree (se reemplazó por el WebP optimizado) — si en algún momento se pierde el WebP sin querer, no hay forma de regenerarlo sin que la usuaria vuelva a proveer el PNG original.
+
+### Tarea cerrada previa: fix de contraste en ventanas emergentes en modo oscuro (fix puntual, no es una etapa formal)
 
 - **Bug:** en modo oscuro, `ConfirmDialog`/`NotificationsBell` usaban `--color-paper` (fondo siempre claro) + `--color-text` (texto claro en modo oscuro) → texto casi invisible. Mismo bug en 2 inputs de `DataTable` (buscador y selector de filas por página).
 - **Fix:** el fondo de los popups pasa a `--color-surface-raised` (token de la Etapa 25), y los inputs de `DataTable` pasan a `--color-bg`, igual que el resto de inputs de la app.
