@@ -1,6 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { Role } from '../generated/prisma/client';
 
 @Injectable()
 export class UsersService {
@@ -57,6 +62,29 @@ export class UsersService {
     return this.prisma.user.update({
       where: { id },
       data: { estado: 'APROBADO' },
+    });
+  }
+
+  async updateRole(id: string, nuevoRol: Role) {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user) {
+      throw new NotFoundException('Usuario no encontrado.');
+    }
+
+    if (user.rol === Role.SUPER_ADMIN && nuevoRol !== Role.SUPER_ADMIN) {
+      const totalSuperAdmins = await this.prisma.user.count({
+        where: { rol: Role.SUPER_ADMIN },
+      });
+      if (totalSuperAdmins <= 1) {
+        throw new BadRequestException(
+          'Debe existir al menos un super administrador.',
+        );
+      }
+    }
+
+    return this.prisma.user.update({
+      where: { id },
+      data: { rol: nuevoRol },
     });
   }
 

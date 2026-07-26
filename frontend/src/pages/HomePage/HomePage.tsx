@@ -18,6 +18,7 @@ import { Alert } from '../../components/Alert/Alert';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
+import { isAdminOrAbove } from '../../lib/roles';
 import styles from './HomePage.module.scss';
 
 const SOCIAL_LINKS: {
@@ -110,7 +111,7 @@ export function HomePage() {
     );
   }
 
-  const isAdmin = currentUserQuery.data?.rol === 'ADMIN';
+  const isAdmin = isAdminOrAbove(currentUserQuery.data?.rol);
   const settings = clanSettingsQuery.data;
   const activeSocialLinks = SOCIAL_LINKS.filter(
     ({ key }) => settings?.[key as keyof typeof settings],

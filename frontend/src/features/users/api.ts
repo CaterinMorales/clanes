@@ -1,5 +1,5 @@
 import { apiFetch } from '../../lib/api';
-import type { User } from '../../types/user';
+import type { Role, User } from '../../types/user';
 
 export function fetchCurrentUser() {
   return apiFetch<User>('/auth/me');
@@ -23,4 +23,11 @@ export function deactivateUser(id: string) {
 
 export function activateUser(id: string) {
   return apiFetch<User>(`/users/${id}/activate`, { method: 'PATCH' });
+}
+
+export function updateUserRole(id: string, rol: Role) {
+  return apiFetch<User>(`/users/${id}/rol`, {
+    method: 'PATCH',
+    body: JSON.stringify({ rol }),
+  });
 }

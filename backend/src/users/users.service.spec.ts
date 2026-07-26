@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -7,7 +7,12 @@ import { NotificationsService } from '../notifications/notifications.service';
 describe('UsersService', () => {
   let service: UsersService;
   let prisma: {
-    user: { findMany: jest.Mock; findUnique: jest.Mock; update: jest.Mock };
+    user: {
+      findMany: jest.Mock;
+      findUnique: jest.Mock;
+      update: jest.Mock;
+      count: jest.Mock;
+    };
   };
   let notificationsService: { create: jest.Mock; createMany: jest.Mock };
 
@@ -17,6 +22,7 @@ describe('UsersService', () => {
         findMany: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+        count: jest.fn(),
       },
     };
     notificationsService = { create: jest.fn(), createMany: jest.fn() };
@@ -186,6 +192,74 @@ describe('UsersService', () => {
       await expect(service.activate('no-existe')).rejects.toThrow(
         NotFoundException,
       );
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateRole', () => {
+    it('cambia el rol de un usuario que no es el último super admin', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1', rol: 'JUGADOR' });
+      prisma.user.update.mockResolvedValue({ id: 'user-1', rol: 'ADMIN' });
+
+      const result = await service.updateRole('user-1', 'ADMIN' as any);
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { rol: 'ADMIN' },
+      });
+      expect(prisma.user.count).not.toHaveBeenCalled();
+      expect(result.rol).toBe('ADMIN');
+    });
+
+    it('rechaza degradar al último SUPER_ADMIN existente', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        rol: 'SUPER_ADMIN',
+      });
+      prisma.user.count.mockResolvedValue(1);
+
+      await expect(
+        service.updateRole('user-1', 'ADMIN' as any),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('permite degradar a un SUPER_ADMIN si hay más de uno', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        rol: 'SUPER_ADMIN',
+      });
+      prisma.user.count.mockResolvedValue(2);
+      prisma.user.update.mockResolvedValue({ id: 'user-1', rol: 'ADMIN' });
+
+      const result = await service.updateRole('user-1', 'ADMIN' as any);
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { rol: 'ADMIN' },
+      });
+      expect(result.rol).toBe('ADMIN');
+    });
+
+    it('permite promover a un usuario a SUPER_ADMIN sin chequear el conteo', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'user-1', rol: 'ADMIN' });
+      prisma.user.update.mockResolvedValue({
+        id: 'user-1',
+        rol: 'SUPER_ADMIN',
+      });
+
+      const result = await service.updateRole('user-1', 'SUPER_ADMIN' as any);
+
+      expect(prisma.user.count).not.toHaveBeenCalled();
+      expect(result.rol).toBe('SUPER_ADMIN');
+    });
+
+    it('lanza NotFoundException si el usuario no existe', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.updateRole('no-existe', 'ADMIN' as any),
+      ).rejects.toThrow(NotFoundException);
       expect(prisma.user.update).not.toHaveBeenCalled();
     });
   });

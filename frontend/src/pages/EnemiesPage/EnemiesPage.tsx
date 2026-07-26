@@ -14,6 +14,7 @@ import { Alert } from '../../components/Alert/Alert';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
+import { isAdminOrAbove } from '../../lib/roles';
 import styles from './EnemiesPage.module.scss';
 
 export function EnemiesPage() {
@@ -82,7 +83,7 @@ export function EnemiesPage() {
     );
   }
 
-  const isAdmin = currentUserQuery.data?.rol === 'ADMIN';
+  const isAdmin = isAdminOrAbove(currentUserQuery.data?.rol);
 
   const columns: ColumnDef<Enemy, unknown>[] = [
     {

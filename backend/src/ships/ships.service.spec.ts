@@ -174,7 +174,7 @@ describe('ShipsService', () => {
           fullMastiles: false,
           fullCubiertasOro: true,
           fullCubiertasPerlas: false,
-          user: { estado: 'APROBADO' },
+          user: { estado: 'APROBADO', rol: 'JUGADOR' },
         },
       ]);
 
@@ -182,7 +182,7 @@ describe('ShipsService', () => {
 
       expect(prisma.ship.findMany).toHaveBeenCalledWith({
         where: { user: { estado: { in: ['APROBADO', 'DESACTIVADO'] } } },
-        include: { user: { select: { estado: true } } },
+        include: { user: { select: { estado: true, rol: true } } },
         orderBy: { createdAt: 'asc' },
       });
       expect(result).toEqual([
@@ -197,6 +197,7 @@ describe('ShipsService', () => {
           fullCubiertasOro: true,
           fullCubiertasPerlas: false,
           estadoUsuario: 'APROBADO',
+          rolUsuario: 'JUGADOR',
         },
       ]);
     });
@@ -213,7 +214,7 @@ describe('ShipsService', () => {
           fullMastiles: false,
           fullCubiertasOro: false,
           fullCubiertasPerlas: false,
-          user: { estado: 'DESACTIVADO' },
+          user: { estado: 'DESACTIVADO', rol: 'JUGADOR' },
         },
       ]);
 

@@ -7,15 +7,18 @@ import {
   activateUser,
   deactivateUser,
   fetchCurrentUser,
+  updateUserRole,
 } from '../../features/users/api';
 import { fetchPlayers, updateShip } from '../../features/players/api';
 import type { PlayerRow } from '../../types/player';
 import type { User } from '../../types/user';
+import { ApiError } from '../../lib/api';
 
 vi.mock('../../features/users/api', () => ({
   fetchCurrentUser: vi.fn(),
   activateUser: vi.fn(),
   deactivateUser: vi.fn(),
+  updateUserRole: vi.fn(),
 }));
 vi.mock('../../features/players/api', () => ({
   fetchPlayers: vi.fn(),
@@ -40,6 +43,7 @@ const mockedFetchPlayers = vi.mocked(fetchPlayers);
 const mockedUpdateShip = vi.mocked(updateShip);
 const mockedActivateUser = vi.mocked(activateUser);
 const mockedDeactivateUser = vi.mocked(deactivateUser);
+const mockedUpdateUserRole = vi.mocked(updateUserRole);
 
 const admin: User = {
   id: 'user-admin',
@@ -74,6 +78,18 @@ const barco: PlayerRow = {
   fullCubiertasOro: false,
   fullCubiertasPerlas: false,
   estadoUsuario: 'APROBADO',
+  rolUsuario: 'JUGADOR',
+};
+
+const superAdmin: User = {
+  id: 'user-super-admin',
+  email: 'super@example.com',
+  nombre: 'Super Admin',
+  googleId: 'google-super-admin',
+  rol: 'SUPER_ADMIN',
+  estado: 'APROBADO',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
 function renderPage(queryClient = new QueryClient({
@@ -276,6 +292,7 @@ describe('PlayersPage', () => {
       fullCubiertasOro: false,
       fullCubiertasPerlas: false,
       estadoUsuario: 'APROBADO',
+      rolUsuario: 'JUGADOR',
     }));
     const barcosActualizados = barcos.map((ship) =>
       ship.id === 'ship-21' ? { ...ship, nombreBarco: 'Barco renombrado' } : ship,
@@ -307,5 +324,59 @@ describe('PlayersPage', () => {
 
     expect(await screen.findByDisplayValue('Barco renombrado')).toBeInTheDocument();
     expect(screen.getByText('Página 2 de 2')).toBeInTheDocument();
+  });
+
+  it('un super admin ve el selector de rol y puede cambiarlo', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(superAdmin);
+    mockedFetchPlayers.mockResolvedValue([barco]);
+    mockedUpdateUserRole.mockResolvedValue({
+      ...jugador,
+      id: 'user-1',
+      rol: 'ADMIN',
+    });
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByDisplayValue('El Halcón');
+    const select = screen.getByDisplayValue('Jugador');
+    await user.selectOptions(select, 'Admin');
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+
+    await waitFor(() => {
+      expect(mockedUpdateUserRole).toHaveBeenCalledWith('user-1', 'ADMIN');
+    });
+  });
+
+  it('un admin normal (no super admin) no ve el selector de rol', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    mockedFetchPlayers.mockResolvedValue([barco]);
+
+    renderPage();
+
+    await screen.findByDisplayValue('El Halcón');
+    expect(screen.queryByDisplayValue('Jugador')).not.toBeInTheDocument();
+  });
+
+  it('degradar al último super admin muestra el error del backend en un Alert', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(superAdmin);
+    mockedFetchPlayers.mockResolvedValue([
+      { ...barco, userId: 'user-super-admin', rolUsuario: 'SUPER_ADMIN' },
+    ]);
+    mockedUpdateUserRole.mockRejectedValue(
+      new ApiError('Debe existir al menos un super administrador.', 400),
+    );
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByDisplayValue('El Halcón');
+    const select = screen.getByDisplayValue('Super Admin');
+    await user.selectOptions(select, 'Admin');
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+
+    expect(
+      await screen.findByText('Debe existir al menos un super administrador.'),
+    ).toBeInTheDocument();
   });
 });

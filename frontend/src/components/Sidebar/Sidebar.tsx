@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { clearToken } from '../../lib/session';
+import { isAdminOrAbove, isSuperAdmin } from '../../lib/roles';
 import { NotificationsBell } from '../NotificationsBell/NotificationsBell';
 import { ThemeToggle } from '../ThemeToggle/ThemeToggle';
 import { Logo } from '../Logo/Logo';
@@ -42,7 +43,10 @@ export function Sidebar() {
   const navigate = useNavigate();
   const { data: user } = useCurrentUser();
 
-  const items = user?.rol === 'ADMIN' ? ADMIN_ITEMS : JUGADOR_ITEMS;
+  const items = isAdminOrAbove(user?.rol) ? ADMIN_ITEMS : JUGADOR_ITEMS;
+  const navItems = isSuperAdmin(user?.rol)
+    ? [...items, { to: '/permisos', label: 'Gestión de permisos' }]
+    : items;
 
   function handleLogout() {
     clearToken();
@@ -62,7 +66,7 @@ export function Sidebar() {
         </div>
       </div>
       <ul className={styles.list}>
-        {items.map((item) => (
+        {navItems.map((item) => (
           <li key={item.to}>
             <NavLink
               to={item.to}

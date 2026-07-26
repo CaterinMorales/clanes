@@ -18,6 +18,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { ClanSettingsModule } from './clan-settings/clan-settings.module';
 import { ReturnsModule } from './returns/returns.module';
+import { PermissionsModule } from './permissions/permissions.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { ReturnsModule } from './returns/returns.module';
     AnnouncementsModule,
     ClanSettingsModule,
     ReturnsModule,
+    PermissionsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
