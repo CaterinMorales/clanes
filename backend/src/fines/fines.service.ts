@@ -25,11 +25,15 @@ export class FinesService {
     const fechaLimite = this.validate(input);
 
     const destinatarios = await this.resolveDestinatarios(input);
+    const shipIdPorUsuario = await this.resolveShipIdsPorUsuario(destinatarios);
+    const shipIds = destinatarios
+      .map((userId) => shipIdPorUsuario.get(userId))
+      .filter((shipId): shipId is string => !!shipId);
 
     const result = await this.prisma.$transaction(async (tx) => {
       await tx.donation.createMany({
-        data: destinatarios.map((userId) => ({
-          userId,
+        data: shipIds.map((shipId) => ({
+          shipId,
           monto: input.monto,
           moneda: input.moneda,
           motivo: input.motivo.trim(),
@@ -39,7 +43,7 @@ export class FinesService {
         })),
       });
 
-      return { multasGeneradas: destinatarios.length };
+      return { multasGeneradas: shipIds.length };
     });
 
     if (destinatarios.length > 0) {
@@ -53,6 +57,36 @@ export class FinesService {
     }
 
     return result;
+  }
+
+  /**
+   * Resuelve el barco al que se le imputa la multa de cada jugador
+   * destinatario: hoy (pendiente [32.2]) se sigue generando **una sola**
+   * multa por jugador, no una por barco — se le asigna a su barco más
+   * antiguo declarado. Un jugador sin ningún barco declarado no puede
+   * recibir una multa (queda filtrado, sin error explícito) hasta que
+   * `[32.2]` reemplace `userIds` por `shipIds` en `CreateFineInput`.
+   */
+  private async resolveShipIdsPorUsuario(
+    userIds: string[],
+  ): Promise<Map<string, string>> {
+    if (userIds.length === 0) {
+      return new Map();
+    }
+
+    const ships = await this.prisma.ship.findMany({
+      where: { userId: { in: userIds } },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, userId: true },
+    });
+
+    const shipIdPorUsuario = new Map<string, string>();
+    for (const ship of ships) {
+      if (!shipIdPorUsuario.has(ship.userId)) {
+        shipIdPorUsuario.set(ship.userId, ship.id);
+      }
+    }
+    return shipIdPorUsuario;
   }
 
   private async resolveDestinatarios(input: CreateFineInput) {

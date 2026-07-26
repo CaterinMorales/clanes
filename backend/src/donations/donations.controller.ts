@@ -32,6 +32,7 @@ interface RequestWithUser extends Request {
 }
 
 interface CreateDonationRequestBody {
+  shipId?: string;
   monto: string;
   moneda: string;
   motivo: string;
@@ -102,6 +103,7 @@ export class DonationsController {
     return this.donationsService.createRequest(
       req.user.id,
       {
+        shipId: body.shipId,
         monto: Number(body.monto),
         moneda: body.moneda as Moneda,
         motivo: body.motivo,

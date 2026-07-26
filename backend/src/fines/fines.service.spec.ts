@@ -9,6 +9,7 @@ describe('FinesService', () => {
   let service: FinesService;
   let prisma: {
     user: { findMany: jest.Mock };
+    ship: { findMany: jest.Mock };
     $transaction: jest.Mock;
   };
   let tx: {
@@ -35,6 +36,13 @@ describe('FinesService', () => {
 
     prisma = {
       user: { findMany: jest.fn() },
+      ship: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 'ship-1', userId: 'jugador-1' },
+          { id: 'ship-2', userId: 'jugador-2' },
+          { id: 'ship-3', userId: 'jugador-3' },
+        ]),
+      },
       $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
         callback(tx),
       ),
@@ -64,12 +72,12 @@ describe('FinesService', () => {
       expect(tx.donation.createMany).toHaveBeenCalledWith({
         data: [
           expect.objectContaining({
-            userId: 'jugador-1',
+            shipId: 'ship-1',
             tipo: 'MULTA',
             estado: 'PENDIENTE',
           }),
           expect.objectContaining({
-            userId: 'jugador-2',
+            shipId: 'ship-2',
             tipo: 'MULTA',
             estado: 'PENDIENTE',
           }),

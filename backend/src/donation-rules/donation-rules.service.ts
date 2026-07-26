@@ -28,6 +28,9 @@ export class DonationRulesService {
       input.condicion,
       input.nivel,
     );
+    const shipIdPorUsuario = await this.resolveShipIdsPorUsuario(
+      jugadoresQueCumplen,
+    );
 
     const result = await this.prisma.$transaction(async (tx) => {
       const rule = await tx.donationRule.create({
@@ -40,10 +43,14 @@ export class DonationRulesService {
         },
       });
 
-      if (jugadoresQueCumplen.length > 0) {
+      const shipIds = jugadoresQueCumplen
+        .map((userId) => shipIdPorUsuario.get(userId))
+        .filter((shipId): shipId is string => !!shipId);
+
+      if (shipIds.length > 0) {
         await tx.donation.createMany({
-          data: jugadoresQueCumplen.map((userId) => ({
-            userId,
+          data: shipIds.map((shipId) => ({
+            shipId,
             monto: input.monto,
             moneda: input.moneda,
             motivo: input.motivo.trim(),
@@ -54,7 +61,7 @@ export class DonationRulesService {
         });
       }
 
-      return { rule, donacionesGeneradas: jugadoresQueCumplen.length };
+      return { rule, donacionesGeneradas: shipIds.length };
     });
 
     if (jugadoresQueCumplen.length > 0) {
@@ -114,6 +121,35 @@ export class DonationRulesService {
         mensaje: `Se generó una donación obligatoria pendiente: ${motivo}.`,
       })),
     );
+  }
+
+  /**
+   * Resuelve el barco al que se le imputa la donación obligatoria generada
+   * para cada jugador: hoy (pendiente [32.2]) se sigue generando **una sola**
+   * donación por jugador, no una por barco calificado — se le asigna a su
+   * barco más antiguo declarado. El día que se evalúe/genere por barco
+   * (Etapa 32, sub-tarea 32.2), este método deja de ser necesario.
+   */
+  private async resolveShipIdsPorUsuario(
+    userIds: string[],
+  ): Promise<Map<string, string>> {
+    if (userIds.length === 0) {
+      return new Map();
+    }
+
+    const ships = await this.prisma.ship.findMany({
+      where: { userId: { in: userIds } },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, userId: true },
+    });
+
+    const shipIdPorUsuario = new Map<string, string>();
+    for (const ship of ships) {
+      if (!shipIdPorUsuario.has(ship.userId)) {
+        shipIdPorUsuario.set(ship.userId, ship.id);
+      }
+    }
+    return shipIdPorUsuario;
   }
 
   /**

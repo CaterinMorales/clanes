@@ -13,7 +13,7 @@ import {
 import { NotificationsService } from '../notifications/notifications.service';
 
 export interface CreateDonationInput {
-  userId: string;
+  shipId: string;
   monto: number;
   moneda: Moneda;
   motivo: string;
@@ -21,6 +21,7 @@ export interface CreateDonationInput {
 }
 
 export interface CreateDonationRequestInput {
+  shipId?: string;
   monto: number;
   moneda: Moneda;
   motivo: string;
@@ -43,24 +44,24 @@ export class DonationsService {
   ) {}
 
   async createDirect(input: CreateDonationInput) {
-    if (!input.userId) {
-      throw new BadRequestException('Falta el jugador destinatario.');
+    if (!input.shipId) {
+      throw new BadRequestException('Falta el barco destinatario.');
     }
     this.validateMonto(input);
     if (!TIPOS_VALIDOS.includes(input.tipo)) {
       throw new BadRequestException('Tipo de donación inválido.');
     }
 
-    const user = await this.prisma.user.findUnique({
-      where: { id: input.userId },
+    const ship = await this.prisma.ship.findUnique({
+      where: { id: input.shipId },
     });
-    if (!user) {
-      throw new NotFoundException('Jugador no encontrado.');
+    if (!ship) {
+      throw new NotFoundException('Barco no encontrado.');
     }
 
     return this.prisma.donation.create({
       data: {
-        userId: input.userId,
+        shipId: input.shipId,
         monto: input.monto,
         moneda: input.moneda,
         motivo: input.motivo.trim(),
@@ -79,10 +80,11 @@ export class DonationsService {
     if (!evidenciaUrl) {
       throw new BadRequestException('Debe adjuntar una imagen como evidencia.');
     }
+    const shipId = await this.resolveShipId(userId, input.shipId);
 
     return this.prisma.donation.create({
       data: {
-        userId,
+        shipId,
         monto: input.monto,
         moneda: input.moneda,
         motivo: input.motivo.trim(),
@@ -109,17 +111,7 @@ export class DonationsService {
         ...(filters.tipo ? { tipo: filters.tipo as DonationType } : {}),
         ...(filters.estado ? { estado: filters.estado as DonationStatus } : {}),
       },
-      include: {
-        user: {
-          select: {
-            ships: {
-              orderBy: { createdAt: 'asc' },
-              take: 1,
-              select: { nombre: true },
-            },
-          },
-        },
-      },
+      include: { ship: { select: { nombre: true } } },
       orderBy: { fecha: 'desc' },
     });
 
@@ -129,17 +121,7 @@ export class DonationsService {
   async findPending() {
     const donations = await this.prisma.donation.findMany({
       where: { estado: 'PENDIENTE', evidenciaUrl: { not: null } },
-      include: {
-        user: {
-          select: {
-            ships: {
-              orderBy: { createdAt: 'asc' },
-              take: 1,
-              select: { nombre: true },
-            },
-          },
-        },
-      },
+      include: { ship: { select: { nombre: true } } },
       orderBy: { fecha: 'desc' },
     });
 
@@ -147,11 +129,14 @@ export class DonationsService {
   }
 
   async attachEvidence(id: string, userId: string, evidenciaUrl: string) {
-    const donation = await this.prisma.donation.findUnique({ where: { id } });
+    const donation = await this.prisma.donation.findUnique({
+      where: { id },
+      include: { ship: { select: { userId: true } } },
+    });
     if (!donation) {
       throw new NotFoundException('Donación no encontrada.');
     }
-    if (donation.userId !== userId) {
+    if (donation.ship.userId !== userId) {
       throw new ForbiddenException(
         'No podés subir evidencia de una donación que no es tuya.',
       );
@@ -175,7 +160,7 @@ export class DonationsService {
 
   private mapDonation(donation: {
     id: string;
-    user: { ships: { nombre: string }[] };
+    ship: { nombre: string };
     monto: unknown;
     moneda: Moneda;
     fecha: Date;
@@ -188,7 +173,7 @@ export class DonationsService {
   }) {
     return {
       id: donation.id,
-      barco: donation.user.ships[0]?.nombre ?? '—',
+      barco: donation.ship.nombre,
       monto: donation.monto,
       moneda: donation.moneda,
       fecha: donation.fecha,
@@ -203,7 +188,7 @@ export class DonationsService {
 
   async findMe(userId: string) {
     const donations = await this.prisma.donation.findMany({
-      where: { userId },
+      where: { ship: { userId } },
       orderBy: { fecha: 'desc' },
     });
 
@@ -228,7 +213,7 @@ export class DonationsService {
       data: { estado: 'APROBADA' },
     });
     await this.notificationsService.create({
-      userId: existing.userId,
+      userId: existing.ship.userId,
       tipo: 'DONACION_APROBADA',
       mensaje: `Tu donación de ${existing.motivo} fue aprobada.`,
       referenciaId: donation.id,
@@ -248,7 +233,7 @@ export class DonationsService {
       data: { estado: 'RECHAZADA', motivoRechazo: motivoRechazo.trim() },
     });
     await this.notificationsService.create({
-      userId: existing.userId,
+      userId: existing.ship.userId,
       tipo: 'DONACION_RECHAZADA',
       mensaje: `Tu donación de ${existing.motivo} fue rechazada. Motivo: ${motivoRechazo.trim()}`,
       referenciaId: donation.id,
@@ -257,7 +242,10 @@ export class DonationsService {
   }
 
   private async ensurePending(id: string) {
-    const donation = await this.prisma.donation.findUnique({ where: { id } });
+    const donation = await this.prisma.donation.findUnique({
+      where: { id },
+      include: { ship: { select: { userId: true } } },
+    });
     if (!donation) {
       throw new NotFoundException('Donación no encontrada.');
     }
@@ -267,6 +255,43 @@ export class DonationsService {
       );
     }
     return donation;
+  }
+
+  /**
+   * Resuelve para qué barco es una solicitud de donación de autogestión: si
+   * el jugador indicó un barco, valida que sea suyo; si no indicó ninguno,
+   * solo se puede inferir automáticamente si tiene una única cuenta
+   * declarada (con 2+ cuentas debe elegir explícitamente, ver [32.3]).
+   */
+  private async resolveShipId(
+    userId: string,
+    shipIdInput: string | undefined,
+  ): Promise<string> {
+    if (shipIdInput) {
+      const ship = await this.prisma.ship.findUnique({
+        where: { id: shipIdInput },
+      });
+      if (!ship || ship.userId !== userId) {
+        throw new ForbiddenException('El barco indicado no te pertenece.');
+      }
+      return ship.id;
+    }
+
+    const ships = await this.prisma.ship.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'asc' },
+    });
+    if (ships.length === 0) {
+      throw new BadRequestException(
+        'Debe declarar un barco antes de solicitar una donación.',
+      );
+    }
+    if (ships.length > 1) {
+      throw new BadRequestException(
+        'Debe indicar para qué barco es la donación.',
+      );
+    }
+    return ships[0].id;
   }
 
   private validateMonto(input: {
