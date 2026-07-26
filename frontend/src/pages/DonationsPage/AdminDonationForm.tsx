@@ -127,7 +127,7 @@ export function AdminDonationForm() {
 
         <button
           type="submit"
-          className={styles.submitButton}
+          className="btn-primary"
           disabled={mutation.isPending}
         >
           {mutation.isPending ? 'Guardando…' : 'Registrar donación'}

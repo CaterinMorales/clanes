@@ -22,16 +22,6 @@
 .actions {
   display: flex;
   gap: 0.5rem;
-
-  button {
-    padding: 0.35rem 0.7rem;
-    border-radius: 6px;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text);
-    cursor: pointer;
-    white-space: nowrap;
-  }
 }
 
 .message {

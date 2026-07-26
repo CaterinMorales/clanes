@@ -245,7 +245,7 @@ export function HomePage() {
 
             <button
               type="submit"
-              className={styles.submitButton}
+              className="btn-primary"
               disabled={createAnnouncementMutation.isPending}
             >
               {createAnnouncementMutation.isPending
@@ -301,7 +301,11 @@ export function HomePage() {
                     }}
                   />
                   <ConfirmDialog
-                    trigger={<button type="button">Eliminar</button>}
+                    trigger={
+                      <button type="button" className="btn-danger">
+                        Eliminar
+                      </button>
+                    }
                     title="Eliminar anuncio"
                     description={`¿Confirmás eliminar el anuncio "${announcement.titulo}"?`}
                     confirmLabel="Eliminar"

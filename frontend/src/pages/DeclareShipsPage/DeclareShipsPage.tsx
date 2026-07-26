@@ -265,7 +265,7 @@ export function DeclareShipsPage() {
 
             <button
               type="button"
-              className={styles.removeButton}
+              className={`btn-secondary ${styles.removeButton}`}
               onClick={() => remove(index)}
               disabled={fields.length === 1}
             >
@@ -281,13 +281,14 @@ export function DeclareShipsPage() {
         <div className={styles.formActions}>
           <button
             type="button"
+            className="btn-secondary"
             onClick={() => append({ idCuenta: '', nombre: '' })}
           >
             Agregar barco
           </button>
           <button
             type="submit"
-            className={styles.submitButton}
+            className="btn-primary"
             disabled={mutation.isPending}
           >
             {mutation.isPending ? 'Guardando…' : 'Confirmar'}

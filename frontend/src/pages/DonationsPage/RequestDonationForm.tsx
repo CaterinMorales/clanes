@@ -102,7 +102,7 @@ export function RequestDonationForm() {
 
         <button
           type="submit"
-          className={styles.submitButton}
+          className="btn-primary"
           disabled={mutation.isPending}
         >
           {mutation.isPending ? 'Enviando…' : 'Solicitar donación'}

@@ -70,14 +70,22 @@ export function PendingUsersPage() {
       cell: ({ row }) => (
         <div className={styles.actions}>
           <ConfirmDialog
-            trigger={<button type="button">Aprobar</button>}
+            trigger={
+              <button type="button" className="btn-primary">
+                Aprobar
+              </button>
+            }
             title="Aprobar ingreso"
             description={`¿Confirmás aprobar el ingreso de ${row.original.nombre} al clan?`}
             confirmLabel="Aprobar"
             onConfirm={() => approveMutation.mutate(row.original.id)}
           />
           <ConfirmDialog
-            trigger={<button type="button">Rechazar</button>}
+            trigger={
+              <button type="button" className="btn-danger">
+                Rechazar
+              </button>
+            }
             title="Rechazar ingreso"
             description={`¿Confirmás rechazar el ingreso de ${row.original.nombre} al clan?`}
             confirmLabel="Rechazar"

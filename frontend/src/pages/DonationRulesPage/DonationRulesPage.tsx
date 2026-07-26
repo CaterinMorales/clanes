@@ -178,7 +178,7 @@ export function DonationRulesPage() {
 
         <button
           type="submit"
-          className={styles.submitButton}
+          className="btn-primary"
           disabled={mutation.isPending}
         >
           {mutation.isPending ? 'Creando…' : 'Crear regla'}
