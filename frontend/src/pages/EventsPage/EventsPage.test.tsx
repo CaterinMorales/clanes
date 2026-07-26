@@ -18,6 +18,10 @@ vi.mock('../../features/events/api', () => ({
   fetchDesignPending: vi.fn(),
   fetchDesignWinners: vi.fn(),
   markDesignWinners: vi.fn(),
+  fetchDesignQueue: vi.fn(),
+  setDesignQueue: vi.fn(),
+  resolveDesignTurn: vi.fn(),
+  removeFromDesignQueue: vi.fn(),
 }));
 
 const mockedFetchCurrentUser = vi.mocked(fetchCurrentUser);
