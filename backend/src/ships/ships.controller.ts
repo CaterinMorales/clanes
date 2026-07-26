@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -10,7 +12,11 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { ShipsService } from './ships.service';
-import type { CreateShipInput, UpdateShipInput } from './ships.service';
+import type {
+  CreateShipInput,
+  UpdateMyShipInput,
+  UpdateShipInput,
+} from './ships.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApprovedGuard } from '../auth/guards/approved.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -45,5 +51,20 @@ export class ShipsController {
   @Roles(Role.ADMIN)
   update(@Param('id') id: string, @Body() body: UpdateShipInput) {
     return this.shipsService.updateShip(id, body);
+  }
+
+  @Patch(':id/mine')
+  updateMine(
+    @Param('id') id: string,
+    @Req() req: RequestWithUser,
+    @Body() body: UpdateMyShipInput,
+  ) {
+    return this.shipsService.updateMine(req.user.id, id, body);
+  }
+
+  @Delete(':id/mine')
+  @HttpCode(204)
+  removeMine(@Param('id') id: string, @Req() req: RequestWithUser) {
+    return this.shipsService.removeMine(req.user.id, id);
   }
 }

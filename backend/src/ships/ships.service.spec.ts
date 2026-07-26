@@ -12,7 +12,11 @@ describe('ShipsService', () => {
       findUnique: jest.Mock;
       findFirst: jest.Mock;
       update: jest.Mock;
+      delete: jest.Mock;
     };
+    designWinner: { findFirst: jest.Mock };
+    designQueueEntry: { findFirst: jest.Mock };
+    designWinClaim: { findFirst: jest.Mock };
   };
 
   beforeEach(async () => {
@@ -23,7 +27,11 @@ describe('ShipsService', () => {
         findUnique: jest.fn(),
         findFirst: jest.fn(),
         update: jest.fn(),
+        delete: jest.fn(),
       },
+      designWinner: { findFirst: jest.fn() },
+      designQueueEntry: { findFirst: jest.fn() },
+      designWinClaim: { findFirst: jest.fn() },
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -433,6 +441,163 @@ describe('ShipsService', () => {
         service.updateShip('ship-1', { idCuenta: '999999999' }),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.ship.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateMine', () => {
+    it('actualiza nombre e idCuenta de un barco propio', async () => {
+      prisma.ship.findUnique.mockResolvedValue({
+        id: 'ship-1',
+        userId: 'user-1',
+      });
+      prisma.ship.findFirst.mockResolvedValue(null);
+      prisma.ship.update.mockResolvedValue({
+        id: 'ship-1',
+        nombre: 'Nuevo nombre',
+        idCuenta: '123456789',
+      });
+
+      const result = await service.updateMine('user-1', 'ship-1', {
+        nombre: 'Nuevo nombre',
+        idCuenta: '123456789',
+      });
+
+      expect(prisma.ship.update).toHaveBeenCalledWith({
+        where: { id: 'ship-1' },
+        data: expect.objectContaining({
+          nombre: 'Nuevo nombre',
+          idCuenta: '123456789',
+        }),
+      });
+      expect(result.nombre).toBe('Nuevo nombre');
+    });
+
+    it('rechaza si el barco no pertenece al usuario', async () => {
+      prisma.ship.findUnique.mockResolvedValue({
+        id: 'ship-1',
+        userId: 'user-1',
+      });
+
+      await expect(
+        service.updateMine('user-2', 'ship-1', { nombre: 'Hack' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.ship.update).not.toHaveBeenCalled();
+    });
+
+    it('ignora campos admin-only (nivelMapa/full*) aunque vengan en el body', async () => {
+      prisma.ship.findUnique.mockResolvedValue({
+        id: 'ship-1',
+        userId: 'user-1',
+      });
+      prisma.ship.update.mockResolvedValue({ id: 'ship-1' });
+
+      await service.updateMine('user-1', 'ship-1', {
+        nombre: 'Nombre válido',
+        // @ts-expect-error -- simula un body con campos extra no declarados en el DTO
+        nivelMapa: 999,
+        fullCanones: true,
+      });
+
+      expect(prisma.ship.update).toHaveBeenCalledWith({
+        where: { id: 'ship-1' },
+        data: expect.objectContaining({
+          nivelMapa: undefined,
+          fullCanones: undefined,
+        }),
+      });
+    });
+
+    it('rechaza si el barco no existe', async () => {
+      prisma.ship.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.updateMine('user-1', 'no-existe', { nombre: 'X' }),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('removeMine', () => {
+    it('borra el barco si no tiene DesignWinner/DesignQueueEntry/reclamo pendiente asociados', async () => {
+      prisma.ship.findUnique.mockResolvedValue({
+        id: 'ship-1',
+        userId: 'user-1',
+      });
+      prisma.designWinner.findFirst.mockResolvedValue(null);
+      prisma.designQueueEntry.findFirst.mockResolvedValue(null);
+      prisma.designWinClaim.findFirst.mockResolvedValue(null);
+
+      await service.removeMine('user-1', 'ship-1');
+
+      expect(prisma.ship.delete).toHaveBeenCalledWith({
+        where: { id: 'ship-1' },
+      });
+    });
+
+    it('rechaza con el mensaje esperado si el barco ya ganó un diseño', async () => {
+      prisma.ship.findUnique.mockResolvedValue({
+        id: 'ship-1',
+        userId: 'user-1',
+      });
+      prisma.designWinner.findFirst.mockResolvedValue({ id: 'winner-1' });
+      prisma.designQueueEntry.findFirst.mockResolvedValue(null);
+      prisma.designWinClaim.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.removeMine('user-1', 'ship-1'),
+      ).rejects.toThrow(
+        'Esta cuenta ya tiene registros asociados a un diseño. Comunicate con un administrador para eliminarla.',
+      );
+      expect(prisma.ship.delete).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si el barco está en una cola de turnos', async () => {
+      prisma.ship.findUnique.mockResolvedValue({
+        id: 'ship-1',
+        userId: 'user-1',
+      });
+      prisma.designWinner.findFirst.mockResolvedValue(null);
+      prisma.designQueueEntry.findFirst.mockResolvedValue({ id: 'entry-1' });
+      prisma.designWinClaim.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.removeMine('user-1', 'ship-1'),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.ship.delete).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si el barco tiene un reclamo de victoria pendiente', async () => {
+      prisma.ship.findUnique.mockResolvedValue({
+        id: 'ship-1',
+        userId: 'user-1',
+      });
+      prisma.designWinner.findFirst.mockResolvedValue(null);
+      prisma.designQueueEntry.findFirst.mockResolvedValue(null);
+      prisma.designWinClaim.findFirst.mockResolvedValue({ id: 'claim-1' });
+
+      await expect(
+        service.removeMine('user-1', 'ship-1'),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.ship.delete).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si el barco no pertenece al usuario', async () => {
+      prisma.ship.findUnique.mockResolvedValue({
+        id: 'ship-1',
+        userId: 'user-1',
+      });
+
+      await expect(
+        service.removeMine('user-2', 'ship-1'),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.ship.delete).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si el barco no existe', async () => {
+      prisma.ship.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.removeMine('user-1', 'no-existe'),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 });

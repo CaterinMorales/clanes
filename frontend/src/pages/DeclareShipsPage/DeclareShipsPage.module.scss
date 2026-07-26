@@ -145,3 +145,15 @@
   font-size: 0.85rem;
   margin: 0.2rem 0 0;
 }
+
+.editForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cardActions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
