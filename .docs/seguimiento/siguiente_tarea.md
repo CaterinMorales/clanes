@@ -12,7 +12,17 @@ No hay que "seguir con la siguiente tarea del plan" porque no queda ninguna. Las
 
 **No asumir de memoria que sigue existiendo una tarea `[ ]` pendiente sin volver a leer `plan_de_trabajo.md` primero.**
 
-### Última tarea cerrada: Etapa 24 — Admin puede editar un evento ya creado (`[24.1]` backend + `[24.2]` frontend)
+### Última tarea cerrada: botón "Copiar" para TeamSpeak en Inicio (fix puntual, no es una etapa formal)
+
+- **Pedido de la usuaria:** el dato de TeamSpeak en "Inicio" no es una URL (a diferencia de Discord/WhatsApp/YouTube) — es una dirección de servidor para copiar y pegar en el cliente, no para abrir en el navegador.
+- **Qué se cambió:** en `HomePage.tsx`, `SOCIAL_LINKS` gana un flag `copyOnly` (solo `teamspeakUrl`). Si `copyOnly`, se renderiza un `<button>` que llama `navigator.clipboard.writeText()` en vez de un `<a href>`, con feedback "¡Copiado!" por 2s. Placeholder del campo admin actualizado a "Dirección de TeamSpeak (no es una URL)".
+- **Detalle no trivial para futuros tests con clipboard:** `userEvent.setup()` de Testing Library instala su propio stub de `navigator.clipboard` — si se define el mock de `writeText` antes de llamar `setup()`, éste lo pisa silenciosamente (el test falla con "0 calls" sin error visible). Definir el mock de clipboard **después** de `userEvent.setup()`.
+- Test nuevo en `HomePage.test.tsx`, suite completa frontend 55/55, `tsc -b --force` limpio.
+- **Tarea frontend-only** — no aplicó el gate de `docker build`.
+- Archivos tocados: `frontend/src/pages/HomePage/HomePage.tsx`, `frontend/src/pages/HomePage/HomePage.module.scss`, `frontend/src/pages/HomePage/HomePage.test.tsx`.
+- **No commiteado** — igual que el resto de los cambios de esta sesión.
+
+### Tarea cerrada previa: Etapa 24 — Admin puede editar un evento ya creado (`[24.1]` backend + `[24.2]` frontend)
 
 - **Qué se construyó:** `PATCH /events/:id` (admin-only) reutiliza el `validateEvent` de `create`; a diferencia de crear, si `fechaFin` no viene en el body se fuerza a `null` explícitamente (permite borrar una fecha de fin ya cargada). Frontend: nuevo `EventEditForm.tsx` con botón "Editar evento" en `EventDesigns.tsx` (solo admin) — reusa el mismo schema de zod que la creación (extraído a `eventFormSchema.ts`), prellena fecha/hora convertidas a la zona horaria del navegador, y si el admin cambia el selector de zona, recalcula los campos **desde el `fechaInicio`/`fechaFin` original en UTC** (no desde lo tipeado), usando la nueva función `utcIsoToZonedDateTime()` en `lib/timezone.ts` (inversa de `zonedDateTimeToUtcIso`).
 - **Detalle no trivial encontrado durante la verificación:** el formulario de edición comparte los mismos textos de label que el de creación (ambos visibles a la vez en pantalla) — hubo que usar `within(formulario)` en los tests en vez de `getByLabelText` global para evitar ambigüedad; no hizo falta cambiar el texto visible al usuario real.
@@ -40,5 +50,5 @@ No hay que "seguir con la siguiente tarea del plan" porque no queda ninguna. Las
 - **Generar un JWT de prueba sin pasar por el login real de Google:** `node -e` con `jsonwebtoken`, firmando `{ sub: '<userId>' }` con el `JWT_SECRET` real (sin comillas) del entorno que se esté probando.
 - **`psql` no está en el PATH:** usar `node -e` con `@prisma/adapter-pg` + `PrismaClient` generado desde `backend/dist/generated/prisma/client` (no `src/generated`, que queda en TS sin compilar) para queries ad-hoc; producción: `DATABASE_PUBLIC_URL`.
 - **Trabajo en curso fuera del plan (configuración de dominio):** migración DNS de `clanes.site` a Cloudflare — nameservers cambiados y propagados, registros cargados. Falta confirmar "Active" en Cloudflare + SSL en Railway, y completar pasos 5-7 de `.docs/config_dominio.md`. No se tocó en ninguna sesión reciente.
-- **Fixes puntuales fuera del orden del plan, hechos en sesiones recientes** (documentados en `tareas_realizadas.md`, sin ítem propio en `plan_de_trabajo.md`): invalidación de queries faltante tras declarar barco/aprobar jugador; estado de evento (Próximamente/En curso/Finalizado) con filtro "Ver finalizados"; columna "Restante" en la tabla de Retornos; fix de paginación de `[21.1]` (quedó como tarea formal del plan).
-- **Commit/push:** hay cambios de las Etapas 22, 23 y 24 sin commitear al cierre de esta sesión. Verificar con `git status`/`git diff` antes de asumir el estado — no repetir el error de sesiones anteriores de declarar un "acumulado" sin verificar primero, pero tampoco asumir que ya está commiteado sin chequear.
+- **Fixes puntuales fuera del orden del plan, hechos en sesiones recientes** (documentados en `tareas_realizadas.md`, sin ítem propio en `plan_de_trabajo.md`): invalidación de queries faltante tras declarar barco/aprobar jugador; estado de evento (Próximamente/En curso/Finalizado) con filtro "Ver finalizados"; columna "Restante" en la tabla de Retornos; botón "Copiar" para TeamSpeak en Inicio; fix de paginación de `[21.1]` (quedó como tarea formal del plan).
+- **Commit/push:** hay cambios de las Etapas 22, 23, 24 y del fix de TeamSpeak sin commitear al cierre de esta sesión. Verificar con `git status`/`git diff` antes de asumir el estado — no repetir el error de sesiones anteriores de declarar un "acumulado" sin verificar primero, pero tampoco asumir que ya está commiteado sin chequear.

@@ -114,6 +114,42 @@ describe('HomePage', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('un jugador ve un botón para copiar el valor de TeamSpeak en vez de un link', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(jugador);
+    mockedFetchAnnouncements.mockResolvedValue([]);
+    mockedFetchClanSettings.mockResolvedValue({
+      ...emptySettings,
+      teamspeakUrl: 'ts.clan-ejemplo.com:9987',
+    });
+    mockedFetchEvents.mockResolvedValue([]);
+
+    // userEvent.setup() instala su propio stub de navigator.clipboard (para
+    // simular copy/paste) — hay que definir el nuestro DESPUÉS de llamarlo,
+    // si no queda pisado por el de la librería.
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    renderPage();
+
+    expect(
+      screen.queryByRole('link', { name: 'TeamSpeak' }),
+    ).not.toBeInTheDocument();
+    const boton = await screen.findByRole('button', {
+      name: 'Copiar TeamSpeak',
+    });
+
+    await user.click(boton);
+
+    expect(writeText).toHaveBeenCalledWith('ts.clan-ejemplo.com:9987');
+    expect(
+      await screen.findByRole('button', { name: '¡Copiado!' }),
+    ).toBeInTheDocument();
+  });
+
   it('un admin puede publicar un anuncio nuevo y aparece de inmediato en el listado', async () => {
     mockedFetchCurrentUser.mockResolvedValue(admin);
     mockedFetchAnnouncements.mockResolvedValueOnce([]);

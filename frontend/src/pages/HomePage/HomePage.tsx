@@ -22,9 +22,10 @@ import styles from './HomePage.module.scss';
 const SOCIAL_LINKS: {
   key: keyof UpdateClanSettingsInput;
   label: string;
+  copyOnly?: boolean;
 }[] = [
   { key: 'discordUrl', label: 'Discord' },
-  { key: 'teamspeakUrl', label: 'TeamSpeak' },
+  { key: 'teamspeakUrl', label: 'TeamSpeak', copyOnly: true },
   { key: 'whatsappUrl', label: 'WhatsApp' },
   { key: 'youtubeUrl', label: 'YouTube' },
 ];
@@ -35,6 +36,7 @@ export function HomePage() {
 
   const [titulo, setTitulo] = useState('');
   const [contenido, setContenido] = useState('');
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const announcementsQuery = useQuery({
     queryKey: ['announcements'],
@@ -113,6 +115,17 @@ export function HomePage() {
     ({ key }) => settings?.[key as keyof typeof settings],
   );
 
+  async function copiarValor(key: string, valor: string) {
+    try {
+      await navigator.clipboard.writeText(valor);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
+    } catch {
+      // Sin permiso/soporte de clipboard en el navegador — se ignora, el
+      // valor sigue visible en pantalla para copiar a mano.
+    }
+  }
+
   return (
     <div className={styles.wrapper}>
       <header className={styles.header}>
@@ -131,17 +144,28 @@ export function HomePage() {
 
         {activeSocialLinks.length > 0 ? (
           <ul className={styles.socialList}>
-            {activeSocialLinks.map(({ key, label }) => (
-              <li key={key}>
-                <a
-                  href={settings?.[key as keyof typeof settings] ?? undefined}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {label}
-                </a>
-              </li>
-            ))}
+            {activeSocialLinks.map(({ key, label, copyOnly }) => {
+              const valor = settings?.[key as keyof typeof settings] ?? '';
+              if (copyOnly) {
+                return (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      onClick={() => copiarValor(key, valor)}
+                    >
+                      {copiedKey === key ? '¡Copiado!' : `Copiar ${label}`}
+                    </button>
+                  </li>
+                );
+              }
+              return (
+                <li key={key}>
+                  <a href={valor} target="_blank" rel="noreferrer">
+                    {label}
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         ) : (
           !isAdmin && (
@@ -154,13 +178,17 @@ export function HomePage() {
         {isAdmin && clanSettingsQuery.data && (
           <div className={styles.form}>
             <div className={styles.row}>
-              {SOCIAL_LINKS.map(({ key, label }) => (
+              {SOCIAL_LINKS.map(({ key, label, copyOnly }) => (
                 <div className={styles.field} key={key}>
                   <label htmlFor={key}>{label}</label>
                   <input
                     id={key}
                     defaultValue={settings?.[key as keyof typeof settings] ?? ''}
-                    placeholder={`URL de ${label}`}
+                    placeholder={
+                      copyOnly
+                        ? `Dirección de ${label} (no es una URL)`
+                        : `URL de ${label}`
+                    }
                     onBlur={(event) => {
                       const value = event.target.value.trim();
                       if (value !== (settings?.[key as keyof typeof settings] ?? '')) {
