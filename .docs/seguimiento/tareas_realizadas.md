@@ -1,3 +1,12 @@
+## [2026-07-26] Botón "Copiar" para TeamSpeak en Inicio (en vez de link) — fix puntual fuera del plan
+
+- **Pedido de la usuaria:** en "Inicio", el dato de TeamSpeak que cargan los administradores no es una URL (a diferencia de Discord/WhatsApp/YouTube) — es una dirección de servidor pensada para copiar y pegar en el cliente de TeamSpeak, no para abrir en el navegador. El botón debía dejar de comportarse como link y pasar a copiar el valor al portapapeles.
+- **Frontend (`HomePage.tsx`):** `SOCIAL_LINKS` gana un flag `copyOnly` (solo en `teamspeakUrl`). En el listado de redes activas, si `copyOnly` es `true` se renderiza un `<button>` ("Copiar TeamSpeak" → "¡Copiado!" por 2s tras copiar) que llama `navigator.clipboard.writeText(valor)` en vez de un `<a href>`; el resto de las redes no cambia. En el formulario de admin, el placeholder del campo TeamSpeak pasa a "Dirección de TeamSpeak (no es una URL)" en vez de "URL de TeamSpeak". Fallo de `clipboard.writeText` (sin permiso/soporte del navegador) se ignora silenciosamente — el valor sigue visible en el input para copiar a mano.
+- **Detalle no trivial encontrado escribiendo el test:** `userEvent.setup()` (Testing Library) instala su propio stub de `navigator.clipboard` para simular copy/paste — si se define el mock de `writeText` **antes** de llamar `userEvent.setup()`, éste lo pisa silenciosamente y el test falla con "0 calls" aunque el handler del componente se ejecute bien. Hay que definir el mock de clipboard **después** de `userEvent.setup()`.
+- Test nuevo en `HomePage.test.tsx`: un jugador ve el botón "Copiar TeamSpeak" (no un link), al hacer click se llama `navigator.clipboard.writeText` con el valor cargado y el botón cambia a "¡Copiado!". Suite completa frontend 55/55, `tsc -b --force` sin errores.
+- **Tarea frontend-only** (no tocó backend) — no aplicó el gate de `docker build`.
+- Archivos tocados: `frontend/src/pages/HomePage/HomePage.tsx`, `frontend/src/pages/HomePage/HomePage.module.scss`, `frontend/src/pages/HomePage/HomePage.test.tsx`.
+
 ## [2026-07-26] [24.1]/[24.2] Admin puede editar un evento ya creado (nombre y fechas, con zona horaria) — cierra Etapa 24
 
 - **Pedido de la usuaria:** poder modificar la información de un evento ya creado (ej. fecha de inicio/fin), con el mismo selector de zona horaria que ya existe al crear un evento, para que los cálculos derivados (estado del evento, cuenta regresiva) se recalculen bien.
