@@ -5,30 +5,53 @@
 @mixin dark-theme-tokens {
   --color-bg: #0d1b2a; // Abismo Marino
   --color-surface: #1b263b; // Madera de Caoba
+  --color-surface-raised: #243b55; // Un escalón más claro, hover de tarjetas/botones
   --color-paper: #eae0d5; // Pergamino Viejo
   --color-accent: #c68b59; // Oro de Doblón
+  --color-accent-hover: #d9a06b;
   --color-accent-2: #a72636; // Rojo Bóveda
+  --color-accent-2-hover: #8c1f2c;
   --color-text: #f4f1de; // Marfil Navío
   --color-text-muted: #a39a8b; // Arena de Isla
   --color-danger: #e63946; // Fuego de Cañón
+  --color-danger-bg: rgba(230, 57, 70, 0.14);
   --color-success: #2a9d8f; // Esmeralda de Botín
+  --color-success-hover: #238277;
+  --color-success-bg: rgba(42, 157, 143, 0.16);
+  --color-accent-bg: rgba(198, 139, 89, 0.16);
   --color-border: rgba(163, 154, 139, 0.25);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 
 @mixin light-theme-tokens {
   --color-bg: #eae0d5; // Pergamino Viejo
   --color-surface: #f7f1e6;
+  --color-surface-raised: #ffffff;
   --color-paper: #ffffff;
   --color-accent: #a9683b;
+  --color-accent-hover: #8f5730;
   --color-accent-2: #a72636;
+  --color-accent-2-hover: #8c1f2c;
   --color-text: #0d1b2a; // Abismo Marino
   --color-text-muted: #6b6355;
   --color-danger: #b8232f;
+  --color-danger-bg: rgba(184, 35, 47, 0.1);
   --color-success: #1f7a70;
+  --color-success-hover: #195f58;
+  --color-success-bg: rgba(31, 122, 112, 0.1);
+  --color-accent-bg: rgba(169, 104, 59, 0.1);
   --color-border: rgba(13, 27, 42, 0.14);
+  --shadow-sm: 0 1px 2px rgba(13, 27, 42, 0.1);
+  --shadow-md: 0 4px 12px rgba(13, 27, 42, 0.14);
 }
 
 :root {
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 999px;
+
   @include dark-theme-tokens;
 }
 

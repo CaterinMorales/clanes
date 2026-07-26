@@ -12,6 +12,7 @@ import {
 import type { Design } from '../../features/events/api';
 import { ApiError } from '../../lib/api';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
+import { Alert } from '../../components/Alert/Alert';
 import styles from './EventsPage.module.scss';
 
 interface DesignItemProps {
@@ -130,12 +131,14 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
         <div className={styles.designActions}>
           <button
             type="button"
+            className="btn-ghost"
             onClick={() => setShowPending((prev) => !prev)}
           >
             {showPending ? 'Ocultar pendientes' : 'Ver pendientes'}
           </button>
           <button
             type="button"
+            className="btn-ghost"
             onClick={() => setShowWinnersList((prev) => !prev)}
           >
             {showWinnersList ? 'Ocultar ganadores' : 'Ver ganadores'}
@@ -143,12 +146,17 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
           {isAdmin && (
             <button
               type="button"
+              className="btn-ghost"
               onClick={() => setShowWinnersForm((prev) => !prev)}
             >
               {showWinnersForm ? 'Cancelar' : 'Marcar ganadores'}
             </button>
           )}
-          <button type="button" onClick={() => setShowQueue((prev) => !prev)}>
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => setShowQueue((prev) => !prev)}
+          >
             {showQueue ? 'Ocultar cola de turnos' : 'Ver cola de turnos'}
           </button>
         </div>
@@ -216,17 +224,18 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
           </div>
           <button
             type="button"
+            className="btn-primary"
             disabled={mutation.isPending || selectedShipIds.length === 0}
             onClick={() => mutation.mutate()}
           >
             {mutation.isPending ? 'Marcando…' : 'Confirmar ganadores'}
           </button>
           {mutation.isError && (
-            <span className={styles.error}>
+            <Alert variant="error">
               {mutation.error instanceof ApiError
                 ? mutation.error.message
                 : 'No se pudo marcar a los ganadores.'}
-            </span>
+            </Alert>
           )}
         </div>
       )}
@@ -250,7 +259,11 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
                         <span className={styles.designActions}>
                           <ConfirmDialog
                             trigger={
-                              <button type="button" disabled={resolveTurnMutation.isPending}>
+                              <button
+                                type="button"
+                                className="btn-primary"
+                                disabled={resolveTurnMutation.isPending}
+                              >
                                 Ganó el diseño
                               </button>
                             }
@@ -261,6 +274,7 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
                           />
                           <button
                             type="button"
+                            className="btn-secondary"
                             disabled={resolveTurnMutation.isPending}
                             onClick={() => resolveTurnMutation.mutate(false)}
                           >
@@ -275,6 +289,7 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
                       trigger={
                         <button
                           type="button"
+                          className="btn-secondary"
                           disabled={removeFromQueueMutation.isPending}
                         >
                           Quitar de la cola
@@ -294,16 +309,17 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
             </ol>
           )}
           {resolveTurnMutation.isError && (
-            <span className={styles.error}>
+            <Alert variant="error">
               {resolveTurnMutation.error instanceof ApiError
                 ? resolveTurnMutation.error.message
                 : 'No se pudo resolver el turno.'}
-            </span>
+            </Alert>
           )}
 
           {isAdmin && (
             <button
               type="button"
+              className="btn-secondary"
               onClick={() => setShowQueueForm((prev) => !prev)}
             >
               {showQueueForm ? 'Cancelar' : 'Armar cola'}
@@ -334,6 +350,7 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
                 trigger={
                   <button
                     type="button"
+                    className="btn-primary"
                     disabled={
                       setQueueMutation.isPending ||
                       selectedQueueShipIds.length === 0
@@ -351,11 +368,11 @@ export function DesignItem({ design, isAdmin }: DesignItemProps) {
                 onConfirm={() => setQueueMutation.mutate()}
               />
               {setQueueMutation.isError && (
-                <span className={styles.error}>
+                <Alert variant="error">
                   {setQueueMutation.error instanceof ApiError
                     ? setQueueMutation.error.message
                     : 'No se pudo armar la cola.'}
-                </span>
+                </Alert>
               )}
             </div>
           )}

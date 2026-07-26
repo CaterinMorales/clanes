@@ -38,6 +38,85 @@
 
 - **Confirmación obligatoria para acciones destructivas o de cambio de estado**: toda acción de activar/desactivar o eliminar (jugadores, barcos, reglas, multas, enemigos, etc.) debe mostrar un modal de confirmación de seguridad antes de ejecutarse, pidiendo al usuario confirmar que está seguro de realizar la acción. Se implementa como un único componente de diálogo de confirmación reutilizable (sobre Radix UI), en lugar de confirmaciones ad-hoc por pantalla.
 
+### Rediseño visual — validación de paleta, botones y alertas (pendiente de implementar)
+
+Trabajo de diseño solicitado explícitamente por la usuaria: revisar la paleta bajo criterio profesional para un sitio de temática pirata, y resolver dos deudas visuales concretas detectadas en el producto actual — los botones son controles nativos sin estilo propio consistente entre pantallas, y los mensajes de éxito/error de casi cualquier formulario (13 pantallas relevadas) se muestran como texto plano de color (`<span>`/`<p>` con solo `color` + `font-size`), sin jerarquía visual, sin ícono, sin fondo ni borde que los distinga del resto del contenido.
+
+#### 1. Validación de la paleta pirata/naval existente
+
+La paleta definida arriba (Abismo Marino / Madera de Caoba / Pergamino Viejo / Oro de Doblón / Rojo Bóveda / Esmeralda de Botín) **se valida y se mantiene** — es la combinación estándar de la ambientación "pirata/naval premium" que usan referentes del género (paletas oscuras de azul profundo + dorado envejecido + acentos rojo sangre/verde esmeralda, en vez de la opción "de disfraz" de marrón+rojo+amarillo plano, que se ve genérica y menos legible). Motivos concretos para mantenerla en vez de reemplazarla:
+
+- **Contraste**: `#F4F1DE` (Marfil Navío) sobre `#0D1B2A` (Abismo Marino) da un ratio de contraste ≈ 15.3:1 — muy por encima del mínimo WCAG AA (4.5:1) y AAA (7:1) para texto normal. El tema claro (`#0D1B2A` sobre `#EAE0D5`) da un ratio equivalente por ser la misma pareja invertida.
+- **Diferenciación semántica**: los tres colores de estado (`--color-accent` dorado, `--color-danger` rojo, `--color-success` verde esmeralda) están suficientemente separados en tono como para no confundirse entre sí ni con el acento primario, incluso para deuteranopía/protanopía parcial (dorado vs. verde vs. rojo mantienen diferencia de luminosidad, no solo de matiz).
+- **Coherencia temática**: cada color tiene un anclaje narrativo pirata explícito (doblón, pergamino, cañón, botín) en vez de ser una paleta corporativa genérica reetiquetada — esto es justamente lo que distingue a un sitio "con tema" de uno con colores decorativos sueltos.
+
+**Ajuste que sí se agrega** (no cambia ningún HEX existente, solo completa la escala para que botones/alertas tengan superficies intermedias donde apoyarse):
+
+| Token nuevo | Dark | Light | Uso |
+|---|---|---|---|
+| `--color-surface-raised` | `#243B55` | `#FFFFFF` | Fondo de tarjetas/botones en estado hover, un escalón más claro que `--color-surface`. |
+| `--color-accent-hover` | `#D9A06B` | `#8F5730` | Hover/active del acento primario (dorado), sin recalcular en cada componente. |
+| `--color-accent-2-hover` | `#8C1F2C` | `#8C1F2C` | Hover/active del acento secundario (rojo). |
+| `--color-success-hover` | `#238277` | `#195f58` | Hover/active de acciones de éxito/confirmación positiva. |
+| `--color-danger-bg` | `rgba(230, 57, 70, 0.14)` | `rgba(184, 35, 47, 0.10)` | Fondo tenue de alertas de error (nunca el rojo sólido detrás de texto largo, ilegible). |
+| `--color-success-bg` | `rgba(42, 157, 143, 0.16)` | `rgba(31, 122, 112, 0.10)` | Fondo tenue de alertas de éxito. |
+| `--color-accent-bg` | `rgba(198, 139, 89, 0.16)` | `rgba(169, 104, 59, 0.10)` | Fondo tenue de alertas informativas/neutras. |
+| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.35)` | `0 1px 2px rgba(13,27,42,0.10)` | Elevación sutil de botones/tarjetas. |
+| `--shadow-md` | `0 4px 12px rgba(0,0,0,0.45)` | `0 4px 12px rgba(13,27,42,0.14)` | Elevación de modales/alertas flotantes. |
+| `--radius-sm` | `4px` | — | Inputs, badges pequeños (ya en uso implícito, se formaliza). |
+| `--radius-md` | `6px` | — | Botones, campos, la mayoría de los controles (ya es el valor dominante: 44 de 59 usos actuales de `border-radius` en el código). |
+| `--radius-lg` | `8px` | — | Tarjetas, contenedores, alertas. |
+| `--radius-pill` | `999px` | — | Badges de estado (ya en uso: `estadoBadge`, etc.). |
+
+Se descarta introducir una paleta nueva desde cero: reemplazar HEX ya usados en producción por otros similares no aporta valor y arriesga inconsistencias (algún componente quedaría con el valor viejo hardcodeado en vez del token). El trabajo real está en construir **botones y alertas como componentes con estado**, no en cambiar de paleta.
+
+#### 2. Sistema de botones
+
+Hoy los botones son `<button>` nativos con estilos declarados manualmente y duplicados en cada `*.module.scss` (fondo `--color-accent`, texto `--color-bg`, `border-radius: 6px`, `:disabled { opacity: 0.6 }` repetido en al menos 8 archivos distintos, cada uno con leves diferencias de padding/font-weight). Se reemplaza por una escala de variantes definida una sola vez en SASS (mixins, no un componente React nuevo — se mantiene la decisión ya tomada de "SASS puro, sin librería de UI") y consumida vía clases utilitarias:
+
+| Variante | Uso | Fondo | Texto | Borde |
+|---|---|---|---|---|
+| `.btn-primary` | Acción principal de una pantalla/formulario (crear, guardar, confirmar) | `--color-accent` | `--color-bg` | ninguno |
+| `.btn-secondary` | Acción alternativa no destructiva (cancelar, ver más, alternar vista) | transparente | `--color-text` | `--color-border` |
+| `.btn-danger` | Acción destructiva confirmada dentro de un `ConfirmDialog` (eliminar, desactivar, quitar de la cola) | `--color-danger` | `--color-text` (marfil, no negro — mejor contraste sobre rojo) | ninguno |
+| `.btn-ghost` | Acciones de bajo énfasis dentro de listas/tablas (toggles "ver pendientes", "editar") | transparente | `--color-text-muted` | ninguno, solo `background` en hover |
+
+Estados obligatorios para las 4 variantes (hoy solo existe `:disabled` con opacidad, sin `:hover`/`:focus-visible` diferenciado):
+
+- **Hover**: usa el token `*-hover` correspondiente (fondo más claro/oscuro un escalón, `--shadow-sm` nuevo).
+- **Focus-visible**: `outline: 2px solid var(--color-accent); outline-offset: 2px` — hoy no hay ningún estilo de foco visible propio, se depende del outline por defecto del navegador (inconsistente entre Chrome/Firefox y a veces invisible sobre fondos oscuros). Es una mejora de accesibilidad, no solo estética.
+- **Active/pressed**: `transform: translateY(1px)` + remueve `--shadow-sm`, para dar sensación táctil de "botón de madera/metal presionado".
+- **Disabled**: se mantiene `opacity: 0.6; cursor: not-allowed`, ya validado y consistente en todo el código actual.
+
+No se introduce iconografía en los botones en esta etapa (no hay un set de íconos pirata elegido todavía) — queda fuera de alcance salvo que la usuaria lo pida explícitamente.
+
+#### 3. Sistema de alertas (reemplaza el texto plano de éxito/error)
+
+Se reemplaza el patrón actual —
+
+```tsx
+{mutation.isError && (
+  <span className={styles.error}>{mensaje}</span>
+)}
+```
+
+— por un componente **`Alert`** (`frontend/src/components/Alert/Alert.tsx`), reutilizable en las 13 pantallas relevadas, con esta forma:
+
+| Variante | Fondo | Borde izq. | Ícono (texto/unicode, sin librería de íconos nueva) | Uso |
+|---|---|---|---|---|
+| `success` | `--color-success-bg` | `--color-success` (4px sólido) | ✓ | Confirmaciones de guardado/creación exitosa. |
+| `error` | `--color-danger-bg` | `--color-danger` (4px sólido) | ⚠ | Errores de validación o de servidor (reemplaza todos los `ApiError` mostrados hoy como texto suelto). |
+| `info` | `--color-accent-bg` | `--color-accent` (4px sólido) | ⚓ | Avisos neutros (ej. "ya existe una cola, se reemplazará"). |
+
+Reglas de diseño:
+
+- Caja con `border-radius: var(--radius-lg)`, `padding: 0.75rem 1rem`, borde izquierdo grueso (4px) como acento de color — patrón "banda de aviso", no un simple cambio de color de texto.
+- El ícono va en un `<span>` aparte con `aria-hidden="true"`; el mensaje real para lectores de pantalla se mantiene como texto plano dentro del componente (no depende del ícono para transmitir significado).
+- Reemplaza **todas** las apariciones actuales de `styles.error`/`styles.success` como texto suelto (`DesignItem.tsx`, `EventsPage.tsx`, `EventEditForm.tsx`, `EventDesigns.tsx`, `DeclareShipsPage.tsx`, `HomePage.tsx`, `PlayersPage.tsx`, `ReturnsPage.tsx`, `DonationRulesPage.tsx`, `PendingUsersPage.tsx`, `EnemiesPage.tsx`, `ReturnRowForm.tsx`, `DonationsPage`), sin cambiar la lógica de qué mutación dispara qué mensaje — es un cambio de presentación, no de comportamiento.
+- Las clases sueltas `.error`/`.success` de cada `*.module.scss` se eliminan a medida que cada pantalla migra a `<Alert>`, para no dejar dos sistemas de aviso conviviendo indefinidamente.
+
+**Esto queda documentado como decisión de diseño; la implementación (tokens nuevos en `_tokens.scss`, mixins de botón, componente `Alert` y migración de las 13 pantallas) es la tarea siguiente, a ejecutar cuando la usuaria lo confirme.**
+
 ### Negocio
 
 - **Costo mínimo por sobre escalabilidad**: todas las decisiones de infraestructura priorizan planes gratuitos o de menor costo posible, asumiendo el volumen de uso de un clan (decenas/pocos cientos de jugadores), no de una aplicación masiva.

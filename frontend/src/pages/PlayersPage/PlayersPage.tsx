@@ -241,6 +241,7 @@ export function PlayersPage() {
               row.original.estadoUsuario === 'DESACTIVADO' ? (
                 <button
                   type="button"
+                  className="btn-secondary"
                   onClick={() =>
                     toggleActiveMutation.mutate({
                       userId: row.original.userId,
@@ -252,7 +253,11 @@ export function PlayersPage() {
                 </button>
               ) : (
                 <ConfirmDialog
-                  trigger={<button type="button">Desactivar</button>}
+                  trigger={
+                    <button type="button" className="btn-secondary">
+                      Desactivar
+                    </button>
+                  }
                   title="Desactivar cuenta"
                   description={`¿Confirmás desactivar la cuenta asociada a "${row.original.nombreBarco}"? El jugador perderá acceso al resto de la plataforma hasta que se reactive.`}
                   confirmLabel="Desactivar"

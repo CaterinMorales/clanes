@@ -5,6 +5,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { fetchPlayers } from '../../features/players/api';
 import { createDonation } from '../../features/donations/api';
 import { ApiError } from '../../lib/api';
+import { Alert } from '../../components/Alert/Alert';
 import styles from './DonationsPage.module.scss';
 
 const donationSchema = z.object({
@@ -133,15 +134,15 @@ export function AdminDonationForm() {
         </button>
 
         {mutation.isSuccess && (
-          <p className={styles.success}>Donación registrada como aprobada.</p>
+          <Alert variant="success">Donación registrada como aprobada.</Alert>
         )}
 
         {mutation.isError && (
-          <p className={styles.error}>
+          <Alert variant="error">
             {mutation.error instanceof ApiError
               ? mutation.error.message
               : 'No se pudo registrar la donación. Intentá de nuevo.'}
-          </p>
+          </Alert>
         )}
       </form>
     </>

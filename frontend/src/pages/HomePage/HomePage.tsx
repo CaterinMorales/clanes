@@ -14,6 +14,7 @@ import type { UpdateClanSettingsInput } from '../../features/clanSettings/api';
 import { fetchEvents } from '../../features/events/api';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
 import { EventCountdown } from '../../components/EventCountdown/EventCountdown';
+import { Alert } from '../../components/Alert/Alert';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
@@ -201,11 +202,11 @@ export function HomePage() {
             </div>
 
             {updateSettingsMutation.isError && (
-              <p className={styles.error}>
+              <Alert variant="error">
                 {updateSettingsMutation.error instanceof ApiError
                   ? updateSettingsMutation.error.message
                   : 'No se pudo guardar. Intentá de nuevo.'}
-              </p>
+              </Alert>
             )}
           </div>
         )}
@@ -253,11 +254,11 @@ export function HomePage() {
             </button>
 
             {createAnnouncementMutation.isError && (
-              <p className={styles.error}>
+              <Alert variant="error">
                 {createAnnouncementMutation.error instanceof ApiError
                   ? createAnnouncementMutation.error.message
                   : 'No se pudo publicar el anuncio. Intentá de nuevo.'}
-              </p>
+              </Alert>
             )}
           </form>
         )}

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createDesign } from '../../features/events/api';
 import type { EventEstado, EventRow } from '../../features/events/api';
 import { ApiError } from '../../lib/api';
+import { Alert } from '../../components/Alert/Alert';
 import { DesignItem } from './DesignItem';
 import { EventEditForm } from './EventEditForm';
 import styles from './EventsPage.module.scss';
@@ -49,6 +50,7 @@ export function EventDesigns({ event, isAdmin }: EventDesignsProps) {
         {isAdmin && (
           <button
             type="button"
+            className="btn-ghost"
             onClick={() => setShowEditForm((prev) => !prev)}
           >
             {showEditForm ? 'Cancelar' : 'Editar evento'}
@@ -95,15 +97,19 @@ export function EventDesigns({ event, isAdmin }: EventDesignsProps) {
             accept="image/*"
             onChange={(e) => setImagen(e.target.files?.[0] ?? null)}
           />
-          <button type="submit" disabled={mutation.isPending || !nombre.trim()}>
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={mutation.isPending || !nombre.trim()}
+          >
             {mutation.isPending ? 'Agregando…' : 'Agregar diseño'}
           </button>
           {mutation.isError && (
-            <span className={styles.error}>
+            <Alert variant="error">
               {mutation.error instanceof ApiError
                 ? mutation.error.message
                 : 'No se pudo agregar el diseño.'}
-            </span>
+            </Alert>
           )}
         </form>
       )}

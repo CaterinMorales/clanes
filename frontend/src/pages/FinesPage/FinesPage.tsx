@@ -7,6 +7,7 @@ import { createFine } from '../../features/fines/api';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
+import { Alert } from '../../components/Alert/Alert';
 import styles from './FinesPage.module.scss';
 
 const fineSchema = z
@@ -199,17 +200,17 @@ export function FinesPage() {
         </button>
 
         {mutation.isSuccess && (
-          <p className={styles.success}>
+          <Alert variant="success">
             Se generaron {mutation.data.multasGeneradas} multa(s) pendiente(s).
-          </p>
+          </Alert>
         )}
 
         {mutation.isError && (
-          <p className={styles.error}>
+          <Alert variant="error">
             {mutation.error instanceof ApiError
               ? mutation.error.message
               : 'No se pudo aplicar la multa. Intentá de nuevo.'}
-          </p>
+          </Alert>
         )}
       </form>
     </div>

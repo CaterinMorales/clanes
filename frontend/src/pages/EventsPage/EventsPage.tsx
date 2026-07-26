@@ -6,6 +6,7 @@ import { createEvent, fetchEvents } from '../../features/events/api';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
+import { Alert } from '../../components/Alert/Alert';
 import {
   TIME_ZONE_OPTIONS,
   getBrowserTimeZone,
@@ -190,18 +191,18 @@ export function EventsPage() {
 
           <button
             type="submit"
-            className={styles.submitButton}
+            className="btn-primary"
             disabled={mutation.isPending}
           >
             {mutation.isPending ? 'Creando…' : 'Crear evento'}
           </button>
 
           {mutation.isError && (
-            <p className={styles.error}>
+            <Alert variant="error">
               {mutation.error instanceof ApiError
                 ? mutation.error.message
                 : 'No se pudo crear el evento. Intentá de nuevo.'}
-            </p>
+            </Alert>
           )}
         </form>
       )}

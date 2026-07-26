@@ -10,6 +10,7 @@ import {
 import type { Enemy } from '../../features/enemies/api';
 import { DataTable } from '../../components/DataTable/DataTable';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
+import { Alert } from '../../components/Alert/Alert';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
@@ -262,11 +263,11 @@ export function EnemiesPage() {
           </button>
 
           {createMutation.isError && (
-            <p className={styles.error}>
+            <Alert variant="error">
               {createMutation.error instanceof ApiError
                 ? createMutation.error.message
                 : 'No se pudo agregar el enemigo. Intentá de nuevo.'}
-            </p>
+            </Alert>
           )}
         </form>
       )}

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createReturn } from '../../features/returns/api';
 import type { Moneda } from '../../types/donation';
 import { ApiError } from '../../lib/api';
+import { Alert } from '../../components/Alert/Alert';
 import styles from './ReturnsPage.module.scss';
 
 interface ReturnRowFormProps {
@@ -53,15 +54,15 @@ export function ReturnRowForm({ userId, barco }: ReturnRowFormProps) {
         <option value="ORO">Oro</option>
         <option value="PERLAS">Perlas</option>
       </select>
-      <button type="submit" disabled={mutation.isPending}>
+      <button type="submit" className="btn-primary" disabled={mutation.isPending}>
         {mutation.isPending ? 'Guardando…' : 'Registrar retorno'}
       </button>
       {mutation.isError && (
-        <span className={styles.error}>
+        <Alert variant="error">
           {mutation.error instanceof ApiError
             ? mutation.error.message
             : 'No se pudo registrar el retorno.'}
-        </span>
+        </Alert>
       )}
     </form>
   );
