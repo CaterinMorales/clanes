@@ -3,6 +3,9 @@
 .shell {
   display: flex;
   min-height: 100vh;
+  background:
+    linear-gradient(var(--overlay-app), var(--overlay-app)),
+    url('../../assets/public/fondo_inicio_701.webp') center / cover no-repeat fixed;
 }
 
 .content {
