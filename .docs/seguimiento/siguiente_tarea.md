@@ -15,7 +15,15 @@ Puntos clave (detalle completo en el plan):
 - **Tests:** actualizar `donation-rules.service.spec.ts` (genera una donación por barco calificado, no por jugador — el dataset mixto ya usado en `[32.1]`, con `jugador-1` teniendo 2 barcos, debería ahora poder generar 2 donaciones si ambos califican, no 1), `fines.service.spec.ts` (asigna por `shipIds`), nuevos casos en `returns.service.spec.ts` (dos barcos del mismo jugador con historiales distintos devuelven dos filas separadas y correctas — ya existe un test de este escenario en `[32.1]` pero todavía verifica el comportamiento "agregado por jugador"; hay que invertirlo).
 - **Verificación:** crear una regla de donación con una condición que califiquen ambos barcos de un jugador con 2 cuentas y confirmar 2 solicitudes generadas. Crear una multa "para todos" y confirmar que llega una por barco. Ver el resumen de retornos con un jugador de 2 barcos con historiales de donación distintos y confirmar que cada barco aparece en su propia fila con su "restante" correcto — usar los mismos datos reales de la base local (usuario `cmrxw1r200000v8utrvgkjwkp`, barcos `chilenitaa`/`chilenita`) para reproducir el caso real que motivó todo este trabajo.
 
-Después sigue `[32.3]` (frontend: selectores por barco en `AdminDonationForm`/`FinesPage`/`ReturnsPage`, más un selector de barco en `RequestDonationForm`/`MyDonationsPage` para el jugador con más de una cuenta).
+Después sigue `[32.3]` (frontend: selectores por barco en `FinesPage`/`ReturnsPage` — **`AdminDonationForm` ya se corrigió como fix puntual urgente, ver abajo, no hace falta repetirlo** —, más un selector de barco en `RequestDonationForm`/`MyDonationsPage` para el jugador con más de una cuenta).
+
+### Fix puntual urgente (fuera de orden, entre `[32.1]` y `[32.2]`): `AdminDonationForm.tsx` listaba un solo barco por jugador y además estaba roto
+
+- Tras cerrar `[32.1]`, la usuaria reportó que el selector de `AdminDonationForm.tsx` seguía mostrando un solo barco por jugador. Investigado: ese formulario es la porción de `[32.3]` (frontend) que todavía no se había implementado — seguía dedupeando por `userId` y **enviando `userId` a un backend que desde `[32.1]` espera `shipId`**, así que además de mostrar mal los barcos, la creación de donaciones desde esa pantalla estaba directamente rota.
+- Se corrigió de inmediato (adelanto puntual, no se esperó a `[32.3]` completo): `AdminDonationForm.tsx` lista todos los barcos por `shipId`, etiqueta `"Nombre (ID de cuenta)"`. `features/donations/api.ts`/`types/donation.ts` migrados a `shipId`. Test nuevo `AdminDonationForm.test.tsx`.
+- **`FinesPage.tsx` y `ReturnsPage.tsx` siguen con el mismo bug de dedupe, sin corregir** — eso es lo que queda de `[32.3]` cuando se retome.
+- Suite frontend 77/77, `tsc -b --force`/`npm run build` limpios. Verificado en vivo contra el backend real (donación creada apuntando al segundo barco del jugador de prueba, luego borrada).
+- **Sin commitear todavía.**
 
 ### Última tarea cerrada: `[32.1]` Backend — migrar `Donation` y `Retorno` de `userId` a `shipId`
 

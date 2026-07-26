@@ -9,7 +9,7 @@ import { Alert } from '../../components/Alert/Alert';
 import styles from './DonationsPage.module.scss';
 
 const donationSchema = z.object({
-  userId: z.string().min(1, 'Elegí un barco.'),
+  shipId: z.string().min(1, 'Elegí un barco.'),
   monto: z.number().positive('El monto debe ser mayor a 0.'),
   moneda: z.enum(['ORO', 'PERLAS']),
   motivo: z.string().trim().min(1, 'Ingresá el motivo.'),
@@ -33,7 +33,7 @@ export function AdminDonationForm() {
   } = useForm<FormValues>({
     resolver: zodResolver(donationSchema),
     defaultValues: {
-      userId: '',
+      shipId: '',
       monto: 0,
       moneda: 'ORO',
       motivo: '',
@@ -45,14 +45,7 @@ export function AdminDonationForm() {
     mutationFn: createDonation,
   });
 
-  const jugadoresUnicos = Array.from(
-    new Map(
-      (playersQuery.data ?? []).map((player) => [
-        player.userId,
-        player.nombreBarco,
-      ]),
-    ),
-  );
+  const barcos = playersQuery.data ?? [];
 
   return (
     <>
@@ -68,17 +61,17 @@ export function AdminDonationForm() {
         className={styles.form}
       >
         <div className={styles.field}>
-          <label htmlFor="userId">Barco</label>
-          <select id="userId" {...register('userId')}>
+          <label htmlFor="shipId">Barco</label>
+          <select id="shipId" {...register('shipId')}>
             <option value="">Seleccioná un barco…</option>
-            {jugadoresUnicos.map(([userId, nombreBarco]) => (
-              <option key={userId} value={userId}>
-                {nombreBarco}
+            {barcos.map((barco) => (
+              <option key={barco.id} value={barco.id}>
+                {barco.nombreBarco} ({barco.idCuenta})
               </option>
             ))}
           </select>
-          {errors.userId && (
-            <span className={styles.error}>{errors.userId.message}</span>
+          {errors.shipId && (
+            <span className={styles.error}>{errors.shipId.message}</span>
           )}
         </div>
 

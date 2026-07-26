@@ -29,7 +29,7 @@ export interface MyDonationRow {
 
 export interface Donation {
   id: string;
-  userId: string;
+  shipId: string;
   monto: string;
   moneda: string;
   fecha: string;
