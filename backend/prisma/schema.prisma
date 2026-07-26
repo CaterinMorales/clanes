@@ -49,36 +49,36 @@ enum Moneda {
 }
 
 model User {
-  id                 String             @id @default(cuid())
-  email              String             @unique
-  nombre             String
-  googleId           String             @unique
-  rol                Role               @default(JUGADOR)
-  estado             UserStatus         @default(PENDIENTE)
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-  ships              Ship[]
-  donations          Donation[]
-  retornos           Retorno[]
-  designWinners      DesignWinner[]
-  designQueueEntries DesignQueueEntry[]
-  notifications      Notification[]
-  announcements      Announcement[]
+  id            String         @id @default(cuid())
+  email         String         @unique
+  nombre        String
+  googleId      String         @unique
+  rol           Role           @default(JUGADOR)
+  estado        UserStatus     @default(PENDIENTE)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  ships         Ship[]
+  donations     Donation[]
+  retornos      Retorno[]
+  notifications Notification[]
+  announcements Announcement[]
 }
 
 model Ship {
-  id                  String   @id @default(cuid())
+  id                  String             @id @default(cuid())
   userId              String
-  user                User     @relation(fields: [userId], references: [id])
-  idCuenta            String   @unique
+  user                User               @relation(fields: [userId], references: [id])
+  idCuenta            String             @unique
   nombre              String
-  nivelMapa           Int      @default(0)
-  fullCanones         Boolean  @default(false)
-  fullMastiles        Boolean  @default(false)
-  fullCubiertasOro    Boolean  @default(false)
-  fullCubiertasPerlas Boolean  @default(false)
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  nivelMapa           Int                @default(0)
+  fullCanones         Boolean            @default(false)
+  fullMastiles        Boolean            @default(false)
+  fullCubiertasOro    Boolean            @default(false)
+  fullCubiertasPerlas Boolean            @default(false)
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  designWinners       DesignWinner[]
+  designQueueEntries  DesignQueueEntry[]
 }
 
 model Donation {
@@ -150,24 +150,24 @@ model DesignWinner {
   id        String   @id @default(cuid())
   designId  String
   design    Design   @relation(fields: [designId], references: [id])
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
+  shipId    String
+  ship      Ship     @relation(fields: [shipId], references: [id])
   createdAt DateTime @default(now())
 
-  @@unique([designId, userId])
+  @@unique([designId, shipId])
 }
 
 model DesignQueueEntry {
   id        String   @id @default(cuid())
   designId  String
   design    Design   @relation(fields: [designId], references: [id])
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
+  shipId    String
+  ship      Ship     @relation(fields: [shipId], references: [id])
   orden     Int
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([designId, userId])
+  @@unique([designId, shipId])
 }
 
 model Enemy {

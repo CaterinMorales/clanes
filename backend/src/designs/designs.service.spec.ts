@@ -16,7 +16,6 @@ describe('DesignsService', () => {
       update: jest.Mock;
       delete: jest.Mock;
     };
-    user: { findMany: jest.Mock };
     ship: { findMany: jest.Mock };
     $transaction: jest.Mock;
   };
@@ -33,7 +32,6 @@ describe('DesignsService', () => {
         update: jest.fn(),
         delete: jest.fn(),
       },
-      user: { findMany: jest.fn() },
       ship: { findMany: jest.fn() },
       $transaction: jest.fn((operations: unknown[]) =>
         Promise.all(operations),
@@ -48,31 +46,31 @@ describe('DesignsService', () => {
   });
 
   describe('markWinners', () => {
-    it('marca a los jugadores indicados como ganadores', async () => {
+    it('marca a los barcos indicados como ganadores', async () => {
       prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
-      prisma.user.findMany.mockResolvedValue([
-        { id: 'jugador-1' },
-        { id: 'jugador-2' },
+      prisma.ship.findMany.mockResolvedValue([
+        { id: 'barco-1', userId: 'jugador-1' },
+        { id: 'barco-2', userId: 'jugador-2' },
       ]);
       prisma.designWinner.createMany.mockResolvedValue({ count: 2 });
 
       const result = await service.markWinners('design-1', {
-        userIds: ['jugador-1', 'jugador-2'],
+        shipIds: ['barco-1', 'barco-2'],
       });
 
       expect(prisma.designWinner.createMany).toHaveBeenCalledWith({
         data: [
-          { designId: 'design-1', userId: 'jugador-1' },
-          { designId: 'design-1', userId: 'jugador-2' },
+          { designId: 'design-1', shipId: 'barco-1' },
+          { designId: 'design-1', shipId: 'barco-2' },
         ],
         skipDuplicates: true,
       });
       expect(result.ganadoresMarcados).toBe(2);
     });
 
-    it('rechaza si la lista de userIds está vacía', async () => {
+    it('rechaza si la lista de shipIds está vacía', async () => {
       await expect(
-        service.markWinners('design-1', { userIds: [] }),
+        service.markWinners('design-1', { shipIds: [] }),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.design.findUnique).not.toHaveBeenCalled();
     });
@@ -81,18 +79,20 @@ describe('DesignsService', () => {
       prisma.design.findUnique.mockResolvedValue(null);
 
       await expect(
-        service.markWinners('no-existe', { userIds: ['jugador-1'] }),
+        service.markWinners('no-existe', { shipIds: ['barco-1'] }),
       ).rejects.toThrow(NotFoundException);
       expect(prisma.designWinner.createMany).not.toHaveBeenCalled();
     });
 
-    it('rechaza si algún jugador indicado no existe o no está aprobado', async () => {
+    it('rechaza si algún barco indicado no existe o no pertenece a un jugador aprobado', async () => {
       prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
-      prisma.user.findMany.mockResolvedValue([{ id: 'jugador-1' }]);
+      prisma.ship.findMany.mockResolvedValue([
+        { id: 'barco-1', userId: 'jugador-1' },
+      ]);
 
       await expect(
         service.markWinners('design-1', {
-          userIds: ['jugador-1', 'jugador-2'],
+          shipIds: ['barco-1', 'barco-2'],
         }),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.designWinner.createMany).not.toHaveBeenCalled();
@@ -100,41 +100,39 @@ describe('DesignsService', () => {
   });
 
   describe('findPending', () => {
-    it('excluye ganadores y ordena por nivel de mapa descendente', async () => {
+    it('devuelve una fila por barco, sin agrupar por jugador', async () => {
       prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
       prisma.designWinner.findMany.mockResolvedValue([
-        { userId: 'jugador-1' },
-        { userId: 'jugador-2' },
+        { shipId: 'barco-3' },
       ]);
       prisma.ship.findMany.mockResolvedValue([
-        { userId: 'jugador-1', nivelMapa: 30, nombre: 'Barco Uno' },
-        { userId: 'jugador-2', nivelMapa: 25, nombre: 'Barco Dos' },
-        { userId: 'jugador-3', nivelMapa: 10, nombre: 'Barco Tres' },
-        { userId: 'jugador-4', nivelMapa: 40, nombre: 'Barco Cuatro' },
-        { userId: 'jugador-5', nivelMapa: 20, nombre: 'Barco Cinco' },
+        { id: 'barco-1', userId: 'jugador-1', nivelMapa: 30, nombre: 'Barco Uno' },
+        { id: 'barco-2', userId: 'jugador-1', nivelMapa: 40, nombre: 'Barco Dos' },
+        { id: 'barco-3', userId: 'jugador-2', nivelMapa: 25, nombre: 'Barco Tres' },
       ]);
 
       const result = await service.findPending('design-1');
 
       expect(result).toEqual([
-        { userId: 'jugador-4', nombreBarco: 'Barco Cuatro', nivelMapa: 40 },
-        { userId: 'jugador-5', nombreBarco: 'Barco Cinco', nivelMapa: 20 },
-        { userId: 'jugador-3', nombreBarco: 'Barco Tres', nivelMapa: 10 },
+        { shipId: 'barco-2', userId: 'jugador-1', nombreBarco: 'Barco Dos', nivelMapa: 40 },
+        { shipId: 'barco-1', userId: 'jugador-1', nombreBarco: 'Barco Uno', nivelMapa: 30 },
       ]);
     });
 
-    it('evalúa a cada jugador por el nivel más alto entre sus barcos', async () => {
+    it('un jugador con 2 barcos y uno ya ganador sigue apareciendo con su otro barco', async () => {
       prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
-      prisma.designWinner.findMany.mockResolvedValue([]);
+      prisma.designWinner.findMany.mockResolvedValue([
+        { shipId: 'barco-1' },
+      ]);
       prisma.ship.findMany.mockResolvedValue([
-        { userId: 'jugador-1', nivelMapa: 5, nombre: 'Barco Chico' },
-        { userId: 'jugador-1', nivelMapa: 20, nombre: 'Barco Grande' },
+        { id: 'barco-1', userId: 'jugador-1', nivelMapa: 30, nombre: 'Barco Uno' },
+        { id: 'barco-2', userId: 'jugador-1', nivelMapa: 5, nombre: 'Barco Dos' },
       ]);
 
       const result = await service.findPending('design-1');
 
       expect(result).toEqual([
-        { userId: 'jugador-1', nombreBarco: 'Barco Grande', nivelMapa: 20 },
+        { shipId: 'barco-2', userId: 'jugador-1', nombreBarco: 'Barco Dos', nivelMapa: 5 },
       ]);
     });
 
@@ -148,16 +146,16 @@ describe('DesignsService', () => {
   });
 
   describe('findWinners', () => {
-    it('devuelve los jugadores que ya ganaron, con el nombre de su primer barco', async () => {
+    it('devuelve los barcos que ya ganaron, con su nombre y el jugador dueño', async () => {
       prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
       prisma.designWinner.findMany.mockResolvedValue([
         {
-          userId: 'jugador-1',
-          user: { ships: [{ nombre: 'Barco Uno' }] },
+          shipId: 'barco-1',
+          ship: { userId: 'jugador-1', nombre: 'Barco Uno' },
         },
         {
-          userId: 'jugador-2',
-          user: { ships: [{ nombre: 'Barco Dos' }] },
+          shipId: 'barco-2',
+          ship: { userId: 'jugador-1', nombre: 'Barco Dos' },
         },
       ]);
 
@@ -165,33 +163,12 @@ describe('DesignsService', () => {
 
       expect(prisma.designWinner.findMany).toHaveBeenCalledWith({
         where: { designId: 'design-1' },
-        include: {
-          user: {
-            select: {
-              ships: {
-                orderBy: { createdAt: 'asc' },
-                take: 1,
-                select: { nombre: true },
-              },
-            },
-          },
-        },
+        include: { ship: true },
       });
       expect(result).toEqual([
-        { userId: 'jugador-1', nombreBarco: 'Barco Uno' },
-        { userId: 'jugador-2', nombreBarco: 'Barco Dos' },
+        { shipId: 'barco-1', userId: 'jugador-1', nombreBarco: 'Barco Uno' },
+        { shipId: 'barco-2', userId: 'jugador-1', nombreBarco: 'Barco Dos' },
       ]);
-    });
-
-    it('devuelve "—" si el ganador no tiene barcos declarados', async () => {
-      prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
-      prisma.designWinner.findMany.mockResolvedValue([
-        { userId: 'jugador-1', user: { ships: [] } },
-      ]);
-
-      const result = await service.findWinners('design-1');
-
-      expect(result).toEqual([{ userId: 'jugador-1', nombreBarco: '—' }]);
     });
 
     it('devuelve lista vacía si todavía nadie ganó', async () => {
@@ -216,13 +193,13 @@ describe('DesignsService', () => {
   describe('setQueue', () => {
     it('reemplaza la cola existente y respeta el orden recibido', async () => {
       prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
-      prisma.user.findMany.mockResolvedValue([
-        { id: 'jugador-1' },
-        { id: 'jugador-2' },
+      prisma.ship.findMany.mockResolvedValue([
+        { id: 'barco-1', userId: 'jugador-1' },
+        { id: 'barco-2', userId: 'jugador-2' },
       ]);
 
       const result = await service.setQueue('design-1', {
-        userIds: ['jugador-1', 'jugador-2'],
+        shipIds: ['barco-1', 'barco-2'],
       });
 
       expect(prisma.designQueueEntry.deleteMany).toHaveBeenCalledWith({
@@ -230,27 +207,43 @@ describe('DesignsService', () => {
       });
       expect(prisma.designQueueEntry.createMany).toHaveBeenCalledWith({
         data: [
-          { designId: 'design-1', userId: 'jugador-1', orden: 0 },
-          { designId: 'design-1', userId: 'jugador-2', orden: 1 },
+          { designId: 'design-1', shipId: 'barco-1', orden: 0 },
+          { designId: 'design-1', shipId: 'barco-2', orden: 1 },
         ],
       });
       expect(result.enCola).toBe(2);
     });
 
-    it('rechaza si la lista de userIds está vacía', async () => {
+    it('permite armar la cola con 2 barcos del mismo jugador', async () => {
+      prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
+      prisma.ship.findMany.mockResolvedValue([
+        { id: 'barco-1', userId: 'jugador-1' },
+        { id: 'barco-2', userId: 'jugador-1' },
+      ]);
+
+      const result = await service.setQueue('design-1', {
+        shipIds: ['barco-1', 'barco-2'],
+      });
+
+      expect(result.enCola).toBe(2);
+    });
+
+    it('rechaza si la lista de shipIds está vacía', async () => {
       await expect(
-        service.setQueue('design-1', { userIds: [] }),
+        service.setQueue('design-1', { shipIds: [] }),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.design.findUnique).not.toHaveBeenCalled();
     });
 
-    it('rechaza si algún jugador indicado no existe o no está aprobado', async () => {
+    it('rechaza si algún barco indicado no existe o no pertenece a un jugador aprobado', async () => {
       prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
-      prisma.user.findMany.mockResolvedValue([{ id: 'jugador-1' }]);
+      prisma.ship.findMany.mockResolvedValue([
+        { id: 'barco-1', userId: 'jugador-1' },
+      ]);
 
       await expect(
         service.setQueue('design-1', {
-          userIds: ['jugador-1', 'jugador-2'],
+          shipIds: ['barco-1', 'barco-2'],
         }),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.designQueueEntry.deleteMany).not.toHaveBeenCalled();
@@ -258,20 +251,18 @@ describe('DesignsService', () => {
   });
 
   describe('findQueue', () => {
-    it('devuelve la cola ordenada, excluyendo a quienes ya ganaron', async () => {
+    it('devuelve la cola ordenada, excluyendo barcos que ya ganaron', async () => {
       prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
       prisma.designQueueEntry.findMany.mockResolvedValue([
-        { userId: 'jugador-1', user: { ships: [{ nombre: 'Barco Uno' }] } },
-        { userId: 'jugador-2', user: { ships: [{ nombre: 'Barco Dos' }] } },
+        { shipId: 'barco-1', ship: { userId: 'jugador-1', nombre: 'Barco Uno' } },
+        { shipId: 'barco-2', ship: { userId: 'jugador-2', nombre: 'Barco Dos' } },
       ]);
-      prisma.designWinner.findMany.mockResolvedValue([
-        { userId: 'jugador-2' },
-      ]);
+      prisma.designWinner.findMany.mockResolvedValue([{ shipId: 'barco-2' }]);
 
       const result = await service.findQueue('design-1');
 
       expect(result).toEqual([
-        { userId: 'jugador-1', nombreBarco: 'Barco Uno' },
+        { shipId: 'barco-1', userId: 'jugador-1', nombreBarco: 'Barco Uno' },
       ]);
     });
 
@@ -290,20 +281,25 @@ describe('DesignsService', () => {
       prisma.designQueueEntry.findFirst.mockResolvedValue({
         id: 'entry-1',
         designId: 'design-1',
-        userId: 'jugador-1',
+        shipId: 'barco-1',
         orden: 0,
+        ship: { userId: 'jugador-1' },
       });
 
       const result = await service.resolveTurn('design-1', { gano: true });
 
       expect(prisma.designWinner.createMany).toHaveBeenCalledWith({
-        data: [{ designId: 'design-1', userId: 'jugador-1' }],
+        data: [{ designId: 'design-1', shipId: 'barco-1' }],
         skipDuplicates: true,
       });
       expect(prisma.designQueueEntry.delete).toHaveBeenCalledWith({
         where: { id: 'entry-1' },
       });
-      expect(result).toEqual({ userId: 'jugador-1', gano: true });
+      expect(result).toEqual({
+        shipId: 'barco-1',
+        userId: 'jugador-1',
+        gano: true,
+      });
     });
 
     it('con gano false, manda la entrada al final de la cola', async () => {
@@ -312,13 +308,14 @@ describe('DesignsService', () => {
         .mockResolvedValueOnce({
           id: 'entry-1',
           designId: 'design-1',
-          userId: 'jugador-1',
+          shipId: 'barco-1',
           orden: 0,
+          ship: { userId: 'jugador-1' },
         })
         .mockResolvedValueOnce({
           id: 'entry-3',
           designId: 'design-1',
-          userId: 'jugador-3',
+          shipId: 'barco-3',
           orden: 2,
         });
 
@@ -328,7 +325,11 @@ describe('DesignsService', () => {
         where: { id: 'entry-1' },
         data: { orden: 3 },
       });
-      expect(result).toEqual({ userId: 'jugador-1', gano: false });
+      expect(result).toEqual({
+        shipId: 'barco-1',
+        userId: 'jugador-1',
+        gano: false,
+      });
     });
 
     it('rechaza si la cola está vacía', async () => {
@@ -342,13 +343,13 @@ describe('DesignsService', () => {
   });
 
   describe('removeFromQueue', () => {
-    it('borra solo la entrada del jugador indicado', async () => {
+    it('borra solo la entrada del barco indicado', async () => {
       prisma.design.findUnique.mockResolvedValue({ id: 'design-1' });
 
-      await service.removeFromQueue('design-1', 'jugador-1');
+      await service.removeFromQueue('design-1', 'barco-1');
 
       expect(prisma.designQueueEntry.deleteMany).toHaveBeenCalledWith({
-        where: { designId: 'design-1', userId: 'jugador-1' },
+        where: { designId: 'design-1', shipId: 'barco-1' },
       });
     });
 
@@ -356,7 +357,7 @@ describe('DesignsService', () => {
       prisma.design.findUnique.mockResolvedValue(null);
 
       await expect(
-        service.removeFromQueue('no-existe', 'jugador-1'),
+        service.removeFromQueue('no-existe', 'barco-1'),
       ).rejects.toThrow(NotFoundException);
     });
   });

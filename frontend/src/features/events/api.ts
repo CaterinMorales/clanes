@@ -56,17 +56,18 @@ export function createDesign(eventId: string, data: CreateDesignInput) {
 }
 
 export interface PendingPlayer {
+  shipId: string;
   userId: string;
   nombreBarco: string;
   nivelMapa: number;
 }
 
-export function markDesignWinners(designId: string, userIds: string[]) {
+export function markDesignWinners(designId: string, shipIds: string[]) {
   return apiFetch<{ ganadoresMarcados: number }>(
     `/designs/${designId}/winners`,
     {
       method: 'POST',
-      body: JSON.stringify({ userIds }),
+      body: JSON.stringify({ shipIds }),
     },
   );
 }
@@ -76,6 +77,7 @@ export function fetchDesignPending(designId: string) {
 }
 
 export interface DesignWinnerRow {
+  shipId: string;
   userId: string;
   nombreBarco: string;
 }
@@ -85,6 +87,7 @@ export function fetchDesignWinners(designId: string) {
 }
 
 export interface DesignQueueEntryRow {
+  shipId: string;
   userId: string;
   nombreBarco: string;
 }
@@ -93,15 +96,15 @@ export function fetchDesignQueue(designId: string) {
   return apiFetch<DesignQueueEntryRow[]>(`/designs/${designId}/queue`);
 }
 
-export function setDesignQueue(designId: string, userIds: string[]) {
+export function setDesignQueue(designId: string, shipIds: string[]) {
   return apiFetch<{ enCola: number }>(`/designs/${designId}/queue`, {
     method: 'POST',
-    body: JSON.stringify({ userIds }),
+    body: JSON.stringify({ shipIds }),
   });
 }
 
 export function resolveDesignTurn(designId: string, gano: boolean) {
-  return apiFetch<{ userId: string; gano: boolean }>(
+  return apiFetch<{ shipId: string; userId: string; gano: boolean }>(
     `/designs/${designId}/queue/turno`,
     {
       method: 'PATCH',
@@ -110,8 +113,8 @@ export function resolveDesignTurn(designId: string, gano: boolean) {
   );
 }
 
-export function removeFromDesignQueue(designId: string, userId: string) {
-  return apiFetch<void>(`/designs/${designId}/queue/${userId}`, {
+export function removeFromDesignQueue(designId: string, shipId: string) {
+  return apiFetch<void>(`/designs/${designId}/queue/${shipId}`, {
     method: 'DELETE',
   });
 }
