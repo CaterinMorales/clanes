@@ -5,6 +5,7 @@ import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { clearToken } from '../../lib/session';
 import { NotificationsBell } from '../NotificationsBell/NotificationsBell';
 import { ThemeToggle } from '../ThemeToggle/ThemeToggle';
+import { Logo } from '../Logo/Logo';
 import styles from './Sidebar.module.scss';
 
 interface NavItem {
@@ -51,7 +52,10 @@ export function Sidebar() {
   const navContent = (
     <nav className={styles.nav}>
       <div className={styles.brandRow}>
-        <p className={styles.brand}>Clanes</p>
+        <p className={styles.brand}>
+          <Logo size={26} />
+          Clanes
+        </p>
         <div className={styles.brandActions}>
           <ThemeToggle />
           <NotificationsBell />
@@ -83,7 +87,10 @@ export function Sidebar() {
       <div className={styles.desktopSidebar}>{navContent}</div>
 
       <div className={styles.mobileBar}>
-        <span className={styles.mobileBrand}>Clanes</span>
+        <span className={styles.mobileBrand}>
+          <Logo size={22} />
+          Clanes
+        </span>
         <div className={styles.mobileActions}>
           <ThemeToggle />
           <NotificationsBell />
