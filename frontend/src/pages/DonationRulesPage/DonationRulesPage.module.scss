@@ -58,21 +58,6 @@
   }
 }
 
-.submitButton {
-  align-self: flex-start;
-  padding: 0.55rem 1.1rem;
-  border-radius: 6px;
-  border: none;
-  background: var(--color-accent);
-  color: var(--color-bg);
-  font-weight: 600;
-  cursor: pointer;
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-}
 
 .error {
   color: var(--color-danger);

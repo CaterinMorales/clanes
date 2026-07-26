@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -15,6 +16,29 @@ export interface SetQueueInput {
 
 export interface ResolveTurnInput {
   gano: boolean;
+}
+
+export interface JoinQueueInput {
+  shipId: string;
+}
+
+export interface CreateWinClaimInput {
+  shipId: string;
+}
+
+export interface ResolveWinClaimInput {
+  aprobar: boolean;
+  motivoRechazo?: string;
+}
+
+export interface UpdateDesignInput {
+  nombre?: string;
+  imagenUrl?: string;
+}
+
+interface Requester {
+  id: string;
+  rol: string;
 }
 
 @Injectable()
@@ -169,12 +193,170 @@ export class DesignsService {
     return { shipId: primero.shipId, userId: primero.ship.userId, gano: false };
   }
 
-  async removeFromQueue(designId: string, shipId: string) {
+  async removeFromQueue(
+    designId: string,
+    shipId: string,
+    requester: Requester,
+  ) {
     await this.ensureDesignExists(designId);
+    await this.ensureOwnsShipOrIsAdmin(shipId, requester);
 
     await this.prisma.designQueueEntry.deleteMany({
       where: { designId, shipId },
     });
+  }
+
+  async joinQueue(designId: string, requester: Requester, input: JoinQueueInput) {
+    await this.ensureDesignExists(designId);
+    await this.ensureOwnsShipOrIsAdmin(input.shipId, requester);
+
+    const yaGano = await this.prisma.designWinner.findUnique({
+      where: { designId_shipId: { designId, shipId: input.shipId } },
+    });
+    if (yaGano) {
+      throw new BadRequestException('Esta cuenta ya ganó este diseño.');
+    }
+
+    const ultimo = await this.prisma.designQueueEntry.findFirst({
+      where: { designId },
+      orderBy: { orden: 'desc' },
+    });
+
+    await this.prisma.designQueueEntry.upsert({
+      where: { designId_shipId: { designId, shipId: input.shipId } },
+      update: {},
+      create: {
+        designId,
+        shipId: input.shipId,
+        orden: (ultimo?.orden ?? -1) + 1,
+      },
+    });
+  }
+
+  async createWinClaim(
+    designId: string,
+    requester: Requester,
+    input: CreateWinClaimInput,
+  ) {
+    await this.ensureDesignExists(designId);
+    await this.ensureOwnsShipOrIsAdmin(input.shipId, requester);
+
+    const yaGano = await this.prisma.designWinner.findUnique({
+      where: { designId_shipId: { designId, shipId: input.shipId } },
+    });
+    if (yaGano) {
+      throw new BadRequestException('Esta cuenta ya ganó este diseño.');
+    }
+
+    const reclamoPendiente = await this.prisma.designWinClaim.findFirst({
+      where: { designId, shipId: input.shipId, estado: 'PENDIENTE' },
+    });
+    if (reclamoPendiente) {
+      throw new BadRequestException(
+        'Ya hay un reclamo pendiente de aprobación para esta cuenta y este diseño.',
+      );
+    }
+
+    return this.prisma.designWinClaim.create({
+      data: { designId, shipId: input.shipId },
+    });
+  }
+
+  async findWinClaims(designId: string) {
+    await this.ensureDesignExists(designId);
+
+    const reclamos = await this.prisma.designWinClaim.findMany({
+      where: { designId, estado: 'PENDIENTE' },
+      include: { ship: true },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    return reclamos.map((reclamo) => ({
+      claimId: reclamo.id,
+      shipId: reclamo.shipId,
+      userId: reclamo.ship.userId,
+      nombreBarco: reclamo.ship.nombre,
+    }));
+  }
+
+  async resolveWinClaim(
+    designId: string,
+    claimId: string,
+    input: ResolveWinClaimInput,
+  ) {
+    await this.ensureDesignExists(designId);
+
+    const reclamo = await this.prisma.designWinClaim.findUnique({
+      where: { id: claimId },
+    });
+    if (!reclamo || reclamo.designId !== designId) {
+      throw new NotFoundException('Reclamo no encontrado.');
+    }
+    if (reclamo.estado !== 'PENDIENTE') {
+      throw new BadRequestException('Este reclamo ya fue resuelto.');
+    }
+
+    if (input.aprobar) {
+      await this.prisma.$transaction([
+        this.prisma.designWinner.createMany({
+          data: [{ designId, shipId: reclamo.shipId }],
+          skipDuplicates: true,
+        }),
+        this.prisma.designQueueEntry.deleteMany({
+          where: { designId, shipId: reclamo.shipId },
+        }),
+        this.prisma.designWinClaim.update({
+          where: { id: claimId },
+          data: { estado: 'APROBADA' },
+        }),
+      ]);
+      return { estado: 'APROBADA' as const };
+    }
+
+    if (!input.motivoRechazo?.trim()) {
+      throw new BadRequestException(
+        'Debe indicar un motivo para rechazar el reclamo.',
+      );
+    }
+
+    await this.prisma.designWinClaim.update({
+      where: { id: claimId },
+      data: { estado: 'RECHAZADA', motivoRechazo: input.motivoRechazo.trim() },
+    });
+    return { estado: 'RECHAZADA' as const };
+  }
+
+  async update(designId: string, input: UpdateDesignInput) {
+    await this.ensureDesignExists(designId);
+
+    return this.prisma.design.update({
+      where: { id: designId },
+      data: {
+        nombre: input.nombre?.trim(),
+        imagenUrl: input.imagenUrl,
+      },
+    });
+  }
+
+  async remove(designId: string) {
+    await this.ensureDesignExists(designId);
+
+    await this.prisma.$transaction([
+      this.prisma.designWinner.deleteMany({ where: { designId } }),
+      this.prisma.designQueueEntry.deleteMany({ where: { designId } }),
+      this.prisma.designWinClaim.deleteMany({ where: { designId } }),
+      this.prisma.design.delete({ where: { id: designId } }),
+    ]);
+  }
+
+  private async ensureOwnsShipOrIsAdmin(shipId: string, requester: Requester) {
+    if (requester.rol === 'ADMIN') {
+      return;
+    }
+    const ship = await this.prisma.ship.findUnique({ where: { id: shipId } });
+    if (!ship || ship.userId !== requester.id) {
+      throw new ForbiddenException('Esa cuenta no te pertenece.');
+    }
   }
 
   private async ensureShipsAprobados(shipIds: string[]) {

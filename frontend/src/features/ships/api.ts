@@ -16,3 +16,21 @@ export function createShips(ships: CreateShipInput[]) {
 export function fetchMyShips() {
   return apiFetch<MyShip[]>('/ships/me');
 }
+
+export interface UpdateMyShipInput {
+  idCuenta?: string;
+  nombre?: string;
+}
+
+export function updateMyShip(id: string, data: UpdateMyShipInput) {
+  return apiFetch<Ship>(`/ships/${id}/mine`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  });
+}
+
+export function deleteMyShip(id: string) {
+  return apiFetch<void>(`/ships/${id}/mine`, {
+    method: 'DELETE',
+  });
+}

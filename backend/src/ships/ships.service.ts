@@ -20,6 +20,11 @@ export interface UpdateShipInput {
   fullCubiertasPerlas?: boolean;
 }
 
+export interface UpdateMyShipInput {
+  idCuenta?: string;
+  nombre?: string;
+}
+
 @Injectable()
 export class ShipsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -143,6 +148,45 @@ export class ShipsService {
         fullCubiertasPerlas: data.fullCubiertasPerlas,
       },
     });
+  }
+
+  async updateMine(userId: string, shipId: string, data: UpdateMyShipInput) {
+    const ship = await this.prisma.ship.findUnique({ where: { id: shipId } });
+    if (!ship || ship.userId !== userId) {
+      throw new NotFoundException('Barco no encontrado.');
+    }
+
+    // No delegar `data` tal cual: sin ValidationPipe/whitelist en este
+    // proyecto, un body con campos extra (nivelMapa, full*) llegaría intacto
+    // hasta acá pese a que UpdateMyShipInput no los declara. Se reconstruye
+    // el payload explícitamente para que solo nombre/idCuenta puedan tocarse
+    // por esta vía.
+    return this.updateShip(shipId, {
+      idCuenta: data.idCuenta,
+      nombre: data.nombre,
+    });
+  }
+
+  async removeMine(userId: string, shipId: string) {
+    const ship = await this.prisma.ship.findUnique({ where: { id: shipId } });
+    if (!ship || ship.userId !== userId) {
+      throw new NotFoundException('Barco no encontrado.');
+    }
+
+    const [ganador, enCola, reclamoPendiente] = await Promise.all([
+      this.prisma.designWinner.findFirst({ where: { shipId } }),
+      this.prisma.designQueueEntry.findFirst({ where: { shipId } }),
+      this.prisma.designWinClaim.findFirst({
+        where: { shipId, estado: 'PENDIENTE' },
+      }),
+    ]);
+    if (ganador || enCola || reclamoPendiente) {
+      throw new BadRequestException(
+        'Esta cuenta ya tiene registros asociados a un diseño. Comunicate con un administrador para eliminarla.',
+      );
+    }
+
+    await this.prisma.ship.delete({ where: { id: shipId } });
   }
 
   private validateIdCuenta(idCuenta: string) {

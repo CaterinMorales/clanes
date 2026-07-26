@@ -75,7 +75,11 @@ export function PendingDonationsReview() {
 
                 <div className={styles.reviewActions}>
                   <ConfirmDialog
-                    trigger={<button type="button">Aprobar</button>}
+                    trigger={
+                      <button type="button" className="btn-primary">
+                        Aprobar
+                      </button>
+                    }
                     title="Aprobar donación"
                     description={`¿Confirmás aprobar la donación de ${donation.barco}?`}
                     confirmLabel="Aprobar"
@@ -96,7 +100,11 @@ export function PendingDonationsReview() {
                   />
                   <ConfirmDialog
                     trigger={
-                      <button type="button" disabled={!motivo.trim()}>
+                      <button
+                        type="button"
+                        className="btn-danger"
+                        disabled={!motivo.trim()}
+                      >
                         Rechazar
                       </button>
                     }

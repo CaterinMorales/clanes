@@ -85,22 +85,6 @@
   }
 }
 
-.submitButton {
-  align-self: flex-start;
-  padding: 0.55rem 1.1rem;
-  border-radius: 6px;
-  border: none;
-  background: var(--color-accent);
-  color: var(--color-bg);
-  font-weight: 600;
-  cursor: pointer;
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-}
-
 .error {
   color: var(--color-danger);
   font-size: 0.85rem;
@@ -160,21 +144,6 @@
   flex-wrap: wrap;
   gap: 0.4rem;
   align-items: center;
-
-  button {
-    padding: 0.35rem 0.7rem;
-    border-radius: 6px;
-    border: 1px solid var(--color-border);
-    background: var(--color-bg);
-    color: var(--color-text);
-    cursor: pointer;
-    white-space: nowrap;
-
-    &:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-  }
 }
 
 .reviewMotivoInput {

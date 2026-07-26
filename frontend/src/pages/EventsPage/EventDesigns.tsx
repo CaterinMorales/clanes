@@ -11,6 +11,7 @@ import styles from './EventsPage.module.scss';
 interface EventDesignsProps {
   event: EventRow;
   isAdmin: boolean;
+  currentUserId?: string;
 }
 
 const ESTADO_LABELS: Record<EventEstado, string> = {
@@ -19,7 +20,11 @@ const ESTADO_LABELS: Record<EventEstado, string> = {
   FINALIZADO: 'Finalizado',
 };
 
-export function EventDesigns({ event, isAdmin }: EventDesignsProps) {
+export function EventDesigns({
+  event,
+  isAdmin,
+  currentUserId,
+}: EventDesignsProps) {
   const queryClient = useQueryClient();
   const [nombre, setNombre] = useState('');
   const [imagen, setImagen] = useState<File | null>(null);
@@ -72,7 +77,12 @@ export function EventDesigns({ event, isAdmin }: EventDesignsProps) {
           <li className={styles.message}>Sin diseños todavía.</li>
         )}
         {event.designs.map((design) => (
-          <DesignItem key={design.id} design={design} isAdmin={isAdmin} />
+          <DesignItem
+            key={design.id}
+            design={design}
+            isAdmin={isAdmin}
+            currentUserId={currentUserId}
+          />
         ))}
       </ul>
 

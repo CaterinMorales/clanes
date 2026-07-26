@@ -2,9 +2,17 @@ import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createShips, fetchMyShips } from '../../features/ships/api';
+import { useState } from 'react';
+import {
+  createShips,
+  deleteMyShip,
+  fetchMyShips,
+  updateMyShip,
+} from '../../features/ships/api';
+import type { MyShip } from '../../types/ship';
 import { ApiError } from '../../lib/api';
 import { Alert } from '../../components/Alert/Alert';
+import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
 import styles from './DeclareShipsPage.module.scss';
 
 const shipSchema = z.object({
@@ -21,9 +29,79 @@ const formSchema = z.object({
 });
 
 type FormValues = z.infer<typeof formSchema>;
+type EditFormValues = z.infer<typeof shipSchema>;
+
+function EditShipForm({
+  ship,
+  onDone,
+}: {
+  ship: MyShip;
+  onDone: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<EditFormValues>({
+    resolver: zodResolver(shipSchema),
+    defaultValues: { idCuenta: ship.idCuenta, nombre: ship.nombreBarco },
+  });
+
+  const mutation = useMutation({
+    mutationFn: (values: EditFormValues) => updateMyShip(ship.id, values),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['ships-me'] });
+      void queryClient.invalidateQueries({ queryKey: ['players'] });
+      onDone();
+    },
+  });
+
+  return (
+    <form
+      className={styles.editForm}
+      onSubmit={handleSubmit((values) => mutation.mutate(values))}
+    >
+      <div className={styles.field}>
+        <label htmlFor={`edit-idCuenta-${ship.id}`}>ID de cuenta</label>
+        <input
+          id={`edit-idCuenta-${ship.id}`}
+          inputMode="numeric"
+          {...register('idCuenta')}
+        />
+        {errors.idCuenta && (
+          <span className={styles.error}>{errors.idCuenta.message}</span>
+        )}
+      </div>
+      <div className={styles.field}>
+        <label htmlFor={`edit-nombre-${ship.id}`}>Nombre del barco</label>
+        <input id={`edit-nombre-${ship.id}`} {...register('nombre')} />
+        {errors.nombre && (
+          <span className={styles.error}>{errors.nombre.message}</span>
+        )}
+      </div>
+      <div className={styles.cardActions}>
+        <button type="submit" className="btn-primary" disabled={mutation.isPending}>
+          {mutation.isPending ? 'Guardando…' : 'Guardar cambios'}
+        </button>
+        <button type="button" className="btn-secondary" onClick={onDone}>
+          Cancelar
+        </button>
+      </div>
+      {mutation.isError && (
+        <Alert variant="error">
+          {mutation.error instanceof ApiError
+            ? mutation.error.message
+            : 'No se pudo editar el barco.'}
+        </Alert>
+      )}
+    </form>
+  );
+}
 
 export function DeclareShipsPage() {
   const queryClient = useQueryClient();
+  const [editingShipId, setEditingShipId] = useState<string | null>(null);
 
   const myShipsQuery = useQuery({
     queryKey: ['ships-me'],
@@ -54,6 +132,14 @@ export function DeclareShipsPage() {
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: (shipId: string) => deleteMyShip(shipId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['ships-me'] });
+      void queryClient.invalidateQueries({ queryKey: ['players'] });
+    },
+  });
+
   const misBarcos = myShipsQuery.data ?? [];
 
   return (
@@ -72,27 +158,68 @@ export function DeclareShipsPage() {
             <div className={styles.shipsGrid}>
               {misBarcos.map((ship) => (
                 <div key={ship.id} className={styles.shipCard}>
-                  <p className={styles.shipName}>{ship.nombreBarco}</p>
-                  <p className={styles.shipMeta}>
-                    ID de cuenta: {ship.idCuenta}
-                  </p>
-                  <p className={styles.shipMeta}>
-                    Nivel de mapa: {ship.nivelMapa}
-                  </p>
-                  <ul className={styles.shipFlags}>
-                    <li>Full cañones: {ship.fullCanones ? 'Sí' : 'No'}</li>
-                    <li>Full mástiles: {ship.fullMastiles ? 'Sí' : 'No'}</li>
-                    <li>
-                      Full cubiertas oro: {ship.fullCubiertasOro ? 'Sí' : 'No'}
-                    </li>
-                    <li>
-                      Full cubiertas perlas:{' '}
-                      {ship.fullCubiertasPerlas ? 'Sí' : 'No'}
-                    </li>
-                  </ul>
+                  {editingShipId === ship.id ? (
+                    <EditShipForm
+                      ship={ship}
+                      onDone={() => setEditingShipId(null)}
+                    />
+                  ) : (
+                    <>
+                      <p className={styles.shipName}>{ship.nombreBarco}</p>
+                      <p className={styles.shipMeta}>
+                        ID de cuenta: {ship.idCuenta}
+                      </p>
+                      <p className={styles.shipMeta}>
+                        Nivel de mapa: {ship.nivelMapa}
+                      </p>
+                      <ul className={styles.shipFlags}>
+                        <li>Full cañones: {ship.fullCanones ? 'Sí' : 'No'}</li>
+                        <li>Full mástiles: {ship.fullMastiles ? 'Sí' : 'No'}</li>
+                        <li>
+                          Full cubiertas oro: {ship.fullCubiertasOro ? 'Sí' : 'No'}
+                        </li>
+                        <li>
+                          Full cubiertas perlas:{' '}
+                          {ship.fullCubiertasPerlas ? 'Sí' : 'No'}
+                        </li>
+                      </ul>
+                      <div className={styles.cardActions}>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() => setEditingShipId(ship.id)}
+                        >
+                          Editar
+                        </button>
+                        <ConfirmDialog
+                          trigger={
+                            <button
+                              type="button"
+                              className="btn-danger"
+                              disabled={deleteMutation.isPending}
+                            >
+                              Eliminar
+                            </button>
+                          }
+                          title="Eliminar cuenta"
+                          description={`¿Seguro que querés eliminar "${ship.nombreBarco}"?`}
+                          confirmLabel="Eliminar"
+                          variant="danger"
+                          onConfirm={() => deleteMutation.mutate(ship.id)}
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
               ))}
             </div>
+          )}
+          {deleteMutation.isError && (
+            <Alert variant="error">
+              {deleteMutation.error instanceof ApiError
+                ? deleteMutation.error.message
+                : 'No se pudo eliminar la cuenta.'}
+            </Alert>
           )}
         </section>
       )}
@@ -138,7 +265,7 @@ export function DeclareShipsPage() {
 
             <button
               type="button"
-              className={styles.removeButton}
+              className={`btn-secondary ${styles.removeButton}`}
               onClick={() => remove(index)}
               disabled={fields.length === 1}
             >
@@ -154,13 +281,14 @@ export function DeclareShipsPage() {
         <div className={styles.formActions}>
           <button
             type="button"
+            className="btn-secondary"
             onClick={() => append({ idCuenta: '', nombre: '' })}
           >
             Agregar barco
           </button>
           <button
             type="submit"
-            className={styles.submitButton}
+            className="btn-primary"
             disabled={mutation.isPending}
           >
             {mutation.isPending ? 'Guardando…' : 'Confirmar'}

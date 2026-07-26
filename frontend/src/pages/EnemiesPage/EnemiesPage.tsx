@@ -184,7 +184,11 @@ export function EnemiesPage() {
             header: 'Acciones',
             cell: ({ row }: { row: { original: Enemy } }) => (
               <ConfirmDialog
-                trigger={<button type="button">Eliminar</button>}
+                trigger={
+                  <button type="button" className="btn-danger">
+                    Eliminar
+                  </button>
+                }
                 title="Eliminar enemigo"
                 description={`¿Confirmás eliminar a "${row.original.nombre}" del listado de enemigos?`}
                 confirmLabel="Eliminar"
@@ -256,7 +260,7 @@ export function EnemiesPage() {
 
           <button
             type="submit"
-            className={styles.submitButton}
+            className="btn-primary"
             disabled={createMutation.isPending}
           >
             {createMutation.isPending ? 'Agregando…' : 'Agregar enemigo'}

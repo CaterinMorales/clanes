@@ -79,6 +79,7 @@ model Ship {
   updatedAt           DateTime           @updatedAt
   designWinners       DesignWinner[]
   designQueueEntries  DesignQueueEntry[]
+  designWinClaims     DesignWinClaim[]
 }
 
 model Donation {
@@ -144,6 +145,7 @@ model Design {
   updatedAt  DateTime           @updatedAt
   winners    DesignWinner[]
   colaTurnos DesignQueueEntry[]
+  reclamos   DesignWinClaim[]
 }
 
 model DesignWinner {
@@ -168,6 +170,24 @@ model DesignQueueEntry {
   updatedAt DateTime @updatedAt
 
   @@unique([designId, shipId])
+}
+
+enum DesignWinClaimStatus {
+  PENDIENTE
+  APROBADA
+  RECHAZADA
+}
+
+model DesignWinClaim {
+  id            String               @id @default(cuid())
+  designId      String
+  design        Design               @relation(fields: [designId], references: [id])
+  shipId        String
+  ship          Ship                 @relation(fields: [shipId], references: [id])
+  estado        DesignWinClaimStatus @default(PENDIENTE)
+  motivoRechazo String?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
 }
 
 model Enemy {

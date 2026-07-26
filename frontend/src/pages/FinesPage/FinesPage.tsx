@@ -193,7 +193,7 @@ export function FinesPage() {
 
         <button
           type="submit"
-          className={styles.submitButton}
+          className="btn-primary"
           disabled={mutation.isPending}
         >
           {mutation.isPending ? 'Aplicando…' : 'Aplicar multa'}

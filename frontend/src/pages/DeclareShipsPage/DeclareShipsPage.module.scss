@@ -98,18 +98,7 @@
 
 .removeButton {
   align-self: flex-end;
-  padding: 0.5rem 0.7rem;
-  border-radius: 6px;
-  border: 1px solid var(--color-border);
-  background: transparent;
-  color: var(--color-text);
-  cursor: pointer;
   white-space: nowrap;
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
 }
 
 .formActions {
@@ -117,15 +106,6 @@
   justify-content: space-between;
   align-items: center;
   margin-top: 1.5rem;
-
-  button {
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text);
-    cursor: pointer;
-  }
 }
 
 .submitButton {
@@ -144,4 +124,16 @@
   color: var(--color-danger);
   font-size: 0.85rem;
   margin: 0.2rem 0 0;
+}
+
+.editForm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cardActions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
 }

@@ -613,3 +613,97 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 **Definición de hecho de la etapa:** los botones del sitio usan una escala de variantes consistente con estados de hover/focus/active/disabled definidos una sola vez, y todos los mensajes de éxito/error de mutaciones se muestran con el componente `Alert` (caja con ícono y color de fondo), reemplazando el texto plano de color que existía antes en las 13 pantallas identificadas.
 
 ---
+
+## Etapa 26 — Jugador puede unirse/retirarse de la cola de un diseño y reportar que lo ganó
+
+**Origen:** mejora agregada a `.docs/proximas-mejoras.md` y trasladada al plan a pedido de la usuaria. Hoy (Etapa 22) solo el admin arma la cola de turnos (reemplazo completo vía `POST /designs/:id/queue`) y solo el admin resuelve el turno (`PATCH /designs/:id/queue/turno`). Esta etapa agrega autogestión del jugador: sumarse/retirarse de la cola con su propia cuenta, y reportar que ganó el diseño (sujeto a validación del admin), con el mismo criterio de "solicitud pendiente → aprobación/rechazo" ya usado para donaciones (`DonationStatus` PENDIENTE/APROBADA/RECHAZADA).
+
+#### [26.1] Backend: unirse/salir de la cola con la propia cuenta + reclamo de victoria pendiente de validación
+- **Estado:** [x] Completada
+- **Descripción:** nuevo endpoint `POST /designs/:id/queue/join` (`JwtAuthGuard` + `ApprovedGuard`, sin `RolesGuard` — accesible a cualquier jugador aprobado) con body `{ shipId }`: valida que el `shipId` pertenezca al usuario autenticado (`req.user.id`) y que no tenga ya un `DesignWinner` para ese diseño, y agrega la entrada al final de la cola (`orden` = máximo actual + 1; si el barco ya está en la cola, no duplica). Modificar `DELETE /designs/:id/queue/:shipId` (`removeFromQueue`, hoy admin-only) para permitir también que un jugador saque **su propia** cuenta de la cola: se quita el guard `@Roles(Role.ADMIN)` fijo y en el service se valida `req.user.rol === 'ADMIN' || ship.userId === req.user.id`, devolviendo 403 si no se cumple ninguna. Nuevo modelo Prisma `DesignWinClaim` (`id`, `designId`, `shipId`, `estado` enum `DesignWinClaimStatus` con `PENDIENTE`/`APROBADA`/`RECHAZADA`, `motivoRechazo?`, `createdAt`, `updatedAt`) + migración. Nuevo endpoint `POST /designs/:id/winners/claim` (jugador, body `{ shipId }`): valida propiedad del barco, que no tenga ya `DesignWinner` para ese diseño, y que no tenga ya un `DesignWinClaim` en estado `PENDIENTE` para ese diseño (evita reclamos duplicados); crea el reclamo en `PENDIENTE`. Nuevo `GET /designs/:id/winners/claims` (admin) que lista los reclamos `PENDIENTE` con `nombreBarco`. Nuevo `PATCH /designs/:id/winners/claims/:claimId` (admin, body `{ aprobar: boolean, motivoRechazo?: string }`): si `aprobar` es `true`, crea el `DesignWinner` (reutilizando `skipDuplicates`), elimina cualquier entrada de ese barco en la cola de turnos (mismo criterio que `resolveTurn` con `gano: true`) y marca el reclamo `APROBADA`; si es `false`, exige `motivoRechazo` y marca el reclamo `RECHAZADA`.
+- **Verificación:** como jugador (no admin), unirse a la cola de un diseño con una de sus cuentas (`POST /queue/join`) y confirmar que aparece en `GET /designs/:id/queue`; retirarse con `DELETE /queue/:shipId` de su propia cuenta y confirmar que desaparece; intentar retirar la cuenta de **otro** jugador y confirmar 403. Reportar una victoria (`POST /winners/claim`) y confirmar que aparece en `GET /winners/claims` (solo visible para admin, 403 para jugador); como admin, aprobar un reclamo y confirmar que el barco aparece en `GET /designs/:id/winners` y ya no en pendientes/cola; rechazar otro reclamo con motivo y confirmar que no se crea `DesignWinner`.
+- **Prueba unitaria:** tests nuevos en `designs.service.spec.ts`: `joinQueue` agrega al final y rechaza barcos que no pertenecen al usuario o que ya ganaron; `removeFromQueue` permite al dueño del barco quitarse a sí mismo y rechaza que un jugador quite el barco de otro; `createWinClaim` rechaza duplicados (`PENDIENTE` ya existente) y barcos ya ganadores; `resolveClaim` con `aprobar: true` crea el `DesignWinner` y limpia la cola; con `aprobar: false` exige `motivoRechazo` y no crea ganador.
+
+#### [26.2] Frontend: botones de "Unirme a la cola"/"Salir de la cola"/"Reportar que gané" para jugadores + bandeja de reclamos para el admin
+- **Estado:** [x] Completada
+- **Descripción:** en `features/events/api.ts`, agregar `joinDesignQueue`, `leaveDesignQueue` (alias sobre `removeFromDesignQueue` ya existente, ahora habilitado para jugador), `createWinClaim`, `fetchWinClaims`, `resolveWinClaim`. En `DesignItem.tsx`: dentro de "Ver pendientes", si el jugador (no admin) tiene una cuenta propia en la lista de pendientes, mostrar un botón "Unirme a la cola de turnos" junto a esa fila; dentro de "Ver cola de turnos", si el jugador tiene una cuenta propia ya en la cola, mostrar "Salir de la cola" (con `ConfirmDialog`, no es destructivo per se pero sí saca al jugador de su turno); un botón "Reportar que gané" junto a cada cuenta propia pendiente, que llama `createWinClaim` y muestra un `Alert` de confirmación ("Tu reporte quedó pendiente de aprobación"). Para admins: nueva sub-sección "Reclamos pendientes" dentro de la cola/ganadores (mismo patrón de toggle `useState`/`useQuery`) listando `fetchWinClaims`, con botones "Aprobar"/"Rechazar" (rechazar abre un `ConfirmDialog` o input para `motivoRechazo`).
+- **Verificación:** como jugador con una cuenta pendiente de un diseño, unirse a la cola, verse a sí mismo en "Ver cola de turnos" con la opción de salir, reportar que ganó y ver el mensaje de "pendiente de aprobación"; como admin, ver el reclamo en "Reclamos pendientes", aprobarlo y confirmar que la cuenta pasa a "Ver ganadores"; como jugador, confirmar que no ve ningún control de cola/reclamos de otras cuentas que no sean propias.
+- **Prueba unitaria:** tests nuevos en `DesignItem.test.tsx`: un jugador ve "Unirme a la cola" solo en sus propias cuentas pendientes y llama `joinDesignQueue` con el `shipId` correcto; un jugador puede reportar una victoria y ve el mensaje de confirmación; un admin ve la lista de reclamos pendientes y puede aprobar/rechazar; un jugador no ve la sección de reclamos ni controles sobre cuentas ajenas.
+
+**Definición de hecho de la etapa:** un jugador puede sumarse o retirarse de la cola de turnos de un diseño usando sus propias cuentas, y puede reportar que ganó un diseño quedando pendiente de aprobación por un admin, sin poder marcarse a sí mismo como ganador directamente.
+
+---
+
+## Etapa 27 — Editar o eliminar un diseño ya creado de un evento
+
+**Origen:** mejora agregada a `.docs/proximas-mejoras.md`. Hoy `POST /events/:id/designs` solo permite agregar diseños nuevos; no existe forma de corregir el nombre/imagen de un diseño ya creado ni de eliminarlo, a diferencia del evento en sí, que ya es editable desde la Etapa 24.
+
+#### [27.1] Backend: editar y eliminar un diseño
+- **Estado:** [x] Completada
+- **Descripción:** en `designs.service.ts`, agregar `update(id, input: { nombre?: string; imagenUrl?: string })` (admin) que valida que el diseño exista y actualiza los campos provistos (mismo criterio de "reemplazo parcial" que `ships.service.ts#updateShip`, no como el reemplazo total de `events.service.ts#update`). Agregar `remove(id)` (admin) que, en una transacción, borra primero las filas de `DesignWinner` y `DesignQueueEntry` asociadas a ese diseño (dejan de tener sentido sin el diseño) y luego el diseño mismo — a diferencia de la eliminación de una cuenta (Etapa 28), acá sí tiene sentido el borrado en cascada porque ganadores/cola son datos que solo existen en función del diseño, no al revés. En `designs.controller.ts`, agregar `PATCH /designs/:id` (admin, mismo guard que `markWinners`) con soporte opcional de subida de imagen nueva (reutilizando `CloudinaryService.uploadImage`, mismo patrón que `createDesign` en `events.controller.ts`) y `DELETE /designs/:id` (admin).
+- **Verificación:** con curl/Postman y JWT de admin: editar el nombre de un diseño existente y confirmar el cambio en `GET /events`; subir una imagen nueva y confirmar que `imagenUrl` se actualiza; eliminar un diseño que ya tiene ganadores y cola cargados, y confirmar que se borra todo (diseño, ganadores y cola) sin error de FK. Repetir con JWT de rol `JUGADOR` y confirmar 403 en ambos endpoints.
+- **Prueba unitaria:** tests nuevos en `designs.service.spec.ts`: `update` actualiza nombre/imagen y rechaza si el diseño no existe; `remove` borra el diseño y sus filas de `DesignWinner`/`DesignQueueEntry` asociadas (mock de `$transaction`); `remove` rechaza si el diseño no existe.
+
+#### [27.2] Frontend: editar y eliminar un diseño desde `DesignItem`
+- **Estado:** [x] Completada
+- **Descripción:** en `features/events/api.ts`, agregar `updateDesign(id, data)` y `deleteDesign(id)`. En `DesignItem.tsx`, agregar para admins un botón "Editar diseño" que reutiliza el mismo mini-formulario de nombre + imagen que `EventDesigns.tsx` usa para crear (nombre prellenado, imagen opcional para reemplazar la actual), y un botón "Eliminar diseño" con `ConfirmDialog` (`variant="danger"`, advirtiendo explícitamente que también se borran sus ganadores y su cola de turnos si los tuviera). Invalidar `['events']` tras ambas mutaciones (mismo patrón que `createDesign`).
+- **Verificación:** como admin, editar el nombre de un diseño existente y confirmar que se refleja en la lista; eliminar un diseño con ganadores/cola cargados y confirmar el mensaje de advertencia antes de confirmar, y que desaparece de la lista después. Como jugador, confirmar que no ve ningún botón de editar/eliminar diseño.
+- **Prueba unitaria:** tests nuevos en `DesignItem.test.tsx`: un admin puede editar el nombre de un diseño y se llama `updateDesign` con el valor esperado; un admin puede eliminar un diseño confirmando el diálogo y se llama `deleteDesign`; un jugador no ve ninguno de los dos botones.
+
+**Definición de hecho de la etapa:** un administrador puede corregir el nombre/imagen de un diseño ya creado o eliminarlo por completo (incluyendo sus ganadores y cola asociados), sin tener que recrear el evento entero.
+
+---
+
+## Etapa 28 — Jugador puede corregir o eliminar una cuenta (barco) declarada por error
+
+**Origen:** mejora agregada a `.docs/proximas-mejoras.md`. Hoy declarar una cuenta (`POST /ships`) es autogestionado, pero corregirla (`PATCH /ships/:id`) o eliminarla depende siempre de un admin. Es más relevante ahora que cada cuenta gana diseños de forma independiente (Etapa 23): un barco mal cargado (ID de cuenta o nombre con typo) puede quedar "atado" a esa cuenta para siempre si nadie lo corrige. La usuaria pidió explícitamente que, si la cuenta ya tiene registros asociados (ganó algún diseño o está en alguna cola de turnos), no se pueda eliminar, y que al jugador se le muestre un mensaje indicando que se comunique con un administrador.
+
+#### [28.1] Backend: autogestión de la propia cuenta (editar nombre/ID, eliminar si no tiene registros asociados)
+- **Estado:** [x] Completada
+- **Descripción:** en `ships.service.ts`, agregar `updateMine(userId, shipId, data: { idCuenta?: string; nombre?: string })` que verifica que el barco pertenezca a `userId` (404/403 si no) y reutiliza las mismas validaciones de `updateShip` (unicidad de `idCuenta`, no vacíos) pero **sin** permitir tocar `nivelMapa`/`fullCanones`/`fullMastiles`/`fullCubiertasOro`/`fullCubiertasPerlas` (esos campos siguen siendo admin-only vía el endpoint existente). Agregar `removeMine(userId, shipId)`: verifica propiedad, y antes de borrar consulta si existe algún `DesignWinner` o `DesignQueueEntry` con ese `shipId` — si existe alguno, lanzar `BadRequestException('Esta cuenta ya tiene registros asociados a un diseño. Comunicate con un administrador para eliminarla.')` en vez de intentar el `delete` (evita depender de que el error de FK de Postgres llegue crudo al frontend). Si no tiene registros asociados, elimina el barco. En `ships.controller.ts`, agregar `PATCH /ships/:id/mine` y `DELETE /ships/:id/mine` (`JwtAuthGuard` únicamente, sin `ApprovedGuard` ni `RolesGuard` — igual que `POST /ships`, ya que un jugador `PENDIENTE` también debería poder corregir un dato mal cargado antes de ser aprobado).
+- **Verificación:** con JWT de un jugador, corregir el nombre de una de sus cuentas (`PATCH /ships/:id/mine`) y confirmar el cambio en `GET /ships/me`; intentar editar el `nivelMapa` por esa vía y confirmar que el campo se ignora (no es parte del DTO); eliminar una cuenta sin registros asociados y confirmar que desaparece; intentar eliminar una cuenta que ya ganó un diseño (o está en una cola) y confirmar el mensaje de error indicado, sin que se borre. Intentar editar/eliminar la cuenta de **otro** jugador por esta vía y confirmar 403/404.
+- **Prueba unitaria:** tests nuevos en `ships.service.spec.ts`: `updateMine` actualiza nombre/idCuenta y rechaza si el barco no pertenece al usuario; `removeMine` borra el barco si no tiene `DesignWinner`/`DesignQueueEntry` asociados; `removeMine` rechaza con el mensaje esperado si tiene al menos uno de los dos; `removeMine` rechaza si el barco no pertenece al usuario.
+
+#### [28.2] Frontend: editar/eliminar la propia cuenta desde "Mis barcos"
+- **Estado:** [x] Completada
+- **Descripción:** en `features/ships/api.ts`, agregar `updateMyShip(id, data)` y `deleteMyShip(id)`. En `DeclareShipsPage.tsx`, cada tarjeta de `misBarcos` gana un botón "Editar" (formulario inline con nombre/ID de cuenta, mismo patrón de validación zod que el formulario de declarar) y un botón "Eliminar" con `ConfirmDialog`. Si `deleteMyShip` responde con el error de "registros asociados", mostrarlo con `<Alert variant="error">` (el mensaje del backend ya está redactado para el jugador, se muestra tal cual) en vez de un mensaje genérico.
+- **Verificación:** como jugador, editar el nombre de una cuenta propia sin registros asociados y confirmar el cambio; eliminarla y confirmar que desaparece de "Mis barcos"; intentar eliminar una cuenta que ya ganó un diseño y confirmar que se ve el mensaje "comunicate con un administrador" en vez de que la cuenta se borre.
+- **Prueba unitaria:** tests nuevos en `DeclareShipsPage.test.tsx`: editar una cuenta llama `updateMyShip` con los datos esperados; eliminar una cuenta sin registros asociados llama `deleteMyShip` y la quita de la lista; si `deleteMyShip` rechaza con el mensaje de "registros asociados", se muestra ese mensaje en un `Alert` de error.
+
+**Definición de hecho de la etapa:** un jugador puede corregir el nombre/ID de cuenta de un barco propio o eliminarlo sin depender de un admin, salvo que ya tenga un diseño ganado o esté en una cola de turnos — en ese caso se le indica explícitamente que debe comunicarse con un administrador, sin exponer ningún error técnico crudo.
+
+---
+
+## Etapa 29 — Completar el rollout del sistema de botones/alertas a las pantallas restantes
+
+**Origen:** mejora agregada a `.docs/proximas-mejoras.md`. La Etapa 25 introdujo el sistema de botones (`.btn-primary`/`.btn-secondary`/`.btn-danger`/`.btn-ghost`) y el componente `Alert`, pero solo se aplicó a las pantallas representativas de cada variante (`ConfirmDialog`, `PlayersPage`, `EventsPage`/`EventDesigns`/`EventEditForm`, `DesignItem`, `ReturnRowForm`) y se migraron los 13 usos de texto plano de éxito/error que existían en ese momento. Quedan pantallas con botones nativos/estilos locales sin las clases nuevas: `FinesPage`, `DonationsPage` (`AdminDonationForm`/`RequestDonationForm`), `DonationRulesPage`, `EnemiesPage`, `PendingUsersPage`, `MyDonationsPage`, entre otras.
+
+#### [29.1] Aplicar `.btn-*` a los botones restantes del sistema
+- **Estado:** [x] Completada
+- **Descripción:** revisar cada pantalla listada arriba (y cualquier otra que quede con botones sin clase, buscando `<button` sin `className` o con estilos de botón definidos en su propio `*.module.scss`) y aplicar la variante correspondiente (`.btn-primary` para el submit principal del formulario, `.btn-secondary`/`.btn-ghost` para acciones secundarias/toggles, `.btn-danger` ya cubierto indirectamente por `ConfirmDialog` en la mayoría de los casos). Eliminar las reglas de botón locales de cada `*.module.scss` que la clase global ya reemplaza, siguiendo el mismo criterio aplicado en la Etapa 25.
+- **Verificación:** visualmente, en modo oscuro y claro, confirmar que todos los botones de las pantallas listadas muestran los mismos estados (hover/focus-visible/active/disabled) que las pantallas ya migradas en la Etapa 25, sin ninguna regresión de layout.
+- **Prueba unitaria:** no aplica prueba automatizada de CSS puro (mismo criterio que `[25.1]`); correr la suite completa de frontend tras el cambio para confirmar que ningún test existente se rompe por los `className` nuevos.
+
+**Definición de hecho de la etapa:** todos los botones del sitio, sin excepción, usan las clases `.btn-*` del sistema definido en la Etapa 25 — no quedan botones con estilos de hover/focus/disabled definidos de forma local y potencialmente inconsistente.
+
+---
+
+## Etapa 30 — Favicon y logo con identidad visual pirata
+
+**Origen:** mejora agregada a `.docs/proximas-mejoras.md`, para completar el rediseño visual (Etapa 25) más allá de paleta/botones/alertas — hoy el sitio usa el favicon por defecto de Vite y no tiene ningún logo, solo el texto "Clanes".
+
+#### [30.1] Favicon con temática pirata
+- **Estado:** [ ] Pendiente
+- **Descripción:** diseñar un favicon simple (SVG, sin depender de un ícono de terceros) con motivo pirata coherente con la paleta ya definida (ej. una calavera/timón/ancla estilizada en `--color-accent` sobre `--color-bg`), reemplazando `frontend/public/favicon.svg` (o el que corresponda) y el `<link rel="icon">` de `index.html` si el nombre de archivo cambia.
+- **Verificación:** visualmente, confirmar que la pestaña del navegador muestra el nuevo ícono en vez del de Vite por defecto, en la pestaña normal y en marcadores/favoritos.
+- **Prueba unitaria:** no aplica (asset estático sin lógica).
+
+#### [30.2] Logo en el layout autenticado
+- **Estado:** [ ] Pendiente
+- **Descripción:** agregar un logo simple (mismo estilo/paleta que el favicon, puede ser el mismo SVG o una variante con el texto "Clanes" integrado) en `Sidebar.tsx`, reemplazando o acompañando el texto plano actual, manteniendo la responsividad ya existente del sidebar (mobile/tablet/desktop).
+- **Verificación:** visualmente, en mobile y desktop, confirmar que el logo se ve bien en ambos modos de tema (oscuro/claro) y no rompe el layout del sidebar en ningún breakpoint.
+- **Prueba unitaria:** si el logo se implementa como componente con lógica (ej. distinto asset por tema), agregar un test de que renderiza; si es solo una imagen estática sin lógica condicional, no aplica prueba automatizada.
+
+**Definición de hecho de la etapa:** el sitio tiene una identidad visual propia (favicon + logo) coherente con la paleta pirata ya definida, en vez de usar los valores por defecto de la plantilla de Vite.
+
+---
