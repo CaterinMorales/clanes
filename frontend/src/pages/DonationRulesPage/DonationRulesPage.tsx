@@ -36,6 +36,14 @@ function AplicarReglaCell({
 }) {
   const [shipId, setShipId] = useState('');
 
+  if (barcos.length === 0) {
+    return (
+      <span className={styles.applyDone}>
+        Todos los barcos ya tienen esta donación generada.
+      </span>
+    );
+  }
+
   return (
     <div className={styles.applyCell}>
       <select
@@ -169,14 +177,20 @@ export function DonationRulesPage() {
     {
       id: 'aplicar',
       header: 'Asociar a un barco',
-      cell: ({ row }) => (
-        <AplicarReglaCell
-          barcos={playersQuery.data ?? []}
-          onConfirm={(shipId) =>
-            applyMutation.mutate({ ruleId: row.original.id, shipId })
-          }
-        />
-      ),
+      cell: ({ row }) => {
+        const yaAplicados = new Set(row.original.shipIdsAplicados);
+        const barcosElegibles = (playersQuery.data ?? []).filter(
+          (barco) => !yaAplicados.has(barco.id),
+        );
+        return (
+          <AplicarReglaCell
+            barcos={barcosElegibles}
+            onConfirm={(shipId) =>
+              applyMutation.mutate({ ruleId: row.original.id, shipId })
+            }
+          />
+        );
+      },
     },
   ];
 

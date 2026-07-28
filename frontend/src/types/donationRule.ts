@@ -20,4 +20,5 @@ export interface DonationRuleSummary extends DonationRule {
   donacionesGeneradas: number;
   donacionesAprobadas: number;
   donacionesPendientes: number;
+  shipIdsAplicados: string[];
 }

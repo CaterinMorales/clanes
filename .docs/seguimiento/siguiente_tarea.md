@@ -1,21 +1,53 @@
-## Estado: no hay tareas pendientes en `plan_de_trabajo.md`
+## Estado: hay tareas pendientes en `plan_de_trabajo.md` — próxima: `[36.1]`
 
-Confirmado con `grep -c "\[ \] Pendiente" plan_de_trabajo.md` → 0 resultados. Las Etapas 32, 33 y 34 (todas agregadas y completadas en esta sesión, a partir del reporte original de la usuaria sobre el selector de barcos en donaciones) quedaron cerradas. No hay ninguna etapa nueva propuesta todavía — si la usuaria reporta un bug o pide una funcionalidad nueva, seguir el patrón de este proyecto: agregar la etapa a `plan_de_trabajo.md` primero (posiblemente solo como texto, sin implementar, si así lo pide explícitamente) y recién después implementar cuando lo confirme.
+Se agregaron cinco etapas nuevas al plan, pedidas explícitamente por la usuaria, todas sin implementar todavía:
+- **Etapa 36 — "Sorteos del clan"** (grande, 9 sub-tareas `[36.1]`-`[36.9]`): sorteos por azar/tickets/ranking entre barcos, ruleta animada, transparencia del listado de participantes, integración con notificaciones/anuncios/inicio, "tirar al agua".
+- **Etapa 37 — "Contador de solicitudes pendientes en el menú lateral"** (`[37.1]`, chica): círculo con la cantidad de solicitudes de ingreso pendientes al lado de "Solicitudes pendientes", mismo patrón de polling que `NotificationsBell.tsx`.
+- **Etapa 38 — "Agrupar 'Donaciones' y 'Retornos' en un submenú del menú lateral"** (`[38.1]`, chica): submenú desplegable en `Sidebar.tsx`, solo para admin/super admin (un jugador nunca ve "Retornos").
+- **Etapa 39 — "Formatear todos los montos con separador de miles"** (2 sub-tareas `[39.1]`/`[39.2]`): componente `MontoInput` (formatea mientras se escribe) + helper `formatMonto` (visualización), aplicados en los 5 formularios y ~10 visualizaciones de montos del sitio (donaciones, multas, reglas, retornos).
+- **Etapa 40 — "Onboarding para un jugador recién aprobado, en su primer ingreso"** (2 sub-tareas `[40.1]`/`[40.2]`): campo `onboardingVisto` en `User` (con backfill para no afectar a jugadores ya aprobados), endpoint self-service para marcarlo, y un recorrido guiado (modal) que termina con un botón directo a declarar barcos.
 
-### Última tarea cerrada: `[34.1]` Mover "pendientes de acción" de "Historial" a "Donaciones" — cierra Etapa 34 (y todo el plan agregado en esta sesión)
+Confirmado con `grep "\[ \] Pendiente" plan_de_trabajo.md` (15 resultados: `[36.1]`-`[36.9]`, `[37.1]`, `[38.1]`, `[39.1]`, `[39.2]`, `[40.1]`, `[40.2]`).
 
-- **Nuevo componente `MyPendingDonations.tsx`** (en `pages/DonationsPage/`): lista las donaciones `PENDIENTE` sin `evidenciaUrl` (las que necesitan que el jugador suba evidencia), con el control de subida. Montado en `DonationsPage.tsx` para el rol jugador, junto a `RequestDonationForm`.
-- **`MyDonationsPage.tsx`:** su sección "Pendientes" ahora solo muestra `PENDIENTE` **con** `evidenciaUrl` (ya subida, esperando al admin) — sin control de subida, solo link "Ver evidencia". Una donación recién generada ya no aparece ahí hasta que el jugador actuó o el admin la resolvió.
-- **Verificado en vivo:** creada una multa pendiente sin evidencia, confirmado que `GET /donations/me` devuelve la forma de datos exacta que ambos componentes usan para filtrar (`estado`/`evidenciaUrl`). Dato de prueba borrado al finalizar.
-- Suite frontend 89/89, `tsc -b --force`/`npm run build` limpios. Sin cambios de backend, no aplicó el gate de Docker.
-- Archivos tocados: `frontend/src/pages/DonationsPage/{DonationsPage.tsx,MyPendingDonations.tsx (nuevo),MyPendingDonations.test.tsx (nuevo)}`, `frontend/src/pages/MyDonationsPage/{MyDonationsPage.tsx,MyDonationsPage.test.tsx}`.
+**`[37.1]`, `[38.1]`, `[39.1]`/`[39.2]` y `[40.1]`/`[40.2]` son tareas chicas y autocontenidas** que se pueden resolver en un turno cada una — no dependen de terminar la Etapa 36 primero. El orden en el plan es solo el orden en que se agregaron, no una prioridad obligatoria. Si se hacen `[37.1]` y `[38.1]` en la misma sesión, conviene revisar que no se pisen entre sí en `Sidebar.tsx` (tocan partes distintas del array de ítems). `[39.2]` toca casi todas las pantallas de donaciones/multas/retornos — conviene hacerla después de `[38.1]` si se van a tocar los mismos archivos de todos modos, para no generar conflictos de merge innecesarios entre sub-tareas del mismo turno (no es un requisito estricto, solo orden sugerido). `[40.1]` es la única de las cuatro chicas que toca backend (migración con backfill sobre `User`).
+
+**Antes de arrancar, releer `plan_de_trabajo.md` — sección "Etapa 36" completa** (tiene el modelo de datos y todas las decisiones de diseño ya conversadas con la usuaria vía `AskUserQuestion`, no volver a preguntarlas) — esto es solo un índice de estado.
+
+### Decisiones de diseño ya cerradas (no volver a preguntar)
+
+- **Los sorteos son siempre por barco**, no por jugador (consistente con donaciones/multas/retornos desde la Etapa 32).
+- **"Asistencia a guerras" queda diseñada pero bloqueada en la UI** ("Próximamente") hasta que exista un módulo de guerras — no implementar esa parte todavía, solo dejar el enum/hook listo.
+- **Un sorteo por tickets puede combinar varias reglas** (ej. oro + perlas), sumando al mismo pozo de tickets.
+- **Etapa grande, una sola con 9 sub-tareas**, mismo patrón que la Etapa 32 — implementar de a una por turno.
+- **La ruleta es solo para `AZAR`/`TICKETS`** (ponderada por tickets en este último caso); `RANKING` es determinístico, sin ruleta.
+- **"Tirar al agua" no borra historial** — el ganador anulado queda con `estado: ANULADO`.
+
+### Próxima tarea a ejecutar: `[36.1]` Backend — modelo de datos y CRUD de sorteos en estado borrador
+
+Puntos clave (detalle completo en el plan, sección "Modelo de datos propuesto"):
+
+- Modelos nuevos en `schema.prisma`: `Sorteo`, `SorteoParticipante`, `SorteoPremio`, `SorteoReglaTicket`, `SorteoCriterioRanking`, `SorteoGanador` + enums `SorteoTipo`/`SorteoEstado`/`TicketCriterio`/`RankingCriterio`/`GanadorEstado`. Migración puramente aditiva (sin backfill, no debería necesitar partirse en dos pasos como pasó con `[31.1]`).
+- Nuevo módulo `raffles`/`sorteos`: crear/editar/consultar sorteos en `BORRADOR` (admin-only), con su config específica según tipo (participantes para `AZAR`, reglas de ticket para `TICKETS`, criterio+fechas para `RANKING`).
+- **Verificación:** crear un sorteo de cada tipo con sus premios, confirmar que se guarda y que un jugador no lo ve todavía (sigue en `BORRADOR`).
+- **Tests:** creación de cada tipo, validación de campos obligatorios según el tipo.
+
+Después sigue `[36.2]` (motor de cálculo de tickets/ranking, la transparencia pedida en el punto 5 del pedido original) y el resto de las sub-tareas en orden — ver el detalle de cada una en el plan antes de arrancarla.
+
+### Última tarea cerrada: `[35.1]`/`[35.2]` El selector "Asociar a un barco" solo lista barcos sin esa donación ya generada — cierra Etapa 35
+
+- **`donation-rules.service.ts#findAllWithSummary()`:** ahora también devuelve `shipIdsAplicados: string[]` por regla (vía un `donation.findMany` liviano en paralelo al `groupBy` existente).
+- **`DonationRulesPage.tsx`:** la columna "Asociar a un barco" filtra los barcos ya aplicados antes de pasarlos al selector; si no queda ninguno, muestra un mensaje en vez de un `<select>` vacío.
+- **Verificado en vivo:** confirmado que `shipIdsAplicados` se actualiza correctamente tanto al crear una regla como al aplicarla retroactivamente a otro barco.
+- `docker build --no-cache -f Dockerfile .` exitoso. Suite backend 257/257, suite frontend 91/91, `tsc -b --force`/`npm run build` limpios en ambos paquetes.
+- Archivos tocados: `backend/src/donation-rules/{donation-rules.service.ts,donation-rules.service.spec.ts}`, `frontend/src/types/donationRule.ts`, `frontend/src/pages/DonationRulesPage/{DonationRulesPage.tsx,DonationRulesPage.module.scss,DonationRulesPage.test.tsx}`.
 - **Sin commitear todavía** — ver nota de "Commit/push" al final.
 
-### Resumen completo de lo agregado e implementado en esta sesión (Etapas 32-34)
+### Resumen completo de lo agregado e implementado en esta sesión (Etapas 32-35, completas)
 
 - **Etapa 32** — "Donaciones, multas y retornos por cuenta declarada, no por jugador" (el bug original reportado: el selector de barcos en donaciones solo mostraba un barco por jugador). `[32.1]` `Donation`/`Retorno` migrados de `userId` a `shipId`. `[32.2]` reglas/multas/retornos evalúan y generan por barco, no por jugador; `GET /donations/me` expone el nombre del barco. `[32.3]` `RequestDonationForm.tsx` deja elegir el barco cuando el jugador tiene 2+ cuentas. Fix urgente fuera de orden: `AdminDonationForm.tsx` quedó roto tras `[32.1]`, corregido de inmediato.
 - **Etapa 33** — "Asociar retroactivamente una regla de donación obligatoria a un barco nuevo". `[33.1]` endpoint `POST /donation-rules/:id/aplicar`. `[33.2]` acción "Asociar a un barco" en `DonationRulesPage.tsx`.
 - **Etapa 34** — "Las donaciones obligatorias pendientes sin acción no deben aparecer en 'Historial de donaciones'". `[34.1]` mueve el flujo de subir evidencia a "Donaciones", el historial solo muestra donaciones con movimiento.
+- **Etapa 35** — "El selector 'Asociar a un barco' solo debe listar barcos sin esa donación ya generada". `[35.1]` backend expone `shipIdsAplicados` por regla. `[35.2]` frontend filtra el selector con ese dato.
 
 ### Pendientes/dudas heredadas (siguen relevantes, no bloquean nada puntual)
 
@@ -27,7 +59,8 @@ Confirmado con `grep -c "\[ \] Pendiente" plan_de_trabajo.md` → 0 resultados. 
 - **`Reflector.getAllAndOverride` prioriza la metadata del handler (método) sobre la de la clase** — patrón usado en `[31.2]`/`[31.4]` para sobreescribir un `@Roles(Role.ADMIN)` de clase en un endpoint puntual.
 - **Cualquier comparación de rol en el frontend debe usar `isAdminOrAbove`/`isSuperAdmin` de `frontend/src/lib/roles.ts`, nunca `rol === 'ADMIN'` a mano.**
 - **Cuando el backend cambia el contrato de un endpoint (ej. `userId` → `shipId`), revisar TODOS los formularios/pantallas frontend que lo consumen en la misma pasada, no solo el que se reportó como roto** — patrón repetido en la Etapa 32: `AdminDonationForm` se reportó roto tras `[32.1]`, pero `FinesPage`/`ReturnsPage` tenían el mismo problema latente sin reportar.
-- **Cuando se divide una pantalla en dos (ej. "acción pendiente" vs. "historial"), asegurarse de que los filtros de ambas sean complementarios y sin huecos** — patrón usado en `[34.1]`: `MyPendingDonations` filtra `PENDIENTE && !evidenciaUrl`, `MyDonationsPage` filtra `PENDIENTE && evidenciaUrl` (más `APROBADA`/`RECHAZADA`) — entre ambos cubren el 100% de los estados posibles, ninguna donación queda invisible.
+- **Cuando se divide una pantalla en dos (ej. "acción pendiente" vs. "historial"), asegurarse de que los filtros de ambas sean complementarios y sin huecos** — patrón usado en `[34.1]`.
+- **Cuando el backend ya rechaza una acción inválida (ej. duplicados), evaluar si además conviene que la UI no la ofrezca en primer lugar** — patrón usado en `[35.1]`/`[35.2]`: el rechazo en el backend queda como defensa en profundidad, pero la fuente de verdad para "qué mostrar" se calcula ahí mismo (no se duplica el criterio en el frontend) y se expone como dato adicional en la respuesta ya existente.
 - **Si la usuaria pide desplegar a producción (Railway):** las migraciones de la Etapa 23, `[31.1]` y `20260726171813_donation_retorno_by_ship` (`[32.1]`) tienen backfill pensado para datos reales pero **ninguna fue probada contra producción**, solo local. Recomendar backup antes de aplicar cualquiera en Railway.
 - **Credenciales de Cloudinary inválidas en `backend/.env`** (`CLOUDINARY_API_KEY`) — detectado en `[17.2]`, sigue sin resolver (confirmado de nuevo en `[32.3]`: solo acepta imágenes reales).
 - **Bug de build local de backend:** si `npm run build` "termina bien" pero `backend/dist/` queda desactualizado, borrar `backend/tsconfig.build.tsbuildinfo` y `backend/tsconfig.tsbuildinfo` antes de reconstruir.
@@ -44,4 +77,4 @@ Confirmado con `grep -c "\[ \] Pendiente" plan_de_trabajo.md` → 0 resultados. 
 - **Trabajo en curso fuera del plan (configuración de dominio):** migración DNS de `clanes.site` a Cloudflare — sin tocar en sesiones recientes.
 - **Fixes puntuales fuera del orden del plan** (documentados en `tareas_realizadas.md`, sin ítem propio en `plan_de_trabajo.md`): ver historial completo ahí.
 - **Análisis de mercado (no es una tarea del plan):** `.docs/analisis_agentes/comparativa_mercado.md`.
-- **Commit/push:** al momento de escribir esto, **`[34.1]` y las actualizaciones de `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo siguen sin commitear**. Todo lo anterior (Etapa 32 completa, Etapa 33 completa) debería estar commiteado (verificar con `git log`/`git status` antes de asumir — este repo se commitea también por fuera de la conversación con Claude entre turnos).
+- **Commit/push:** al momento de escribir esto, **`[35.1]`/`[35.2]` y las actualizaciones de `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo siguen sin commitear**. Todo lo anterior (Etapas 32, 33 y 34 completas) debería estar commiteado (verificar con `git log`/`git status` antes de asumir — este repo se commitea también por fuera de la conversación con Claude entre turnos).

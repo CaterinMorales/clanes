@@ -839,3 +839,213 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 **Definición de hecho de la etapa:** una donación obligatoria recién generada no aparece en "Mi historial de donaciones" hasta que el jugador subió evidencia o un administrador la aprobó/rechazó directamente; mientras tanto, el jugador la ve y puede actuar sobre ella desde "Donaciones".
 
 ---
+
+## Etapa 35 — El selector "Asociar a un barco" solo debe listar barcos sin esa donación ya generada
+
+**Origen:** pedido explícito de la usuaria, mejora sobre `[33.2]`. Hoy el selector de `AplicarReglaCell` (`DonationRulesPage.tsx`) lista **todos** los barcos del clan (`GET /players`), sin filtrar los que ya tienen una donación generada por esa regla — el backend (`[33.1]`) rechaza el duplicado con un `BadRequestException`, pero recién después de que el admin eligió el barco y confirmó. Además, un admin puede elegir por error un barco que ya tiene la solicitud pendiente sin ninguna pista visual de que ya la tiene.
+
+**Diseño propuesto:**
+
+- **El filtro se resuelve en el backend, no en el frontend:** `donation-rules.service.ts#findAllWithSummary()` ya hace un `groupBy` sobre `Donation` para contar generadas/aprobadas/pendientes por regla — se extiende esa misma consulta (agregando un `findMany` liviano con `select: { donationRuleId, shipId }`) para además devolver, por cada regla, el conjunto de `shipId` que ya tienen una donación generada por ella (`shipIdsAplicados: string[]`). Evita depender de que el frontend cruce dos listas por su cuenta y mantiene la fuente de verdad en un solo lugar (igual criterio que ya usa `aplicarReglaABarco` para detectar duplicados en `[33.1]`).
+- **`DonationRuleSummary` (tipo compartido) gana el campo `shipIdsAplicados: string[]`.**
+- **`AplicarReglaCell` filtra localmente:** en vez de recibir todos los `barcos`, recibe `barcos.filter(b => !regla.shipIdsAplicados.includes(b.id))`. Si no queda ningún barco elegible, el selector se reemplaza por un mensaje ("Todos los barcos ya tienen esta donación generada.") en vez de un `<select>` vacío.
+- **No cambia el comportamiento de `[33.1]`:** el backend sigue rechazando duplicados si de alguna forma llega un `shipId` ya aplicado (defensa en profundidad, ej. si dos admins están asociando la misma regla en simultáneo) — este cambio es solo para que la UI no ofrezca esa opción en primer lugar.
+
+#### [35.1] Backend: exponer qué barcos ya tienen la donación de cada regla
+- **Estado:** [x] Hecho
+- **Descripción:** en `donation-rules.service.ts#findAllWithSummary()`, agregar una consulta `this.prisma.donation.findMany({ where: { donationRuleId: { in: ruleIds } }, select: { donationRuleId: true, shipId: true } })` y agrupar por regla para devolver `shipIdsAplicados: string[]` en cada elemento del resultado.
+- **Verificación:** crear una regla, aplicarla a un barco, y confirmar que `GET /donation-rules` devuelve ese `shipId` en `shipIdsAplicados` de esa regla y no de las demás.
+- **Prueba unitaria:** caso nuevo en `donation-rules.service.spec.ts` (`findAllWithSummary` incluye `shipIdsAplicados` con los barcos correctos por regla, vacío si ninguno fue aplicado).
+
+#### [35.2] Frontend: filtrar el selector de `AplicarReglaCell`
+- **Estado:** [x] Hecho
+- **Descripción:** `types/donationRule.ts#DonationRuleSummary` gana `shipIdsAplicados: string[]`. `DonationRulesPage.tsx` pasa a `AplicarReglaCell` solo los barcos sin esa donación ya generada; si no queda ninguno, muestra un mensaje en vez del selector.
+- **Verificación:** como admin, aplicar una regla a un barco y confirmar que ese barco desaparece del selector para esa regla (pero sigue disponible para otras reglas). Si se aplica a todos los barcos del clan, confirmar que el selector se reemplaza por el mensaje.
+- **Prueba unitaria:** casos nuevos en `DonationRulesPage.test.tsx` (un barco ya aplicado no aparece en el selector de esa regla; mensaje cuando no queda ningún barco elegible).
+
+**Definición de hecho de la etapa:** el selector "Asociar a un barco" de cada regla nunca ofrece un barco que ya tiene esa donación generada — el admin no puede intentar un duplicado desde la UI.
+
+---
+
+## Etapa 36 — Sorteos del clan (azar, tickets y ranking)
+
+**Origen:** pedido explícito de la usuaria: una funcionalidad para llevar a cabo sorteos entre los barcos del clan, con tres modalidades (azar, tickets, ranking), transparencia del avance, premios configurables, una ruleta animada con sonido para los sorteos al azar, integración con notificaciones/anuncios/inicio, y la posibilidad de invalidar un ganador ("tirar al agua") y volver a sortear ese premio.
+
+**Decisiones de diseño ya conversadas con la usuaria (no volver a preguntar):**
+
+- **Los sorteos son siempre por barco, no por jugador** — mismo criterio que ya rige donaciones/multas/retornos desde la Etapa 32. Un jugador con 2 barcos participa (y puede ganar) con cada uno de forma independiente.
+- **"Asistencia a guerras" se diseña como enganche, no se implementa todavía:** hoy el sistema no tiene ningún registro de guerras ni asistencia. Los criterios de ticket/ranking que dependen de guerras quedan modelados (el enum los incluye) pero **bloqueados** en la UI ("Próximamente — requiere el módulo de guerras") hasta que exista esa funcionalidad, que es un desarrollo aparte fuera de esta etapa. Los criterios por donaciones (oro/perlas) sí quedan completos y funcionales desde el día uno.
+- **Un sorteo por tickets puede combinar varias reglas** (ej. "150M oro = 1 ticket" + "50M perlas = 1 ticket"): cada barco acumula tickets de todas las reglas que cumpla, sumando al mismo pozo para ese sorteo.
+- **Alcance grande, una sola etapa con muchas sub-tareas** (mismo patrón que la Etapa 32): se diseña todo el modelo ahora; cada sub-tarea se implementa y verifica de a una por turno, sin bloquear el resto del plan.
+- **La ruleta solo aplica a AZAR y TICKETS** (con probabilidad ponderada por cantidad de tickets en este último caso); **RANKING no usa ruleta** — el resultado es determinístico (ordenar por la métrica elegida en el rango de fechas), el admin simplemente confirma la asignación de cada premio al puesto correspondiente del ranking.
+- **"Tirar al agua" no borra el historial:** el ganador anulado queda registrado con estado `ANULADO` (transparencia — se puede ver que hubo un cambio) y se genera un nuevo sorteo/tirada para ese mismo premio.
+- **El sorteo tiene un ciclo de vida explícito:** `BORRADOR` (el admin lo está armando, nadie más lo ve) → `PUBLICADO` (visible para todos, dispara notificación + anuncio + cuenta regresiva en Inicio) → `EN_CURSO` (el admin ya empezó a repartir premios, algunos con ganador y otros no) → `FINALIZADO` (todos los premios tienen un ganador válido).
+
+**Modelo de datos propuesto** (a definir en detalle en `[36.1]`, resumen acá para que las sub-tareas siguientes no lo repitan):
+
+- `Sorteo`: `id`, `titulo`, `descripcion` (reglas, texto libre del admin), `imagenUrl`, `tipo` (`AZAR`/`TICKETS`/`RANKING`), `estado` (`BORRADOR`/`PUBLICADO`/`EN_CURSO`/`FINALIZADO`), `fechaInicio` (cuándo el admin puede empezar a sortear), `incluirTodosLosBarcos` (bool, solo aplica a `AZAR`), `createdAt`/`updatedAt`.
+- `SorteoParticipante`: `sorteoId`, `shipId` — lista explícita de barcos habilitados cuando `incluirTodosLosBarcos` es `false` (solo para `AZAR`; en `TICKETS`/`RANKING` la participación es implícita: cualquier barco con al menos 1 ticket, o cualquier barco con actividad en el rango de fechas del ranking).
+- `SorteoPremio`: `id`, `sorteoId`, `nombre`, `descripcion`, `imagenUrl` opcional, `orden` (para elegir qué premio sortear primero).
+- `SorteoReglaTicket`: `id`, `sorteoId`, `criterio` (`DONACION_ORO`/`DONACION_PERLAS`/`ASISTENCIA_GUERRA` — este último bloqueado en la UI por ahora), `montoPorTicket`, `fechaDesde`, `fechaHasta`. Solo aplica a `TICKETS`.
+- `SorteoCriterioRanking`: `sorteoId`, `criterio` (`CANTIDAD_DONACIONES_ORO`/`CANTIDAD_DONACIONES_PERLAS`/`CANTIDAD_GUERRAS` — bloqueado), `fechaDesde`, `fechaHasta`. Solo aplica a `RANKING`.
+- `SorteoGanador`: `id`, `sorteoId`, `premioId`, `shipId`, `fecha`, `estado` (`VALIDO`/`ANULADO`) — el historial completo de ganadores, incluyendo los anulados por "tirar al agua".
+
+#### [36.1] Backend: modelo de datos y CRUD de sorteos en estado borrador
+- **Estado:** [ ] Pendiente
+- **Descripción:** agregar a `schema.prisma` los modelos descriptos arriba (`Sorteo`, `SorteoParticipante`, `SorteoPremio`, `SorteoReglaTicket`, `SorteoCriterioRanking`, `SorteoGanador`) y los enums nuevos (`SorteoTipo`, `SorteoEstado`, `TicketCriterio`, `RankingCriterio`, `GanadorEstado`). Migración nueva (puramente aditiva, sin backfill). Nuevo módulo `raffles` (o `sorteos`) con `create`/`update`/`findOne`/`findAll` en estado `BORRADOR` (admin-only): crear el sorteo con su tipo, imagen, descripción, premios, y según el tipo, la config de participantes/reglas de ticket/criterio de ranking.
+- **Verificación:** crear un sorteo de cada tipo (azar, tickets, ranking) con sus premios y config específica, confirmar que se guarda correctamente y que un jugador no puede verlo todavía (sigue en `BORRADOR`).
+- **Prueba unitaria:** tests de servicio para creación de cada tipo de sorteo, validación de campos obligatorios según el tipo (ej. `TICKETS` exige al menos una `SorteoReglaTicket`).
+
+#### [36.2] Backend: motor de cálculo de tickets y ranking (transparencia)
+- **Estado:** [ ] Pendiente
+- **Descripción:** servicio que, dado un `sorteoId`, calcula el listado ordenado de participantes con su información relevante: para `AZAR`, la lista de barcos habilitados; para `TICKETS`, cada barco con su cantidad total de tickets (suma de todas las `SorteoReglaTicket` aplicables, usando las donaciones `APROBADA` del barco en el rango de fechas de cada regla); para `RANKING`, cada barco con el valor de la métrica elegida en su rango de fechas, ya ordenado de mayor a menor. Endpoint `GET /sorteos/:id/participantes` (visible para cualquier usuario aprobado, no solo admin — es la transparencia pedida en el punto 5).
+- **Verificación:** crear un sorteo por tickets con 2 reglas (oro y perlas) y confirmar que un barco con donaciones que cumplen ambas suma los tickets de las dos. Crear un sorteo por ranking y confirmar el orden correcto.
+- **Prueba unitaria:** casos para cada tipo de sorteo, incluyendo el caso de tickets combinados (`[36.2]` es el que reemplaza el criterio de "un ticket cada X" documentado en el punto 3 del pedido).
+
+#### [36.3] Backend: iniciar sorteo por azar/tickets (ruleta ponderada) y "tirar al agua"
+- **Estado:** [ ] Pendiente
+- **Descripción:** `POST /sorteos/:id/premios/:premioId/sortear` (admin-only, exige `estado` `PUBLICADO`/`EN_CURSO` y `fechaInicio` ya alcanzada): calcula el listado de participantes con sus "chances" (1 para `AZAR`, cantidad de tickets para `TICKETS`), elige un ganador aleatorio ponderado, crea el `SorteoGanador` (`VALIDO`) y marca el sorteo `EN_CURSO` (o `FINALIZADO` si era el último premio pendiente). `POST /sorteos/:id/premios/:premioId/tirar-al-agua` (admin-only): marca el `SorteoGanador` actual de ese premio como `ANULADO` y vuelve a dejar el premio disponible para sortear de nuevo.
+- **Verificación:** sortear un premio y confirmar que el ganador quede registrado; "tirar al agua" y confirmar que el premio vuelve a estar disponible sin perder el historial del ganador anulado.
+- **Prueba unitaria:** la selección respeta las chances ponderadas (test estadístico con semilla controlada o mockeando el generador aleatorio), "tirar al agua" anula correctamente y no borra el registro.
+
+#### [36.4] Backend: iniciar sorteo por ranking (determinístico)
+- **Estado:** [ ] Pendiente
+- **Descripción:** `POST /sorteos/:id/premios/:premioId/asignar-por-ranking` (admin-only): toma el listado ya ordenado de `[36.2]`, asigna el barco en la posición correspondiente (según cuántos premios de este sorteo ya se asignaron) como ganador `VALIDO`. Misma lógica de "tirar al agua" que `[36.3]` (pasa al siguiente puesto del ranking, no un sorteo nuevo).
+- **Verificación:** asignar los primeros 3 puestos del ranking a 3 premios distintos y confirmar el orden correcto; "tirar al agua" sobre uno de ellos y confirmar que pasa al siguiente puesto disponible.
+- **Prueba unitaria:** asignación correcta por posición, "tirar al agua" avanza al siguiente puesto sin repetir un barco ya ganador en ese sorteo.
+
+#### [36.5] Backend: publicar sorteo — notificaciones y anuncio automático
+- **Estado:** [ ] Pendiente
+- **Descripción:** `POST /sorteos/:id/publicar` (admin-only, pasa de `BORRADOR` a `PUBLICADO`): notifica (nuevo `NotificationType` `SORTEO_PUBLICADO`) a todos los jugadores aprobados habilitados a participar (todos los barcos si `incluirTodosLosBarcos`, o los dueños de los barcos en `SorteoParticipante` para `AZAR`; todos los jugadores aprobados para `TICKETS`/`RANKING`, ya que cualquiera puede llegar a calificar). Crea automáticamente un `Announcement` con el título del sorteo y un enlace a la pantalla de participantes (`[36.7]`) — evaluar en la implementación si `Announcement` necesita un campo nuevo para un link estructurado o alcanza con incluirlo en el texto.
+- **Verificación:** publicar un sorteo y confirmar que se generan las notificaciones y el anuncio correspondiente.
+- **Prueba unitaria:** notificación generada para los destinatarios correctos según el tipo de sorteo; anuncio creado con los datos esperados.
+
+#### [36.6] Frontend: pantalla de administración — crear/editar sorteo
+- **Estado:** [ ] Pendiente
+- **Descripción:** nueva pantalla (ej. `/sorteos/admin` o dentro de una pantalla de sorteos con tabs), admin-only: formulario para crear un sorteo (título, descripción, imagen, tipo, fecha de inicio), agregar premios (nombre, descripción, imagen, orden), y según el tipo: selector de participantes (todos los barcos o una lista) para `AZAR`, reglas de ticket (criterio, monto, fechas — con `ASISTENCIA_GUERRA` deshabilitado y marcado "Próximamente") para `TICKETS`, criterio + rango de fechas (con `CANTIDAD_GUERRAS` deshabilitado) para `RANKING`. Botón "Publicar" (llama a `[36.5]`).
+- **Verificación:** crear un sorteo de cada tipo desde la pantalla, confirmar que se guarda en `BORRADOR`, publicarlo y confirmar el cambio de estado.
+- **Prueba unitaria:** validaciones de formulario por tipo de sorteo (ej. `TICKETS` no deja publicar sin al menos una regla).
+
+#### [36.7] Frontend: listado de participantes (transparencia)
+- **Estado:** [ ] Pendiente
+- **Descripción:** pantalla pública (cualquier jugador aprobado) por sorteo, mostrando el listado ordenado de `[36.2]` con la información relevante según el tipo (barcos habilitados para `AZAR`; barco + tickets para `TICKETS`; barco + valor de la métrica, ya ordenado, para `RANKING`), más la descripción/reglas e imagen del sorteo, los premios configurados y los ganadores ya definidos (si el sorteo está `EN_CURSO`/`FINALIZADO`).
+- **Verificación:** como jugador, entrar a un sorteo publicado y confirmar que ve el listado actualizado y los ganadores a medida que se van sorteando.
+- **Prueba unitaria:** renderizado correcto del listado para cada tipo de sorteo; ganadores se muestran cuando existen.
+
+#### [36.8] Frontend: la ruleta — animación, sonido, selección de premio y "tirar al agua"
+- **Estado:** [ ] Pendiente
+- **Descripción:** componente de ruleta (canvas/SVG) con los nombres de los barcos participantes como segmentos (tamaño proporcional a los tickets en sorteos `TICKETS`, iguales en `AZAR`), selector para que el admin elija qué premio de los pendientes sortear, control de duración del giro en segundos, sonido de ruleta girando durante la animación, y al detenerse una animación de celebración mostrando el barco ganador y el premio. Botón "Tirar al agua" visible sobre un ganador ya definido, con `ConfirmDialog` (acción sensible, invalida un resultado ya anunciado). Para `RANKING`, en vez de ruleta se muestra directamente la asignación determinística con la misma animación de celebración.
+- **Verificación:** simular un sorteo completo desde la UI: elegir premio, girar la ruleta, ver el ganador celebrado, "tirar al agua" y volver a sortear ese mismo premio.
+- **Prueba unitaria:** tests de componente para la lógica de selección de premio/duración y la llamada a los endpoints correspondientes (la animación/sonido en sí no es testeable con Vitest — verificación manual, documentar la limitación igual que con otras pantallas de este proyecto sin navegador headless disponible).
+
+#### [36.9] Frontend: integración en Inicio y Anuncios
+- **Estado:** [ ] Pendiente
+- **Descripción:** `HomePage.tsx` muestra los sorteos `PUBLICADO`/`EN_CURSO` con su imagen, descripción y una cuenta regresiva hasta `fechaInicio` (reutilizar el patrón ya existente de `EventCountdown` si aplica). El anuncio automático de `[36.5]` incluye un link funcional a la pantalla de participantes de `[36.7]`.
+- **Verificación:** publicar un sorteo y confirmar que aparece en Inicio con la cuenta regresiva correcta, y que el anuncio generado lleva al listado de participantes al hacer clic.
+- **Prueba unitaria:** test de componente para el bloque de sorteos en `HomePage.tsx` (muestra imagen/descripción/cuenta regresiva de los sorteos publicados).
+
+**Definición de hecho de la etapa:** un admin puede crear un sorteo por azar, tickets o ranking, con premios e imagen propios; al publicarlo se notifica a los jugadores habilitados y aparece en Inicio/Anuncios; cualquier jugador puede ver en todo momento el listado ordenado de participantes según el tipo de sorteo; el admin puede iniciar el sorteo de cada premio (con ruleta animada y sonido para azar/tickets, o asignación directa para ranking) y "tirar al agua" un resultado sin perder el historial.
+
+---
+
+## Etapa 37 — Contador de solicitudes pendientes en el menú lateral
+
+**Origen:** pedido explícito de la usuaria. Hoy el ítem "Solicitudes pendientes" del menú lateral (`Sidebar.tsx`, solo visible para admin) no da ninguna pista de cuántas solicitudes de ingreso están esperando revisión — el admin tiene que entrar a la pantalla para enterarse. Se pide un círculo con el número de pendientes, al lado derecho del texto del ítem.
+
+**Diseño propuesto:**
+
+- **Mismo patrón ya usado en `NotificationsBell.tsx`:** un `useQuery` con `refetchInterval` (polling, no WebSockets — coherente con la decisión ya documentada en `.docs/desiciones.md` de no mantener conexiones persistentes) contra el endpoint ya existente `GET /users/pending` (`fetchPendingUsers`, admin-only), mostrando `data.length` en un círculo (`<span>` con estilo de badge) al lado del label del ítem — no hace falta ningún endpoint nuevo, `GET /users/pending` ya devuelve el listado completo de solicitudes pendientes.
+- **Solo se pide para "Solicitudes pendientes"** (ingreso de jugadores) — no se extiende automáticamente a otros contadores (donaciones pendientes, reclamos de diseños, etc.) a menos que la usuaria lo pida explícitamente en una etapa aparte; evita inflar el alcance de esta tarea puntual.
+- **El polling solo corre para el rol admin/super admin:** `JUGADOR_ITEMS` no incluye "Solicitudes pendientes", así que el query directamente no se monta (ni se dispara ningún pedido) para un jugador — sin costo adicional para el rol que no lo necesita.
+- **El badge se oculta en 0** (mismo criterio que `NotificationsBell`, que solo muestra el número cuando `unread.length > 0`) — un círculo vacío o con "0" sería ruido visual constante en el menú.
+
+#### [37.1] Frontend: badge de solicitudes pendientes en el ítem del menú
+- **Estado:** [ ] Pendiente
+- **Descripción:** en `Sidebar.tsx`, agregar un `useQuery` (`queryKey: ['users', 'pending', 'count']`, `queryFn: fetchPendingUsers`, `refetchInterval` — mismo intervalo que `NotificationsBell`, ej. 15s) habilitado solo cuando `isAdminOrAbove(user?.rol)`. En el `<li>`/`<NavLink>` correspondiente a `/admin/pendientes`, renderizar un `<span>` con la cantidad (`styles.badge`, reutilizando o calcando el estilo ya usado en `NotificationsBell.module.scss`) solo si la cantidad es mayor a 0. Como `ADMIN_ITEMS` es una lista estática hoy, esto requiere convertir el render de ese ítem puntual (o de la lista completa) para que pueda inyectar contenido extra condicional junto al label, sin romper el resto de los ítems.
+- **Verificación:** como admin, con solicitudes pendientes reales, confirmar que el círculo muestra el número correcto y se actualiza (sin recargar la página) al aprobar/rechazar una solicitud o al llegar una nueva. Confirmar que en 0 no se muestra nada. Como jugador, confirmar que no se ve ningún círculo (ni siquiera se ve el ítem "Solicitudes pendientes", ya lo oculta `JUGADOR_ITEMS`).
+- **Prueba unitaria:** test nuevo en `Sidebar.test.tsx` (crear si no existe): muestra el círculo con el número correcto cuando hay pendientes; no lo muestra en 0; no dispara el query para un jugador.
+
+**Definición de hecho de la etapa:** el ítem "Solicitudes pendientes" del menú muestra, en un círculo a su derecha, la cantidad de solicitudes de ingreso esperando revisión, actualizada automáticamente sin necesidad de recargar la página, y sin mostrarse cuando no hay ninguna pendiente.
+
+---
+
+## Etapa 38 — Agrupar "Donaciones" y "Retornos" en un submenú del menú lateral
+
+**Origen:** pedido explícito de la usuaria. Hoy `Sidebar.tsx` es una lista plana de ítems (`NavItem[]`, sin ningún concepto de agrupación/submenú). Se pide agrupar "Donaciones" y "Retornos" dentro de una misma opción, **solo para admin/super admin** — un jugador nunca ve "Retornos" (no está en `JUGADOR_ITEMS`), así que para ese rol "Donaciones" debe seguir siendo un ítem suelto como hoy, sin sentido agruparlo con nada.
+
+**Diseño propuesto:**
+
+- **`NavItem` pasa a admitir dos formas:** un ítem simple (`{ to, label }`, como hoy) o un grupo (`{ label, children: NavItem[] }`) — cambio de tipo mínimo, sin tocar la forma de los ítems existentes que no se agrupan.
+- **Submenú desplegable (acordeón), no un simple anidado siempre visible:** el grupo "Donaciones" se muestra como un ítem con una flecha/indicador, colapsado por defecto; al hacer clic despliega "Donaciones" y "Retornos" como sub-ítems indentados. Se expande automáticamente si la ruta activa es una de sus hijas (para que al entrar directo a `/retornos` el usuario vea dónde está parado en el menú). Estado del acordeón en `useState` local del componente (no persiste entre sesiones, mismo nivel de simplicidad que el resto del `Sidebar`).
+- **Solo aplica a `ADMIN_ITEMS`:** en `JUGADOR_ITEMS`, "Donaciones" queda exactamente igual que hoy (ítem simple, sin agrupar) — no se toca ese array.
+- **El nombre del grupo es "Donaciones"** (no "Donaciones y Retornos"), ya que dentro del submenú va a estar el ítem "Donaciones" en sí mismo junto a "Retornos" — evita la redundancia de un padre y un hijo con el mismo texto. A confirmar/ajustar el texto exacto en la implementación si la usuaria prefiere otro.
+- **Mobile (`Dialog`/`drawer`) usa el mismo `navContent`,** así que el acordeón funciona igual en el menú de escritorio y en el drawer mobile sin código duplicado.
+
+#### [38.1] Frontend: submenú "Donaciones" con "Donaciones"/"Retornos" para admin y super admin
+- **Estado:** [ ] Pendiente
+- **Descripción:** en `Sidebar.tsx`, extender el tipo `NavItem` para admitir grupos con `children`. En `ADMIN_ITEMS`, reemplazar los ítems sueltos `{ to: '/donaciones', label: 'Donaciones' }` y `{ to: '/retornos', label: 'Retornos' }` por un grupo `{ label: 'Donaciones', children: [...] }`. Renderizar el grupo como un botón expandible (acordeón) que muestra/oculta sus hijos, con la flecha/indicador de estado, y expandido automáticamente si la ruta actual (`useLocation`) es una de las rutas hijas. `JUGADOR_ITEMS` no se modifica.
+- **Verificación:** como admin, confirmar que "Donaciones" y "Retornos" aparecen agrupados y colapsados por defecto; al hacer clic se despliegan; al entrar directo a `/retornos` el grupo aparece ya expandido y el sub-ítem activo resaltado. Como jugador, confirmar que "Donaciones" sigue siendo un ítem suelto, sin ningún cambio visual.
+- **Prueba unitaria:** test nuevo/actualizado en el test del `Sidebar` (crear si no existe): el grupo empieza colapsado y se expande al hacer clic; se expande automáticamente si la ruta activa es un hijo del grupo; un jugador no ve ningún grupo, solo el ítem "Donaciones" suelto.
+
+**Definición de hecho de la etapa:** en el menú lateral de un admin o super admin, "Donaciones" y "Retornos" aparecen agrupados bajo un mismo ítem desplegable; para un jugador el menú no cambia.
+
+---
+
+## Etapa 39 — Formatear todos los montos con separador de miles (visualización y mientras se escribe)
+
+**Origen:** pedido explícito de la usuaria. Hoy todos los campos de monto (donaciones, multas, reglas de donación, retornos) son `<input type="number">` planos y se muestran en tablas/listas como el número crudo (ej. `100000`), sin separador de miles. Se pide que se vea `100.000` tanto al mostrarlo como **mientras se está escribiendo** el valor en un formulario.
+
+**Diseño propuesto:**
+
+- **Formato es-AR:** punto como separador de miles, coma como separador decimal (`Intl.NumberFormat('es-AR')`) — consistente con el resto de los textos en español del sitio. Los montos de este dominio (oro/perlas donados) son en la práctica siempre enteros grandes (ej. "150 millones de oro"), así que el formateo no fuerza decimales; si el usuario escribe una coma, se respetan los decimales que tipee (el backend ya soporta `Decimal(12,2)`).
+- **`<input type="number">` no sirve para esto** — los navegadores no aceptan `.`/`,` como caracteres válidos dentro de un `type="number"`. Se reemplaza por un componente nuevo y reutilizable, `MontoInput` (`type="text"`, `inputMode="decimal"`), que mientras el usuario escribe: quita todo lo que no sea dígito/separador decimal, formatea con separador de miles en cada tecla, y expone hacia afuera el valor numérico crudo (no el texto formateado) — mismo patrón de "input controlado + valor real separado de la representación visual" que ya usa este proyecto en otros lados (ej. fechas con `react-hook-form` + `Controller`).
+- **Se integra con `react-hook-form` vía `Controller`**, no `register` directo (igual que ya se hace en `FinesPage.tsx` para la lista de barcos) — los formularios que hoy usan `register('monto', { valueAsNumber: true })` pasan a usar `<Controller name="monto" render={...}><MontoInput .../></Controller>`. El que no usa `react-hook-form` (`ReturnRowForm.tsx`, estado local con `useState`) usa `MontoInput` directo con su propio `value`/`onChange`.
+- **Helper de solo-lectura `formatMonto(valor): string`** para todas las visualizaciones (columnas de `DataTable`, tarjetas, texto plano) — mismo criterio de formato que `MontoInput`, sin la lógica de edición.
+- **Rollout completo en la misma etapa** (no se separa "el componente" de "aplicarlo a todos lados", ya relevado el listado completo de una vez para no dejar mitad del sitio sin formatear, mismo criterio que motivó la Etapa 29 para el sistema de botones):
+  - **Inputs a migrar a `MontoInput`:** `AdminDonationForm.tsx`, `RequestDonationForm.tsx`, `FinesPage.tsx`, `DonationRulesPage.tsx` (formulario de creación de regla), `ReturnRowForm.tsx`.
+  - **Visualizaciones a formatear con `formatMonto`:** `DonationsList.tsx` (columna `monto`), `MyPendingDonations.tsx` (columna `monto`), `MyDonationsPage.tsx` (columna `monto` en las 3 tablas: pendientes/aprobadas/rechazadas), `PendingDonationsReview.tsx` (`{donation.monto} {donation.moneda}`), `DonationRulesPage.tsx` (columna `montoMoneda` de la tabla de reglas), `ReturnsPage.tsx` (las 6 columnas de montos: `donadoOro`, `donadoPerlas`, `retornadoOro`, `retornadoPerlas`, `restanteOro`, `restantePerlas`).
+
+#### [39.1] Frontend: componente `MontoInput` + helper `formatMonto`
+- **Estado:** [ ] Pendiente
+- **Descripción:** nuevo `frontend/src/components/MontoInput/MontoInput.tsx` (input de texto controlado con formateo en miles en cada tecla, expone el valor numérico crudo vía `onChange`) y `frontend/src/lib/formatMonto.ts` (o ubicación equivalente a otros helpers de `lib/`) con `formatMonto(valor: number | string): string`.
+- **Verificación:** escribir `100000` en el input y confirmar que se ve `100.000` mientras se tipea (no solo al perder el foco); confirmar que el valor que llega al formulario/API sigue siendo el número `100000`, no el texto formateado. Probar borrar dígitos y seguir escribiendo sin que el cursor salte de lugar de forma rara.
+- **Prueba unitaria:** tests de componente para `MontoInput` (formatea mientras se escribe, expone el valor numérico correcto, maneja borrado/edición en el medio del número) y tests unitarios para `formatMonto` (casos: entero grande, cero, con decimales).
+
+#### [39.2] Frontend: aplicar `MontoInput`/`formatMonto` en todos los formularios y visualizaciones de montos
+- **Estado:** [ ] Pendiente
+- **Descripción:** reemplazar los `<input type="number">` de monto por `MontoInput` en los 5 formularios listados arriba, y envolver con `formatMonto` cada una de las visualizaciones de monto listadas arriba (columnas de `DataTable` y textos planos).
+- **Verificación:** recorrer cada pantalla afectada (Donaciones, Multas, Reglas de donación, Retornos, Mi historial de donaciones) confirmando que todo monto se ve con separador de miles, tanto en las tablas como al escribir en cada formulario.
+- **Prueba unitaria:** tests actualizados en los tests ya existentes de cada pantalla afectada (`AdminDonationForm.test.tsx`, `RequestDonationForm.test.tsx`, `DonationRulesPage.test.tsx`, `ReturnsPage.test.tsx`, `MyDonationsPage.test.tsx`, etc.) para reflejar el nuevo formato mostrado y que el envío del formulario sigue mandando el número crudo, no el texto formateado.
+
+**Definición de hecho de la etapa:** en todas las pantallas de donaciones/multas/reglas/retornos, cualquier monto se muestra con separador de miles, y al escribir un monto en un formulario el formato en miles se aplica en tiempo real, sin afectar el valor numérico que finalmente se envía al backend.
+
+---
+
+## Etapa 40 — Onboarding para un jugador recién aprobado, en su primer ingreso
+
+**Origen:** pedido explícito de la usuaria. Hoy, apenas un admin aprueba a un jugador, la próxima vez que entra cae directo a "Inicio" sin ninguna guía — nada le explica qué secciones tiene disponibles ni le indica que lo primero que tiene que hacer es declarar sus barcos (paso del que depende prácticamente todo el resto del sistema: donaciones, retornos, sorteos, etc.).
+
+**Diseño propuesto:**
+
+- **"Primera vez que ingresa" se define como la primera sesión autenticada después de la aprobación, no el momento de la aprobación en sí** — el admin puede aprobar a alguien y que esa persona entre recién al otro día; el onboarding tiene que dispararse cuando **el jugador** entra, no cuando el admin aprueba.
+- **Flag persistente en `User`, no un chequeo heurístico:** se agrega `onboardingVisto: Boolean @default(false)`. Se marca `true` cuando el jugador completa u omite el onboarding (acción explícita del jugador, endpoint self-service) — no se reactiva automáticamente por ninguna condición (ej. no declarar barcos no lo vuelve a mostrar solo, evita que sea un recordatorio molesto en cada login).
+- **Backfill para no afectar a los jugadores ya aprobados hoy:** la migración marca `onboardingVisto = true` para todos los usuarios que ya están `APROBADO` al momento de aplicarla — el onboarding es para aprobaciones **nuevas** de acá en adelante, no una sorpresa retroactiva para quien ya usa el sistema hace tiempo.
+- **Disparador en el frontend:** al cargar la app autenticada (mismo lugar donde ya se resuelve `useCurrentUser`, ej. `AppLayout` o el punto donde aterriza `RoleRedirect`), si `estado === 'APROBADO'` y `!onboardingVisto`, se muestra el onboarding antes de dejar interactuar con el resto de la pantalla (overlay/modal, patrón `Dialog` ya usado en el proyecto).
+- **Contenido:** recorrido corto de pantallas (Inicio, Donaciones, Eventos, Enemigos, etc., ajustado a lo que ese rol puede ver) con foco explícito y destacado en "declarar tus barcos" — el último paso del recorrido es un botón directo a `/barcos` (`DeclareShipsPage`, ya existente), no solo texto explicándolo.
+- **`GET /auth/me` ya devuelve el objeto `User` completo tal cual viene de Prisma** (`AuthController#me` retorna `req.user` directo) — no hace falta tocar ese endpoint para que `onboardingVisto` viaje al frontend, alcanza con el campo nuevo en el modelo.
+
+#### [40.1] Backend: campo `onboardingVisto` + endpoint para marcarlo
+- **Estado:** [ ] Pendiente
+- **Descripción:** agregar `onboardingVisto Boolean @default(false)` a `User` en `schema.prisma`. Migración escrita a mano (aditiva pero con backfill: `UPDATE "User" SET "onboardingVisto" = true WHERE "estado" = 'APROBADO'`, mismo criterio que otras migraciones con backfill de este proyecto). Nuevo endpoint self-service `PATCH /users/me/onboarding` (cualquier usuario autenticado y aprobado, no admin-only) que marca `onboardingVisto = true` para el usuario del token.
+- **Verificación:** aplicar la migración sobre una copia de la base local y confirmar que los jugadores ya aprobados quedan con `onboardingVisto = true`, y que un jugador recién aprobado después de la migración queda en `false`. Llamar al endpoint con el JWT de un jugador y confirmar que pasa a `true`.
+- **Prueba unitaria:** test de servicio para el marcado de `onboardingVisto`; test de que la migración backfillea correctamente (si el proyecto tiene precedente de testear migraciones directamente, si no, alcanza con la verificación manual documentada).
+
+#### [40.2] Frontend: recorrido de onboarding con foco en declarar barcos
+- **Estado:** [ ] Pendiente
+- **Descripción:** componente nuevo (ej. `OnboardingModal.tsx`) con varios pasos (Radix `Dialog`, no cerrable con click afuera para asegurar que se vea al menos una vez, pero sí con un botón "Omitir" explícito) mostrando un resumen de las secciones disponibles para el rol del usuario, terminando en un paso destacado con un botón que lleva a `/barcos`. Se monta condicionalmente donde ya se resuelve el usuario actual (`AppLayout` o equivalente), evaluando `estado === 'APROBADO' && !onboardingVisto`. Al completar o al "Omitir", llama a `PATCH /users/me/onboarding` e invalida el query de `useCurrentUser` para que no se vuelva a mostrar en esa misma sesión.
+- **Verificación:** como jugador recién aprobado (con `onboardingVisto: false` desde el backend), entrar a la app y confirmar que aparece el onboarding antes de poder usar el resto de la pantalla; completarlo/omitirlo y confirmar que no vuelve a aparecer al navegar ni al volver a loguearse. Como jugador ya aprobado antes de esta etapa (`onboardingVisto: true` por el backfill), confirmar que no ve nada nuevo.
+- **Prueba unitaria:** test de componente para `OnboardingModal` (se muestra cuando corresponde según el usuario actual; el botón final navega a `/barcos`; completar/omitir llama al endpoint).
+
+**Definición de hecho de la etapa:** un jugador recién aprobado ve, la primera vez que entra al sistema después de la aprobación, un recorrido breve de las secciones disponibles con un cierre que lo lleva directo a declarar sus barcos; no vuelve a verlo en logins posteriores, y ningún jugador ya aprobado antes de esta etapa lo ve retroactivamente.
+
+---
