@@ -137,11 +137,19 @@ export class DonationRulesService {
       return [];
     }
 
-    const counts = await this.prisma.donation.groupBy({
-      by: ['donationRuleId', 'estado'],
-      where: { donationRuleId: { not: null } },
-      _count: { _all: true },
-    });
+    const ruleIds = rules.map((rule) => rule.id);
+
+    const [counts, donacionesPorRegla] = await Promise.all([
+      this.prisma.donation.groupBy({
+        by: ['donationRuleId', 'estado'],
+        where: { donationRuleId: { not: null } },
+        _count: { _all: true },
+      }),
+      this.prisma.donation.findMany({
+        where: { donationRuleId: { in: ruleIds } },
+        select: { donationRuleId: true, shipId: true },
+      }),
+    ]);
 
     return rules.map((rule) => {
       const countsDeLaRegla = counts.filter(
@@ -157,12 +165,16 @@ export class DonationRulesService {
       const donacionesPendientes =
         countsDeLaRegla.find((count) => count.estado === 'PENDIENTE')?._count
           ._all ?? 0;
+      const shipIdsAplicados = donacionesPorRegla
+        .filter((donation) => donation.donationRuleId === rule.id)
+        .map((donation) => donation.shipId);
 
       return {
         ...rule,
         donacionesGeneradas,
         donacionesAprobadas,
         donacionesPendientes,
+        shipIdsAplicados,
       };
     });
   }

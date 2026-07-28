@@ -10,7 +10,12 @@ describe('DonationRulesService', () => {
   let prisma: {
     ship: { findMany: jest.Mock; findUnique: jest.Mock };
     donationRule: { findMany: jest.Mock; findUnique: jest.Mock };
-    donation: { groupBy: jest.Mock; findFirst: jest.Mock; create: jest.Mock };
+    donation: {
+      groupBy: jest.Mock;
+      findFirst: jest.Mock;
+      findMany: jest.Mock;
+      create: jest.Mock;
+    };
     $transaction: jest.Mock;
   };
   let tx: {
@@ -41,6 +46,7 @@ describe('DonationRulesService', () => {
       donation: {
         groupBy: jest.fn(),
         findFirst: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn(),
       },
       $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
@@ -431,6 +437,7 @@ describe('DonationRulesService', () => {
           donacionesGeneradas: 3,
           donacionesAprobadas: 1,
           donacionesPendientes: 2,
+          shipIdsAplicados: [],
         },
         {
           id: 'rule-2',
@@ -438,7 +445,38 @@ describe('DonationRulesService', () => {
           donacionesGeneradas: 0,
           donacionesAprobadas: 0,
           donacionesPendientes: 0,
+          shipIdsAplicados: [],
         },
+      ]);
+    });
+
+    it('incluye shipIdsAplicados con los barcos correctos por regla, sin mezclar entre reglas', async () => {
+      prisma.donationRule.findMany.mockResolvedValue([
+        { id: 'rule-1', motivo: 'Regla A' },
+        { id: 'rule-2', motivo: 'Regla B' },
+      ]);
+      prisma.donation.groupBy.mockResolvedValue([]);
+      prisma.donation.findMany.mockResolvedValue([
+        { donationRuleId: 'rule-1', shipId: 'ship-1' },
+        { donationRuleId: 'rule-1', shipId: 'ship-2' },
+        { donationRuleId: 'rule-2', shipId: 'ship-3' },
+      ]);
+
+      const result = await service.findAllWithSummary();
+
+      expect(prisma.donation.findMany).toHaveBeenCalledWith({
+        where: { donationRuleId: { in: ['rule-1', 'rule-2'] } },
+        select: { donationRuleId: true, shipId: true },
+      });
+      expect(result).toEqual([
+        expect.objectContaining({
+          id: 'rule-1',
+          shipIdsAplicados: ['ship-1', 'ship-2'],
+        }),
+        expect.objectContaining({
+          id: 'rule-2',
+          shipIdsAplicados: ['ship-3'],
+        }),
       ]);
     });
   });

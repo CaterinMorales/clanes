@@ -839,3 +839,30 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 **Definición de hecho de la etapa:** una donación obligatoria recién generada no aparece en "Mi historial de donaciones" hasta que el jugador subió evidencia o un administrador la aprobó/rechazó directamente; mientras tanto, el jugador la ve y puede actuar sobre ella desde "Donaciones".
 
 ---
+
+## Etapa 35 — El selector "Asociar a un barco" solo debe listar barcos sin esa donación ya generada
+
+**Origen:** pedido explícito de la usuaria, mejora sobre `[33.2]`. Hoy el selector de `AplicarReglaCell` (`DonationRulesPage.tsx`) lista **todos** los barcos del clan (`GET /players`), sin filtrar los que ya tienen una donación generada por esa regla — el backend (`[33.1]`) rechaza el duplicado con un `BadRequestException`, pero recién después de que el admin eligió el barco y confirmó. Además, un admin puede elegir por error un barco que ya tiene la solicitud pendiente sin ninguna pista visual de que ya la tiene.
+
+**Diseño propuesto:**
+
+- **El filtro se resuelve en el backend, no en el frontend:** `donation-rules.service.ts#findAllWithSummary()` ya hace un `groupBy` sobre `Donation` para contar generadas/aprobadas/pendientes por regla — se extiende esa misma consulta (agregando un `findMany` liviano con `select: { donationRuleId, shipId }`) para además devolver, por cada regla, el conjunto de `shipId` que ya tienen una donación generada por ella (`shipIdsAplicados: string[]`). Evita depender de que el frontend cruce dos listas por su cuenta y mantiene la fuente de verdad en un solo lugar (igual criterio que ya usa `aplicarReglaABarco` para detectar duplicados en `[33.1]`).
+- **`DonationRuleSummary` (tipo compartido) gana el campo `shipIdsAplicados: string[]`.**
+- **`AplicarReglaCell` filtra localmente:** en vez de recibir todos los `barcos`, recibe `barcos.filter(b => !regla.shipIdsAplicados.includes(b.id))`. Si no queda ningún barco elegible, el selector se reemplaza por un mensaje ("Todos los barcos ya tienen esta donación generada.") en vez de un `<select>` vacío.
+- **No cambia el comportamiento de `[33.1]`:** el backend sigue rechazando duplicados si de alguna forma llega un `shipId` ya aplicado (defensa en profundidad, ej. si dos admins están asociando la misma regla en simultáneo) — este cambio es solo para que la UI no ofrezca esa opción en primer lugar.
+
+#### [35.1] Backend: exponer qué barcos ya tienen la donación de cada regla
+- **Estado:** [x] Hecho
+- **Descripción:** en `donation-rules.service.ts#findAllWithSummary()`, agregar una consulta `this.prisma.donation.findMany({ where: { donationRuleId: { in: ruleIds } }, select: { donationRuleId: true, shipId: true } })` y agrupar por regla para devolver `shipIdsAplicados: string[]` en cada elemento del resultado.
+- **Verificación:** crear una regla, aplicarla a un barco, y confirmar que `GET /donation-rules` devuelve ese `shipId` en `shipIdsAplicados` de esa regla y no de las demás.
+- **Prueba unitaria:** caso nuevo en `donation-rules.service.spec.ts` (`findAllWithSummary` incluye `shipIdsAplicados` con los barcos correctos por regla, vacío si ninguno fue aplicado).
+
+#### [35.2] Frontend: filtrar el selector de `AplicarReglaCell`
+- **Estado:** [x] Hecho
+- **Descripción:** `types/donationRule.ts#DonationRuleSummary` gana `shipIdsAplicados: string[]`. `DonationRulesPage.tsx` pasa a `AplicarReglaCell` solo los barcos sin esa donación ya generada; si no queda ninguno, muestra un mensaje en vez del selector.
+- **Verificación:** como admin, aplicar una regla a un barco y confirmar que ese barco desaparece del selector para esa regla (pero sigue disponible para otras reglas). Si se aplica a todos los barcos del clan, confirmar que el selector se reemplaza por el mensaje.
+- **Prueba unitaria:** casos nuevos en `DonationRulesPage.test.tsx` (un barco ya aplicado no aparece en el selector de esa regla; mensaje cuando no queda ningún barco elegible).
+
+**Definición de hecho de la etapa:** el selector "Asociar a un barco" de cada regla nunca ofrece un barco que ya tiene esa donación generada — el admin no puede intentar un duplicado desde la UI.
+
+---

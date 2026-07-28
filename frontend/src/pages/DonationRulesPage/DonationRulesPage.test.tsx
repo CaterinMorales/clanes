@@ -57,6 +57,13 @@ const barco: PlayerRow = {
   rolUsuario: 'JUGADOR',
 };
 
+const barco2: PlayerRow = {
+  ...barco,
+  id: 'ship-2',
+  idCuenta: '3109',
+  nombreBarco: 'chilenitaa',
+};
+
 const admin: User = {
   id: 'user-admin',
   email: 'admin@example.com',
@@ -99,6 +106,7 @@ describe('DonationRulesPage', () => {
       donacionesGeneradas: 3,
       donacionesAprobadas: 1,
       donacionesPendientes: 2,
+      shipIdsAplicados: [],
     };
     mockedFetchDonationRules.mockResolvedValue([regla]);
 
@@ -137,6 +145,7 @@ describe('DonationRulesPage', () => {
       donacionesGeneradas: 0,
       donacionesAprobadas: 0,
       donacionesPendientes: 0,
+      shipIdsAplicados: [],
     };
 
     it('llama al endpoint con el shipId elegido al confirmar', async () => {
@@ -183,6 +192,38 @@ describe('DonationRulesPage', () => {
           'Este barco ya tiene una donación generada por esta regla.',
         ),
       ).toBeInTheDocument();
+    });
+
+    it('no lista un barco que ya tiene la donación de esta regla generada', async () => {
+      mockedFetchCurrentUser.mockResolvedValue(admin);
+      mockedFetchPlayers.mockResolvedValue([barco, barco2]);
+      mockedFetchDonationRules.mockResolvedValue([
+        { ...regla, shipIdsAplicados: ['ship-1'] },
+      ]);
+
+      renderPage();
+
+      await screen.findByText('Aporte obligatorio');
+      const select = screen.getByLabelText('Elegir barco para asociar la regla');
+      expect(screen.queryByText('chilenita (3027)')).not.toBeInTheDocument();
+      expect(select).toHaveTextContent('chilenitaa (3109)');
+    });
+
+    it('muestra un mensaje en vez del selector si todos los barcos ya tienen la regla aplicada', async () => {
+      mockedFetchCurrentUser.mockResolvedValue(admin);
+      mockedFetchPlayers.mockResolvedValue([barco]);
+      mockedFetchDonationRules.mockResolvedValue([
+        { ...regla, shipIdsAplicados: ['ship-1'] },
+      ]);
+
+      renderPage();
+
+      expect(
+        await screen.findByText('Todos los barcos ya tienen esta donación generada.'),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByLabelText('Elegir barco para asociar la regla'),
+      ).not.toBeInTheDocument();
     });
   });
 });
