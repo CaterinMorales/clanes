@@ -8,6 +8,10 @@ export interface User {
   googleId: string;
   rol: Role;
   estado: UserStatus;
+  onboardingVisto: boolean;
+  rachaActual: number;
+  rachaMaxima: number;
+  ultimaFechaRacha: string | null;
   createdAt: string;
   updatedAt: string;
 }

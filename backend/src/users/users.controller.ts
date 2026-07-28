@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import type { Request } from 'express';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApprovedGuard } from '../auth/guards/approved.guard';
@@ -6,13 +15,23 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { PermissionGuard } from '../auth/guards/permission.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RequiresPermission } from '../auth/decorators/requires-permission.decorator';
-import { Role } from '../generated/prisma/client';
+import { Role, User } from '../generated/prisma/client';
+
+interface RequestWithUser extends Request {
+  user: User;
+}
 
 @Controller('users')
 @UseGuards(JwtAuthGuard, ApprovedGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
+
+  @Patch('me/onboarding')
+  @Roles(Role.JUGADOR, Role.ADMIN, Role.SUPER_ADMIN)
+  markOnboardingVisto(@Req() req: RequestWithUser) {
+    return this.usersService.markOnboardingVisto(req.user.id);
+  }
 
   @Get('pending')
   findPending() {

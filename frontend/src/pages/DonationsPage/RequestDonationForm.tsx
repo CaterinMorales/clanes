@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -6,6 +6,7 @@ import { createDonationRequest } from '../../features/donations/api';
 import { fetchMyShips } from '../../features/ships/api';
 import { ApiError } from '../../lib/api';
 import { Alert } from '../../components/Alert/Alert';
+import { MontoInput } from '../../components/MontoInput/MontoInput';
 import styles from './DonationsPage.module.scss';
 
 const requestSchema = z.object({
@@ -30,6 +31,7 @@ export function RequestDonationForm() {
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors },
@@ -89,11 +91,16 @@ export function RequestDonationForm() {
         <div className={styles.row}>
           <div className={styles.field}>
             <label htmlFor="monto">Monto</label>
-            <input
-              id="monto"
-              type="number"
-              step="0.01"
-              {...register('monto', { valueAsNumber: true })}
+            <Controller
+              control={control}
+              name="monto"
+              render={({ field }) => (
+                <MontoInput
+                  id="monto"
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              )}
             />
             {errors.monto && (
               <span className={styles.error}>{errors.monto.message}</span>
@@ -138,7 +145,7 @@ export function RequestDonationForm() {
           className="btn-primary"
           disabled={mutation.isPending}
         >
-          {mutation.isPending ? 'Enviando…' : 'Solicitar donación'}
+          {mutation.isPending ? 'Enviando…' : 'Notificar nueva donación'}
         </button>
 
         {mutation.isSuccess && (

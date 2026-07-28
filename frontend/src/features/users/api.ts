@@ -31,3 +31,7 @@ export function updateUserRole(id: string, rol: Role) {
     body: JSON.stringify({ rol }),
   });
 }
+
+export function markOnboardingVisto() {
+  return apiFetch<User>('/users/me/onboarding', { method: 'PATCH' });
+}

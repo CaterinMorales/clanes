@@ -867,7 +867,7 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 
 ---
 
-## Etapa 36 — Sorteos del clan (azar, tickets y ranking)
+## Etapa 36 — Sorteos del clan (azar, tickets y ranking) — [x] Hecho (9/9 sub-tareas completas)
 
 **Origen:** pedido explícito de la usuaria: una funcionalidad para llevar a cabo sorteos entre los barcos del clan, con tres modalidades (azar, tickets, ranking), transparencia del avance, premios configurables, una ruleta animada con sonido para los sorteos al azar, integración con notificaciones/anuncios/inicio, y la posibilidad de invalidar un ganador ("tirar al agua") y volver a sortear ese premio.
 
@@ -891,64 +891,65 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - `SorteoGanador`: `id`, `sorteoId`, `premioId`, `shipId`, `fecha`, `estado` (`VALIDO`/`ANULADO`) — el historial completo de ganadores, incluyendo los anulados por "tirar al agua".
 
 #### [36.1] Backend: modelo de datos y CRUD de sorteos en estado borrador
-- **Estado:** [ ] Pendiente
-- **Descripción:** agregar a `schema.prisma` los modelos descriptos arriba (`Sorteo`, `SorteoParticipante`, `SorteoPremio`, `SorteoReglaTicket`, `SorteoCriterioRanking`, `SorteoGanador`) y los enums nuevos (`SorteoTipo`, `SorteoEstado`, `TicketCriterio`, `RankingCriterio`, `GanadorEstado`). Migración nueva (puramente aditiva, sin backfill). Nuevo módulo `raffles` (o `sorteos`) con `create`/`update`/`findOne`/`findAll` en estado `BORRADOR` (admin-only): crear el sorteo con su tipo, imagen, descripción, premios, y según el tipo, la config de participantes/reglas de ticket/criterio de ranking.
-- **Verificación:** crear un sorteo de cada tipo (azar, tickets, ranking) con sus premios y config específica, confirmar que se guarda correctamente y que un jugador no puede verlo todavía (sigue en `BORRADOR`).
-- **Prueba unitaria:** tests de servicio para creación de cada tipo de sorteo, validación de campos obligatorios según el tipo (ej. `TICKETS` exige al menos una `SorteoReglaTicket`).
+- **Estado:** [x] Hecho
+- **Descripción:** agregados a `schema.prisma` los modelos `Sorteo`, `SorteoParticipante`, `SorteoPremio`, `SorteoReglaTicket`, `SorteoCriterioRanking`, `SorteoGanador` y los enums `SorteoTipo`, `SorteoEstado`, `TicketCriterio`, `RankingCriterio`, `GanadorEstado` (migración `20260728131806_add_sorteos`, puramente aditiva). Nuevo módulo `raffles` (`backend/src/raffles/`, endpoints bajo `/sorteos`) con `create`/`update`/`findOne`/`findAll`, admin-only (`JwtAuthGuard`+`ApprovedGuard`+`RolesGuard`+`@Roles(Role.ADMIN)`, mismo patrón que `donation-rules`). `update` solo permite editar mientras `estado === 'BORRADOR'`. Validación por tipo: `AZAR` exige `incluirTodosLosBarcos` o al menos un `participantesShipIds`; `TICKETS` exige al menos una `SorteoReglaTicket` (rechaza el criterio `ASISTENCIA_GUERRA`, bloqueado hasta que exista el módulo de guerras); `RANKING` exige un `criterioRanking` (rechaza `CANTIDAD_GUERRAS`, mismo bloqueo). Rangos de fecha (`fechaDesde`/`fechaHasta`) validados en reglas de ticket y criterio de ranking.
+- **Verificación:** con `docker build --no-cache -f Dockerfile .` exitoso y el backend local corriendo, se creó un sorteo real de cada tipo (`AZAR` con `incluirTodosLosBarcos`, `AZAR` con participantes explícitos, `TICKETS` con 2 reglas combinadas oro+perlas, `RANKING`) vía `curl` con un JWT de super admin real, confirmando `estado: 'BORRADOR'` en la respuesta. Se confirmó el rechazo (`400`) de `ASISTENCIA_GUERRA`/`CANTIDAD_GUERRAS` y de `RANKING` sin criterio. Se confirmó que un jugador (`JUGADOR`, no admin) recibe `403` en `GET /sorteos`. Datos de prueba borrados de la base al finalizar.
+- **Prueba unitaria:** `raffles.service.spec.ts`, 15 tests — creación de cada tipo, rechazo de `AZAR` sin participantes, rechazo de `TICKETS`/`RANKING` sin su config obligatoria, rechazo de los criterios bloqueados, rechazo de rango de fechas inválido, rechazo de sorteo sin premios/título, `update` rechaza si el sorteo no está en `BORRADOR` o no existe.
 
 #### [36.2] Backend: motor de cálculo de tickets y ranking (transparencia)
-- **Estado:** [ ] Pendiente
-- **Descripción:** servicio que, dado un `sorteoId`, calcula el listado ordenado de participantes con su información relevante: para `AZAR`, la lista de barcos habilitados; para `TICKETS`, cada barco con su cantidad total de tickets (suma de todas las `SorteoReglaTicket` aplicables, usando las donaciones `APROBADA` del barco en el rango de fechas de cada regla); para `RANKING`, cada barco con el valor de la métrica elegida en su rango de fechas, ya ordenado de mayor a menor. Endpoint `GET /sorteos/:id/participantes` (visible para cualquier usuario aprobado, no solo admin — es la transparencia pedida en el punto 5).
-- **Verificación:** crear un sorteo por tickets con 2 reglas (oro y perlas) y confirmar que un barco con donaciones que cumplen ambas suma los tickets de las dos. Crear un sorteo por ranking y confirmar el orden correcto.
-- **Prueba unitaria:** casos para cada tipo de sorteo, incluyendo el caso de tickets combinados (`[36.2]` es el que reemplaza el criterio de "un ticket cada X" documentado en el punto 3 del pedido).
+- **Estado:** [x] Hecho
+- **Descripción:** `RafflesService#getParticipantes(sorteoId)` calcula el listado ordenado de participantes según el tipo: `AZAR` devuelve los barcos habilitados (todos los de usuarios aprobados si `incluirTodosLosBarcos`, o los de `SorteoParticipante` si no); `TICKETS` suma, por barco, los tickets de todas sus `SorteoReglaTicket` aplicables (`Math.floor(totalDonadoAprobado / montoPorTicket)` por regla, sumado al mismo pozo — solo aparecen barcos con ≥1 ticket, ordenados de mayor a menor); `RANKING` cuenta la cantidad de donaciones `APROBADA` de la moneda correspondiente al criterio en el rango de fechas configurado, ordenado de mayor a menor (solo barcos con valor > 0). Los criterios bloqueados (`ASISTENCIA_GUERRA`/`CANTIDAD_GUERRAS`) se ignoran en el cálculo como defensa en profundidad, aunque `[36.1]` ya los rechaza al crear el sorteo. Endpoint nuevo `GET /sorteos/:id/participantes` en `RafflesController`, con `@Roles(Role.JUGADOR, Role.ADMIN)` a nivel de método sobreescribiendo el `@Roles(Role.ADMIN)` de la clase (`Reflector.getAllAndOverride` prioriza el método, mismo patrón que `[31.2]`/`[31.4]`) — visible para cualquier usuario aprobado, no solo admin, es la transparencia pedida en el punto 5.
+- **Verificación:** con `docker build --no-cache -f Dockerfile .` exitoso y el backend local corriendo, se insertaron 2 donaciones `APROBADA` reales (oro y perlas) para un barco de prueba, se creó un sorteo `TICKETS` real con esas 2 reglas combinadas vía `curl` con JWT de super admin, y `GET /sorteos/:id/participantes` devolvió el barco con `tickets: 3` (2 de oro + 1 de perlas), confirmando la suma combinada. Se confirmó `200` al pedir ese mismo endpoint con un JWT de un jugador (`JUGADOR`, no admin) real, y `403` al pedir `GET /sorteos` (admin-only) con el mismo jugador — la transparencia funciona sin abrir el resto de la gestión. Datos de prueba borrados al finalizar.
+- **Prueba unitaria:** `raffles.service.spec.ts`, 6 casos nuevos (21 en total) — `NotFoundException` si el sorteo no existe; `AZAR` con/sin `incluirTodosLosBarcos`; `TICKETS` suma tickets de reglas combinadas y descarta barcos sin tickets suficientes; `RANKING` ordena por cantidad de donaciones descendente; `RANKING` sin criterio configurado devuelve lista vacía.
 
 #### [36.3] Backend: iniciar sorteo por azar/tickets (ruleta ponderada) y "tirar al agua"
-- **Estado:** [ ] Pendiente
-- **Descripción:** `POST /sorteos/:id/premios/:premioId/sortear` (admin-only, exige `estado` `PUBLICADO`/`EN_CURSO` y `fechaInicio` ya alcanzada): calcula el listado de participantes con sus "chances" (1 para `AZAR`, cantidad de tickets para `TICKETS`), elige un ganador aleatorio ponderado, crea el `SorteoGanador` (`VALIDO`) y marca el sorteo `EN_CURSO` (o `FINALIZADO` si era el último premio pendiente). `POST /sorteos/:id/premios/:premioId/tirar-al-agua` (admin-only): marca el `SorteoGanador` actual de ese premio como `ANULADO` y vuelve a dejar el premio disponible para sortear de nuevo.
-- **Verificación:** sortear un premio y confirmar que el ganador quede registrado; "tirar al agua" y confirmar que el premio vuelve a estar disponible sin perder el historial del ganador anulado.
-- **Prueba unitaria:** la selección respeta las chances ponderadas (test estadístico con semilla controlada o mockeando el generador aleatorio), "tirar al agua" anula correctamente y no borra el registro.
+- **Estado:** [x] Hecho
+- **Descripción:** `RafflesService#sortear(sorteoId, premioId)` (endpoint `POST /sorteos/:id/premios/:premioId/sortear`, admin-only) valida que el sorteo exista, no sea `RANKING` (ese tipo usa `[36.4]`), esté `PUBLICADO`/`EN_CURSO`, que `fechaInicio` ya haya llegado, que el premio pertenezca al sorteo y que no tenga ya un `SorteoGanador` `VALIDO`; calcula las "chances" reutilizando `getParticipantes` de `[36.2]` (1 por barco en `AZAR`, cantidad de tickets en `TICKETS`), elige un ganador con selección aleatoria ponderada (`Math.random() * totalChances`, recorriendo candidatos por orden acumulado), crea el `SorteoGanador` `VALIDO` y recalcula el `estado` del sorteo (`FINALIZADO` si todos los premios ya tienen ganador vigente, `EN_CURSO` si no). `RafflesService#tirarAlAgua(sorteoId, premioId)` (endpoint `POST /sorteos/:id/premios/:premioId/tirar-al-agua`, admin-only) valida que el premio pertenezca al sorteo y tenga un ganador `VALIDO` vigente, lo marca `ANULADO` (sin borrarlo) y recalcula el `estado` del sorteo con la misma lógica (vuelve a `EN_CURSO` si el sorteo ya no tiene todos los premios cubiertos).
+- **Verificación:** con `docker build --no-cache -f Dockerfile .` exitoso y el backend local corriendo, se creó un sorteo `AZAR` real (`incluirTodosLosBarcos`), se actualizó su `estado` a `PUBLICADO` a mano en la base (el endpoint de publicación es `[36.5]`, todavía pendiente) y se sorteó su único premio vía `curl` con JWT de super admin: el `SorteoGanador` quedó `VALIDO` y el sorteo pasó a `FINALIZADO` (era el único premio). Se confirmó `400` al re-sortear el mismo premio. "Tirar al agua" anuló el ganador (`estado: ANULADO`, sin borrarlo) y el sorteo volvió a `EN_CURSO`; se volvió a sortear el mismo premio con éxito (`201`, nuevo ganador `VALIDO`, sorteo `FINALIZADO` de nuevo). Confirmado con una consulta directa que quedaron los 2 registros de `SorteoGanador` (uno `ANULADO`, uno `VALIDO`) — historial completo preservado. Datos de prueba borrados al finalizar.
+- **Prueba unitaria:** `raffles.service.spec.ts`, 16 casos nuevos (37 en total) — validaciones de `sortear` (sorteo inexistente, tipo `RANKING`, estado no publicado, fecha de inicio futura, premio inexistente, premio con ganador vigente, sin participantes habilitados), selección ponderada verificada mockeando `Math.random` (en `AZAR` con chances iguales y en `TICKETS` con chances proporcionales a los tickets, confirmando que un valor alto de `Math.random()` elige el candidato de menor chance cuando corresponde a su tramo), transición a `FINALIZADO`/`EN_CURSO` según queden o no premios sin ganador, y `tirarAlAgua` (premio inexistente/de otro sorteo, sin ganador vigente para anular, anula correctamente y recalcula el estado).
 
 #### [36.4] Backend: iniciar sorteo por ranking (determinístico)
-- **Estado:** [ ] Pendiente
-- **Descripción:** `POST /sorteos/:id/premios/:premioId/asignar-por-ranking` (admin-only): toma el listado ya ordenado de `[36.2]`, asigna el barco en la posición correspondiente (según cuántos premios de este sorteo ya se asignaron) como ganador `VALIDO`. Misma lógica de "tirar al agua" que `[36.3]` (pasa al siguiente puesto del ranking, no un sorteo nuevo).
-- **Verificación:** asignar los primeros 3 puestos del ranking a 3 premios distintos y confirmar el orden correcto; "tirar al agua" sobre uno de ellos y confirmar que pasa al siguiente puesto disponible.
-- **Prueba unitaria:** asignación correcta por posición, "tirar al agua" avanza al siguiente puesto sin repetir un barco ya ganador en ese sorteo.
+- **Estado:** [x] Hecho
+- **Descripción:** `RafflesService#asignarPorRanking(sorteoId, premioId)` (endpoint `POST /sorteos/:id/premios/:premioId/asignar-por-ranking`, admin-only) valida sorteo existente, tipo `RANKING` (rechaza `AZAR`/`TICKETS`, esos usan `sortear`), `estado` `PUBLICADO`/`EN_CURSO`, `fechaInicio` alcanzada, premio perteneciente al sorteo sin ganador `VALIDO` vigente. Toma el listado ordenado de `[36.2]` (`getParticipantes`, rama `RANKING`) y asigna al **primer barco del ranking que todavía no tenga ningún `SorteoGanador` en este sorteo** (ni `VALIDO` ni `ANULADO`) — esta exclusión por historial completo, no solo por ganadores vigentes, es lo que hace que "tirar al agua" avance naturalmente al siguiente puesto del ranking en la próxima asignación, sin necesitar lógica especial en `tirarAlAgua` (se reutiliza tal cual el de `[36.3]`, genérico para los 3 tipos de sorteo).
+- **Verificación:** con `docker build --no-cache -f Dockerfile .` exitoso y el backend local corriendo, se insertaron donaciones `APROBADA` reales para 3 barcos (5, 4 y 2 donaciones respectivamente) y se creó un sorteo `RANKING` real con 2 premios; se asignó el premio 1 al barco de mayor ranking y el premio 2 al segundo, confirmando el orden correcto vía `curl` con JWT de super admin. Se hizo "tirar al agua" sobre el premio 1 (anuló al primero) y se lo reasignó: el sistema saltó correctamente el barco recién anulado (ya tenía historial) y el segundo barco (ocupado por el premio 2), asignando el tercero — confirmando que "avanza al siguiente puesto" sin repetir barcos. Datos de prueba borrados al finalizar.
+- **Prueba unitaria:** `raffles.service.spec.ts`, 9 casos nuevos (46 en total) — validaciones (sorteo inexistente, tipo distinto de `RANKING`, estado no publicado, fecha futura, premio inexistente, premio con ganador vigente), asignación correcta al primer puesto sin historial previo, exclusión de barcos con cualquier registro de historial en el sorteo (avanza al siguiente puesto), y rechazo cuando ya no quedan candidatos disponibles en el ranking.
 
 #### [36.5] Backend: publicar sorteo — notificaciones y anuncio automático
-- **Estado:** [ ] Pendiente
-- **Descripción:** `POST /sorteos/:id/publicar` (admin-only, pasa de `BORRADOR` a `PUBLICADO`): notifica (nuevo `NotificationType` `SORTEO_PUBLICADO`) a todos los jugadores aprobados habilitados a participar (todos los barcos si `incluirTodosLosBarcos`, o los dueños de los barcos en `SorteoParticipante` para `AZAR`; todos los jugadores aprobados para `TICKETS`/`RANKING`, ya que cualquiera puede llegar a calificar). Crea automáticamente un `Announcement` con el título del sorteo y un enlace a la pantalla de participantes (`[36.7]`) — evaluar en la implementación si `Announcement` necesita un campo nuevo para un link estructurado o alcanza con incluirlo en el texto.
-- **Verificación:** publicar un sorteo y confirmar que se generan las notificaciones y el anuncio correspondiente.
-- **Prueba unitaria:** notificación generada para los destinatarios correctos según el tipo de sorteo; anuncio creado con los datos esperados.
+- **Estado:** [x] Hecho
+- **Descripción:** `RafflesService#publicar(sorteoId, autorId)` (endpoint `POST /sorteos/:id/publicar`, admin-only) valida que el sorteo exista y esté `BORRADOR` (rechaza si ya fue publicado). Calcula destinatarios: `AZAR` con `incluirTodosLosBarcos` y `TICKETS`/`RANKING` notifican a todos los jugadores aprobados (cualquiera puede llegar a calificar); `AZAR` con participantes explícitos solo notifica a los dueños de esos barcos (deduplicado por `userId`, un jugador con 2 barcos participantes recibe una sola notificación). Nuevo `NotificationType.SORTEO_PUBLICADO` (migración aditiva, `referenciaId` guarda el `sorteoId`). Se agrega `exports: [AnnouncementsService]` a `AnnouncementsModule` (no exportaba nada) para que `RafflesModule` lo importe junto con `NotificationsModule`. Crea automáticamente un `Announcement` (título + texto plano mencionando el sorteo) — se optó por no agregar un campo de link estructurado a `Announcement` todavía, ya que `[36.7]` (la pantalla a la que apuntaría) no existe aún; queda como texto simple por ahora.
+- **Verificación:** con `docker build --no-cache -f Dockerfile .` exitoso y el backend local corriendo, se creó un sorteo `AZAR` con `incluirTodosLosBarcos` y se publicó vía `curl` con JWT de super admin: `estado` pasó a `PUBLICADO`, se generaron notificaciones `SORTEO_PUBLICADO` para los 3 usuarios `APROBADO` reales de la base, y el `Announcement` se creó con el `autorId` correcto. Confirmado `400` al intentar republicar el mismo sorteo. Se creó un segundo sorteo `AZAR` con un solo barco participante explícito y se publicó: solo se generó 1 notificación, para el dueño de ese barco (no los 3 usuarios aprobados). Datos de prueba (notificaciones, anuncio, sorteos) borrados al finalizar.
+- **Prueba unitaria:** `raffles.service.spec.ts`, 6 casos nuevos (52 en total) — sorteo inexistente, rechazo si no está en `BORRADOR`, `AZAR` con `incluirTodosLosBarcos` notifica a todos los aprobados, `AZAR` con participantes explícitos notifica solo a los dueños sin duplicar, `TICKETS` notifica a todos los aprobados, no falla si no hay destinatarios (igual publica el anuncio).
 
 #### [36.6] Frontend: pantalla de administración — crear/editar sorteo
-- **Estado:** [ ] Pendiente
-- **Descripción:** nueva pantalla (ej. `/sorteos/admin` o dentro de una pantalla de sorteos con tabs), admin-only: formulario para crear un sorteo (título, descripción, imagen, tipo, fecha de inicio), agregar premios (nombre, descripción, imagen, orden), y según el tipo: selector de participantes (todos los barcos o una lista) para `AZAR`, reglas de ticket (criterio, monto, fechas — con `ASISTENCIA_GUERRA` deshabilitado y marcado "Próximamente") para `TICKETS`, criterio + rango de fechas (con `CANTIDAD_GUERRAS` deshabilitado) para `RANKING`. Botón "Publicar" (llama a `[36.5]`).
-- **Verificación:** crear un sorteo de cada tipo desde la pantalla, confirmar que se guarda en `BORRADOR`, publicarlo y confirmar el cambio de estado.
-- **Prueba unitaria:** validaciones de formulario por tipo de sorteo (ej. `TICKETS` no deja publicar sin al menos una regla).
+- **Estado:** [x] Hecho
+- **Descripción:** nueva pantalla `/sorteos` (`RafflesPage.tsx`, admin-only vía `useCurrentUser`+`isAdminOrAbove`, mismo patrón que `DonationRulesPage`/`FinesPage`), agregada al `Sidebar` (solo `ADMIN_ITEMS`, ya que el listado de participantes para jugadores es `[36.7]`, todavía no existe). Formulario único (crear y editar) con `react-hook-form`+`zod`: título, descripción, imagen (URL de texto — no se construyó upload de archivo a Cloudinary para sorteos, ya que el backend de `[36.1]`-`[36.5]` nunca implementó un endpoint multipart para esta entidad, solo el campo `imagenUrl` como string), tipo, fecha de inicio, `premios` (`useFieldArray`, mismo patrón que `DeclareShipsPage`), y bloques condicionales por `tipo` (vía `watch('tipo')`, mismo patrón que `paraTodos` en `FinesPage`): `AZAR` (checkbox "incluir todos los barcos" + `Controller` con checkboxes de barcos si no), `TICKETS` (`useFieldArray` de reglas, criterio `ASISTENCIA_GUERRA` deshabilitado en el `<select>`), `RANKING` (criterio + rango de fechas, `CANTIDAD_GUERRAS` deshabilitado). Botón "Editar" en la tabla (solo para sorteos `BORRADOR`) precarga el formulario completo; botón "Publicar" (con `ConfirmDialog`) llama a `POST /sorteos/:id/publicar` de `[36.5]`.
+- **Verificación:** `docker build --no-cache -f Dockerfile .` (frontend+backend) exitoso. Sin navegador headless disponible en este entorno, se verificó la forma exacta de los datos contra el backend real: se armó el payload tal cual lo construye `buildPayload()` del formulario (para `TICKETS` con una regla y para `AZAR` con participantes explícitos) y se envió por `curl` con JWT de admin real — ambos se crearon en `BORRADOR` con la forma exacta que espera el tipo `Sorteo` del frontend (incluyendo `montoPorTicket` serializado como string, como ya lo maneja `SorteoReglaTicket`). Se publicó uno de los sorteos de prueba y se confirmó el cambio a `PUBLICADO`. Datos de prueba borrados al finalizar.
+- **Prueba unitaria:** `RafflesPage.test.tsx`, 10 casos — bloqueo a un jugador no admin; listado con tipo/estado traducidos; mensaje vacío; creación de un sorteo `AZAR` con `incluirTodosLosBarcos` por defecto; rechazo de `AZAR` sin participantes ni "incluir todos"; creación de un sorteo `TICKETS` con una regla; rechazo de `TICKETS` sin ninguna regla; edición de un sorteo en borrador (`updateSorteo`); publicación con confirmación (`ConfirmDialog` mockeado); sin acciones de editar/publicar para un sorteo ya publicado.
 
 #### [36.7] Frontend: listado de participantes (transparencia)
-- **Estado:** [ ] Pendiente
-- **Descripción:** pantalla pública (cualquier jugador aprobado) por sorteo, mostrando el listado ordenado de `[36.2]` con la información relevante según el tipo (barcos habilitados para `AZAR`; barco + tickets para `TICKETS`; barco + valor de la métrica, ya ordenado, para `RANKING`), más la descripción/reglas e imagen del sorteo, los premios configurados y los ganadores ya definidos (si el sorteo está `EN_CURSO`/`FINALIZADO`).
-- **Verificación:** como jugador, entrar a un sorteo publicado y confirmar que ve el listado actualizado y los ganadores a medida que se van sorteando.
-- **Prueba unitaria:** renderizado correcto del listado para cada tipo de sorteo; ganadores se muestran cuando existen.
+- **Estado:** [x] Hecho
+- **Descripción:** nueva pantalla `/sorteos/:id` (`RaffleDetailPage.tsx`), accesible para cualquier usuario aprobado (no admin-only) — muestra título, imagen, descripción/reglas, tipo y fecha de inicio del sorteo (`GET /sorteos/:id`), los premios con su ganador ya definido si existe o "Todavía sin definir" (`sorteo.ganadores`), y el listado ordenado de participantes según el tipo (`GET /sorteos/:id/participantes` de `[36.2]`: barcos para `AZAR`, barco+tickets para `TICKETS`, barco+valor para `RANKING`, ya ordenado por el backend). Ajuste de backend necesario: `RafflesService`'s `SORTEO_INCLUDE` no incluía `ganadores` — se agregó (`where: { estado: 'VALIDO' }, include: { ship: true }`), y el endpoint `GET /sorteos/:id` (antes admin-only) se abrió con `@Roles(Role.JUGADOR, Role.ADMIN)` a nivel de método, mismo patrón de override ya usado en `[36.2]`/`[31.2]`/`[31.4]`. `GET /sorteos` (listado admin, `findAll`) sigue admin-only sin cambios — un jugador llega a esta pantalla por un link directo al `id` (ej. desde "Ver participantes" en `RafflesPage.tsx`, o más adelante desde `[36.9]`), no por un listado propio.
+- **Verificación:** con `docker build --no-cache -f Dockerfile .` (frontend+backend) exitoso, se creó un sorteo real, se confirmó `GET /sorteos/:id` con `200` y `ganadores: []` para un JWT de jugador (no admin), y `403` en `GET /sorteos` (admin-only) con el mismo jugador. Se sorteó un premio y se confirmó que `ganadores[0].ship` trae `nombre`/`idCuenta` con la forma exacta que consume el frontend. Datos de prueba borrados al finalizar.
+- **Prueba unitaria:** `RaffleDetailPage.test.tsx`, 6 casos — título/descripción/estado; ganador de un premio ya asignado vs. "Todavía sin definir" en el que falta; listado con tickets (`TICKETS`); listado con valor (`RANKING`); mensaje cuando no hay participantes; mensaje de error si falla la carga del sorteo.
 
 #### [36.8] Frontend: la ruleta — animación, sonido, selección de premio y "tirar al agua"
-- **Estado:** [ ] Pendiente
-- **Descripción:** componente de ruleta (canvas/SVG) con los nombres de los barcos participantes como segmentos (tamaño proporcional a los tickets en sorteos `TICKETS`, iguales en `AZAR`), selector para que el admin elija qué premio de los pendientes sortear, control de duración del giro en segundos, sonido de ruleta girando durante la animación, y al detenerse una animación de celebración mostrando el barco ganador y el premio. Botón "Tirar al agua" visible sobre un ganador ya definido, con `ConfirmDialog` (acción sensible, invalida un resultado ya anunciado). Para `RANKING`, en vez de ruleta se muestra directamente la asignación determinística con la misma animación de celebración.
-- **Verificación:** simular un sorteo completo desde la UI: elegir premio, girar la ruleta, ver el ganador celebrado, "tirar al agua" y volver a sortear ese mismo premio.
-- **Prueba unitaria:** tests de componente para la lógica de selección de premio/duración y la llamada a los endpoints correspondientes (la animación/sonido en sí no es testeable con Vitest — verificación manual, documentar la limitación igual que con otras pantallas de este proyecto sin navegador headless disponible).
+- **Estado:** [x] Hecho
+- **Descripción:** nueva pantalla `/sorteos/:id/sortear` (`RaffleDrawPage.tsx`, admin-only), accesible desde un botón "Sortear premios" en `RafflesPage.tsx` (visible para sorteos `PUBLICADO`/`EN_CURSO`). Componente `RouletteWheel.tsx` (segmentos vía CSS `conic-gradient`, tamaño proporcional al peso — 1 para `AZAR`, cantidad de tickets para `TICKETS`), con la lógica de cálculo (gradiente, ángulo de rotación final) extraída a `RouletteWheel.utils.ts` (mismo patrón que `EventCountdown`/`EventCountdown.utils.ts`) para que sea 100% testeable sin navegador. El ganador ya lo decide el backend (`POST .../sortear`); el frontend solo calcula la rotación visual para que el segmento correspondiente termine bajo el puntero. Sonido de giro **sintetizado con Web Audio API** (`lib/spinSound.ts`, oscilador con rampa de frecuencia) — no depende de ningún archivo de audio externo. Input de duración del giro (segundos), y al cumplirse esa duración se muestra un banner de celebración con el barco ganador y el premio. Para `RANKING`, en vez de ruleta se muestra un botón "Asignar premio" (llama a `[36.4]`) con la misma celebración, sin animación de giro (determinístico). "Tirar al agua" sobre un premio ya asignado, con `ConfirmDialog`.
+- **Verificación:** `docker build --no-cache -f Dockerfile .` (frontend+backend) exitoso. Como esta sub-tarea no tocó el backend (los endpoints `sortear`/`tirarAlAgua`/`asignarPorRanking` ya se verificaron en vivo en `[36.3]`/`[36.4]`), se confirmó puntualmente que la respuesta cruda de esos tres endpoints (sin `ship` incluido) coincide con el tipo `SorteoGanadorRaw` que consume el frontend.
+- **Prueba unitaria:** `RouletteWheel.utils.test.ts` (6 casos: gradiente proporcional al peso, repetición de paleta, rotación apuntando al punto medio del segmento ganador respetando el peso). `RaffleDrawPage.test.tsx` (7 casos, usando `vi.useFakeTimers({ shouldAdvanceTime: true })` para poder avanzar manualmente la duración del giro sin bloquear `findBy`/`waitFor`: bloqueo a un jugador no admin; premios pendientes con botón de girar; flujo completo de girar→sortear→celebración tras la duración configurada; error del backend mostrado si `sortear` falla; `RANKING` muestra "Asignar premio" sin ruleta y celebra al instante; "tirar al agua" sobre un premio asignado; mensaje cuando todos los premios ya tienen ganador). **La animación visual y el sonido en sí no son verificables con Vitest** (limitación de entorno ya documentada, sin navegador headless disponible) — cubiertos por revisión de código y la separación de la lógica pura en `RouletteWheel.utils.ts`.
 
 #### [36.9] Frontend: integración en Inicio y Anuncios
-- **Estado:** [ ] Pendiente
-- **Descripción:** `HomePage.tsx` muestra los sorteos `PUBLICADO`/`EN_CURSO` con su imagen, descripción y una cuenta regresiva hasta `fechaInicio` (reutilizar el patrón ya existente de `EventCountdown` si aplica). El anuncio automático de `[36.5]` incluye un link funcional a la pantalla de participantes de `[36.7]`.
-- **Verificación:** publicar un sorteo y confirmar que aparece en Inicio con la cuenta regresiva correcta, y que el anuncio generado lleva al listado de participantes al hacer clic.
-- **Prueba unitaria:** test de componente para el bloque de sorteos en `HomePage.tsx` (muestra imagen/descripción/cuenta regresiva de los sorteos publicados).
+- **Estado:** [x] Hecho
+- **Descripción:** `HomePage.tsx` muestra el sorteo `PUBLICADO`/`EN_CURSO` más próximo (imagen, descripción y cuenta regresiva hasta `fechaInicio`) vía el nuevo componente `RaffleCountdown.tsx`, con la lógica de selección extraída a `RaffleCountdown.utils.ts` (mismo patrón que `EventCountdown`/`EventCountdown.utils.ts`) — reutiliza `formatRemaining` de `EventCountdown.utils.ts` en vez de duplicar el formateo de tiempo. Ajustes de backend necesarios: **(1)** nuevo endpoint `GET /sorteos/publicados` (`RafflesService#findPublicados`, `@Roles(Role.JUGADOR, Role.ADMIN)`, registrado *antes* de `GET /sorteos/:id` en el controller para que la ruta literal no quede tapada por la dinámica), ya que `findAll` (el listado completo) sigue siendo admin-only y no filtra por estado; **(2)** el anuncio automático de `[36.5]` ahora incluye un link funcional — se agregó `linkUrl String?` al modelo `Announcement` (migración aditiva) en vez de intentar parsear un link desde el texto plano del `contenido` (`AnnouncementsPage`/`HomePage.tsx` no tenían ningún renderizado de markdown/links, habría sido sobre-ingeniería), y `RafflesService#publicar` lo completa con `/sorteos/:id`. `HomePage.tsx` renderiza un link "Ver más" cuando el anuncio trae `linkUrl`.
+- **Verificación:** con `docker build --no-cache -f Dockerfile .` (frontend+backend) exitoso, se creó y publicó un sorteo real: `GET /sorteos/publicados` con un JWT de jugador devolvió exactamente ese sorteo (confirmado que un segundo sorteo en `BORRADOR` quedó excluido), y el `Announcement` generado trajo `linkUrl: /sorteos/<id>` correctamente. Datos de prueba borrados al finalizar.
+- **Prueba unitaria:** `RaffleCountdown.utils.test.ts` (4 casos — ningún sorteo relevante si todos están en `BORRADOR`/`FINALIZADO`, prioriza el pendiente más próximo, cae al más antiguo si ya no queda ninguno pendiente, ignora estados no publicados). `HomePage.test.tsx` gana 3 casos (muestra el sorteo publicado con cuenta regresiva y link a su detalle; no muestra la sección si no hay ninguno; un anuncio con `linkUrl` muestra "Ver más"). `raffles.service.spec.ts` gana 2 casos (`findPublicados` filtra por `estado`/ordena por `fechaInicio`; el anuncio automático incluye el `linkUrl` correcto).
+- **Con esta sub-tarea, la Etapa 36 (Sorteos del clan) queda 100% completa** — las 9 sub-tareas (`[36.1]`-`[36.9]`) están implementadas y verificadas en vivo.
 
 **Definición de hecho de la etapa:** un admin puede crear un sorteo por azar, tickets o ranking, con premios e imagen propios; al publicarlo se notifica a los jugadores habilitados y aparece en Inicio/Anuncios; cualquier jugador puede ver en todo momento el listado ordenado de participantes según el tipo de sorteo; el admin puede iniciar el sorteo de cada premio (con ruleta animada y sonido para azar/tickets, o asignación directa para ranking) y "tirar al agua" un resultado sin perder el historial.
 
 ---
 
-## Etapa 37 — Contador de solicitudes pendientes en el menú lateral
+## Etapa 37 — Contador de solicitudes pendientes en el menú lateral — [x] Hecho
 
 **Origen:** pedido explícito de la usuaria. Hoy el ítem "Solicitudes pendientes" del menú lateral (`Sidebar.tsx`, solo visible para admin) no da ninguna pista de cuántas solicitudes de ingreso están esperando revisión — el admin tiene que entrar a la pantalla para enterarse. Se pide un círculo con el número de pendientes, al lado derecho del texto del ítem.
 
@@ -960,16 +961,16 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **El badge se oculta en 0** (mismo criterio que `NotificationsBell`, que solo muestra el número cuando `unread.length > 0`) — un círculo vacío o con "0" sería ruido visual constante en el menú.
 
 #### [37.1] Frontend: badge de solicitudes pendientes en el ítem del menú
-- **Estado:** [ ] Pendiente
-- **Descripción:** en `Sidebar.tsx`, agregar un `useQuery` (`queryKey: ['users', 'pending', 'count']`, `queryFn: fetchPendingUsers`, `refetchInterval` — mismo intervalo que `NotificationsBell`, ej. 15s) habilitado solo cuando `isAdminOrAbove(user?.rol)`. En el `<li>`/`<NavLink>` correspondiente a `/admin/pendientes`, renderizar un `<span>` con la cantidad (`styles.badge`, reutilizando o calcando el estilo ya usado en `NotificationsBell.module.scss`) solo si la cantidad es mayor a 0. Como `ADMIN_ITEMS` es una lista estática hoy, esto requiere convertir el render de ese ítem puntual (o de la lista completa) para que pueda inyectar contenido extra condicional junto al label, sin romper el resto de los ítems.
-- **Verificación:** como admin, con solicitudes pendientes reales, confirmar que el círculo muestra el número correcto y se actualiza (sin recargar la página) al aprobar/rechazar una solicitud o al llegar una nueva. Confirmar que en 0 no se muestra nada. Como jugador, confirmar que no se ve ningún círculo (ni siquiera se ve el ítem "Solicitudes pendientes", ya lo oculta `JUGADOR_ITEMS`).
-- **Prueba unitaria:** test nuevo en `Sidebar.test.tsx` (crear si no existe): muestra el círculo con el número correcto cuando hay pendientes; no lo muestra en 0; no dispara el query para un jugador.
+- **Estado:** [x] Hecho
+- **Descripción:** en `Sidebar.tsx`, se agregó un `useQuery` (`queryKey: ['users', 'pending', 'count']`, `queryFn: fetchPendingUsers`, `refetchInterval: 15000` — mismo intervalo que `NotificationsBell`), habilitado solo cuando `isAdminOrAbove(user?.rol)` (un jugador nunca dispara este pedido). En el `<NavLink>` de `/admin/pendientes`, se agrega un `<span className={styles.badge}>` con la cantidad, solo si es mayor a 0 (mismo criterio que `NotificationsBell`). Se ajustó `.link`/`.linkActive` en `Sidebar.module.scss` de `display: block` a `display: flex; justify-content: space-between` para acomodar el label + el badge sin romper el resto de los ítems, y se agregó la clase `.badge` (calcada de `NotificationsBell.module.scss`, adaptada a forma de píldora en vez de círculo superpuesto). El label y el badge quedan separados por un espacio de texto real (no solo `gap` de CSS) para que el nombre accesible del link sea correcto ("Solicitudes pendientes 2", no "Solicitudes pendientes2").
+- **Verificación:** `docker build --no-cache -f Dockerfile .` (frontend, sin cambios de backend) exitoso. Se insertó un usuario `PENDIENTE` real en la base y se confirmó que `GET /users/pending` devuelve un array cuya forma (`.length`) coincide exactamente con lo que `Sidebar.tsx` consume para el contador. Dato de prueba borrado al finalizar.
+- **Prueba unitaria:** `Sidebar.test.tsx` (nuevo, no existía) — muestra el círculo con el número correcto cuando hay pendientes; no lo muestra en 0 (pero el link sigue existiendo); un jugador no ve el ítem y no dispara `fetchPendingUsers`. Se documentó una particularidad del componente: el drawer móvil de Radix (`Dialog.Content`) mantiene montado el mismo `navContent` aunque el diálogo esté cerrado, duplicando cada link en el DOM — no es un bug de esta sub-tarea, los tests usan `findAllByRole` para tolerarlo.
 
 **Definición de hecho de la etapa:** el ítem "Solicitudes pendientes" del menú muestra, en un círculo a su derecha, la cantidad de solicitudes de ingreso esperando revisión, actualizada automáticamente sin necesidad de recargar la página, y sin mostrarse cuando no hay ninguna pendiente.
 
 ---
 
-## Etapa 38 — Agrupar "Donaciones" y "Retornos" en un submenú del menú lateral
+## Etapa 38 — Agrupar "Donaciones" y "Retornos" en un submenú del menú lateral (COMPLETA)
 
 **Origen:** pedido explícito de la usuaria. Hoy `Sidebar.tsx` es una lista plana de ítems (`NavItem[]`, sin ningún concepto de agrupación/submenú). Se pide agrupar "Donaciones" y "Retornos" dentro de una misma opción, **solo para admin/super admin** — un jugador nunca ve "Retornos" (no está en `JUGADOR_ITEMS`), así que para ese rol "Donaciones" debe seguir siendo un ítem suelto como hoy, sin sentido agruparlo con nada.
 
@@ -982,7 +983,7 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **Mobile (`Dialog`/`drawer`) usa el mismo `navContent`,** así que el acordeón funciona igual en el menú de escritorio y en el drawer mobile sin código duplicado.
 
 #### [38.1] Frontend: submenú "Donaciones" con "Donaciones"/"Retornos" para admin y super admin
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** en `Sidebar.tsx`, extender el tipo `NavItem` para admitir grupos con `children`. En `ADMIN_ITEMS`, reemplazar los ítems sueltos `{ to: '/donaciones', label: 'Donaciones' }` y `{ to: '/retornos', label: 'Retornos' }` por un grupo `{ label: 'Donaciones', children: [...] }`. Renderizar el grupo como un botón expandible (acordeón) que muestra/oculta sus hijos, con la flecha/indicador de estado, y expandido automáticamente si la ruta actual (`useLocation`) es una de las rutas hijas. `JUGADOR_ITEMS` no se modifica.
 - **Verificación:** como admin, confirmar que "Donaciones" y "Retornos" aparecen agrupados y colapsados por defecto; al hacer clic se despliegan; al entrar directo a `/retornos` el grupo aparece ya expandido y el sub-ítem activo resaltado. Como jugador, confirmar que "Donaciones" sigue siendo un ítem suelto, sin ningún cambio visual.
 - **Prueba unitaria:** test nuevo/actualizado en el test del `Sidebar` (crear si no existe): el grupo empieza colapsado y se expande al hacer clic; se expande automáticamente si la ruta activa es un hijo del grupo; un jugador no ve ningún grupo, solo el ítem "Donaciones" suelto.
@@ -991,7 +992,7 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 
 ---
 
-## Etapa 39 — Formatear todos los montos con separador de miles (visualización y mientras se escribe)
+## Etapa 39 — Formatear todos los montos con separador de miles (visualización y mientras se escribe) (COMPLETA)
 
 **Origen:** pedido explícito de la usuaria. Hoy todos los campos de monto (donaciones, multas, reglas de donación, retornos) son `<input type="number">` planos y se muestran en tablas/listas como el número crudo (ej. `100000`), sin separador de miles. Se pide que se vea `100.000` tanto al mostrarlo como **mientras se está escribiendo** el valor en un formulario.
 
@@ -1006,13 +1007,13 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
   - **Visualizaciones a formatear con `formatMonto`:** `DonationsList.tsx` (columna `monto`), `MyPendingDonations.tsx` (columna `monto`), `MyDonationsPage.tsx` (columna `monto` en las 3 tablas: pendientes/aprobadas/rechazadas), `PendingDonationsReview.tsx` (`{donation.monto} {donation.moneda}`), `DonationRulesPage.tsx` (columna `montoMoneda` de la tabla de reglas), `ReturnsPage.tsx` (las 6 columnas de montos: `donadoOro`, `donadoPerlas`, `retornadoOro`, `retornadoPerlas`, `restanteOro`, `restantePerlas`).
 
 #### [39.1] Frontend: componente `MontoInput` + helper `formatMonto`
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** nuevo `frontend/src/components/MontoInput/MontoInput.tsx` (input de texto controlado con formateo en miles en cada tecla, expone el valor numérico crudo vía `onChange`) y `frontend/src/lib/formatMonto.ts` (o ubicación equivalente a otros helpers de `lib/`) con `formatMonto(valor: number | string): string`.
 - **Verificación:** escribir `100000` en el input y confirmar que se ve `100.000` mientras se tipea (no solo al perder el foco); confirmar que el valor que llega al formulario/API sigue siendo el número `100000`, no el texto formateado. Probar borrar dígitos y seguir escribiendo sin que el cursor salte de lugar de forma rara.
 - **Prueba unitaria:** tests de componente para `MontoInput` (formatea mientras se escribe, expone el valor numérico correcto, maneja borrado/edición en el medio del número) y tests unitarios para `formatMonto` (casos: entero grande, cero, con decimales).
 
 #### [39.2] Frontend: aplicar `MontoInput`/`formatMonto` en todos los formularios y visualizaciones de montos
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** reemplazar los `<input type="number">` de monto por `MontoInput` en los 5 formularios listados arriba, y envolver con `formatMonto` cada una de las visualizaciones de monto listadas arriba (columnas de `DataTable` y textos planos).
 - **Verificación:** recorrer cada pantalla afectada (Donaciones, Multas, Reglas de donación, Retornos, Mi historial de donaciones) confirmando que todo monto se ve con separador de miles, tanto en las tablas como al escribir en cada formulario.
 - **Prueba unitaria:** tests actualizados en los tests ya existentes de cada pantalla afectada (`AdminDonationForm.test.tsx`, `RequestDonationForm.test.tsx`, `DonationRulesPage.test.tsx`, `ReturnsPage.test.tsx`, `MyDonationsPage.test.tsx`, etc.) para reflejar el nuevo formato mostrado y que el envío del formulario sigue mandando el número crudo, no el texto formateado.
@@ -1021,7 +1022,7 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 
 ---
 
-## Etapa 40 — Onboarding para un jugador recién aprobado, en su primer ingreso
+## Etapa 40 — Onboarding para un jugador recién aprobado, en su primer ingreso (COMPLETA)
 
 **Origen:** pedido explícito de la usuaria. Hoy, apenas un admin aprueba a un jugador, la próxima vez que entra cae directo a "Inicio" sin ninguna guía — nada le explica qué secciones tiene disponibles ni le indica que lo primero que tiene que hacer es declarar sus barcos (paso del que depende prácticamente todo el resto del sistema: donaciones, retornos, sorteos, etc.).
 
@@ -1035,13 +1036,13 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **`GET /auth/me` ya devuelve el objeto `User` completo tal cual viene de Prisma** (`AuthController#me` retorna `req.user` directo) — no hace falta tocar ese endpoint para que `onboardingVisto` viaje al frontend, alcanza con el campo nuevo en el modelo.
 
 #### [40.1] Backend: campo `onboardingVisto` + endpoint para marcarlo
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** agregar `onboardingVisto Boolean @default(false)` a `User` en `schema.prisma`. Migración escrita a mano (aditiva pero con backfill: `UPDATE "User" SET "onboardingVisto" = true WHERE "estado" = 'APROBADO'`, mismo criterio que otras migraciones con backfill de este proyecto). Nuevo endpoint self-service `PATCH /users/me/onboarding` (cualquier usuario autenticado y aprobado, no admin-only) que marca `onboardingVisto = true` para el usuario del token.
 - **Verificación:** aplicar la migración sobre una copia de la base local y confirmar que los jugadores ya aprobados quedan con `onboardingVisto = true`, y que un jugador recién aprobado después de la migración queda en `false`. Llamar al endpoint con el JWT de un jugador y confirmar que pasa a `true`.
 - **Prueba unitaria:** test de servicio para el marcado de `onboardingVisto`; test de que la migración backfillea correctamente (si el proyecto tiene precedente de testear migraciones directamente, si no, alcanza con la verificación manual documentada).
 
 #### [40.2] Frontend: recorrido de onboarding con foco en declarar barcos
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** componente nuevo (ej. `OnboardingModal.tsx`) con varios pasos (Radix `Dialog`, no cerrable con click afuera para asegurar que se vea al menos una vez, pero sí con un botón "Omitir" explícito) mostrando un resumen de las secciones disponibles para el rol del usuario, terminando en un paso destacado con un botón que lleva a `/barcos`. Se monta condicionalmente donde ya se resuelve el usuario actual (`AppLayout` o equivalente), evaluando `estado === 'APROBADO' && !onboardingVisto`. Al completar o al "Omitir", llama a `PATCH /users/me/onboarding` e invalida el query de `useCurrentUser` para que no se vuelva a mostrar en esa misma sesión.
 - **Verificación:** como jugador recién aprobado (con `onboardingVisto: false` desde el backend), entrar a la app y confirmar que aparece el onboarding antes de poder usar el resto de la pantalla; completarlo/omitirlo y confirmar que no vuelve a aparecer al navegar ni al volver a loguearse. Como jugador ya aprobado antes de esta etapa (`onboardingVisto: true` por el backfill), confirmar que no ve nada nuevo.
 - **Prueba unitaria:** test de componente para `OnboardingModal` (se muestra cuando corresponde según el usuario actual; el botón final navega a `/barcos`; completar/omitir llama al endpoint).
@@ -1050,7 +1051,7 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 
 ---
 
-## Etapa 41 — Progreso visible hacia el próximo ticket de un sorteo
+## Etapa 41 — Progreso visible hacia el próximo ticket de un sorteo (COMPLETA)
 
 **Origen:** propuesta de mejora de enganche/retención (a pedido de la usuaria, tras una pregunta exploratoria sobre qué agregar para que los jugadores quieran interactuar seguido con la app). Mostrar solo el total donado es un dato frío; mostrar "te faltan 12.000.000 de oro para tu próximo ticket" convierte ese número en una meta cercana y concreta — efecto de "progreso dotado" (endowed progress), uno de los gatillos de enganche más simples de implementar sobre algo que ya existe.
 
@@ -1063,13 +1064,13 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **No se guarda nada nuevo en base de datos** — es un cálculo derivado en el mismo momento de responder el endpoint de participantes, no un valor persistido.
 
 #### [41.1] Backend: exponer el progreso hacia el próximo ticket en el endpoint de participantes
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** extender la respuesta de `GET /sorteos/:id/participantes` (de `[36.2]`) para sorteos `TICKETS`: por cada barco, además del total de tickets, incluir `faltanParaProximoTicket` por cada regla aplicable (moneda + monto restante).
 - **Verificación:** con un sorteo de regla "150M oro = 1 ticket" y un barco que donó 200M, confirmar que el endpoint devuelve 1 ticket y "faltan 100M" para el segundo.
 - **Prueba unitaria:** casos de cálculo del resto (exacto en el límite, recién empezando, con varias reglas combinadas).
 
 #### [41.2] Frontend: mostrar el progreso hacia el próximo ticket
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** en la pantalla de participantes del sorteo (`[36.7]`), agregar el dato "te faltan X para tu próximo ticket" junto a la cantidad de tickets del barco del jugador. Evaluar en la implementación si conviene además un widget resumen en Inicio/Donaciones.
 - **Verificación:** como jugador con donaciones parciales hacia un ticket, ver el mensaje con el monto exacto restante.
 - **Prueba unitaria:** test de componente para el mensaje de progreso, con distintos casos de monto restante.
@@ -1078,7 +1079,7 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 
 ---
 
-## Etapa 42 — Racha de ingreso diario (streak)
+## Etapa 42 — Racha de ingreso diario (streak) (COMPLETA)
 
 **Origen:** propuesta de mejora de enganche/retención (misma conversación exploratoria que la Etapa 41). Un contador de días consecutivos que se rompe si el jugador no entra genera aversión a la pérdida (no querer "cortar la racha"), un gatillo de retención más fuerte que la expectativa de ganar algo nuevo.
 
@@ -1091,13 +1092,13 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **No aplica a jugadores `PENDIENTE`/`RECHAZADO`** — la racha solo tiene sentido para quien ya puede usar el sistema (`APROBADO`); no se cuenta actividad de alguien esperando aprobación.
 
 #### [42.1] Backend: calcular y persistir la racha en cada `GET /auth/me`
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** agregar `rachaActual`, `rachaMaxima`, `ultimaFechaRacha` a `User` en `schema.prisma` (migración puramente aditiva). En `AuthController#me` (o un servicio nuevo llamado desde ahí), antes de devolver el usuario, actualizar la racha según la lógica de arriba, solo si `estado === 'APROBADO'`.
 - **Verificación:** simular días distintos (ajustando `ultimaFechaRacha` directo en la base) y confirmar que `GET /auth/me` incrementa, mantiene o resetea la racha según corresponda.
 - **Prueba unitaria:** casos de racha (primer ingreso, día consecutivo, mismo día repetido, salto de más de un día, jugador no aprobado no cuenta).
 
 #### [42.2] Frontend: mostrar la racha actual
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** indicador de racha (ej. en `Sidebar.tsx`, cerca del nombre de usuario o del botón de cerrar sesión) usando `rachaActual` del `useCurrentUser` ya existente (no requiere una query nueva, el dato ya viaja en `/auth/me`).
 - **Verificación:** como jugador aprobado, confirmar que el número de racha se ve y coincide con lo que devuelve el backend.
 - **Prueba unitaria:** test de componente para el indicador de racha (se muestra con el valor correcto, no se muestra si es 0 o si el usuario no está aprobado).
@@ -1193,5 +1194,94 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **Prueba unitaria:** test de componente para el control de subida (llama al endpoint con el `shipId` y archivo correctos); `PlayersPage.test.tsx` — muestra la miniatura cuando `imagenUrl` existe, el placeholder cuando no.
 
 **Definición de hecho de la etapa:** cada jugador puede subir una imagen para cada uno de sus barcos, y esa imagen aparece junto al barco correspondiente en el listado de "Jugadores", visible para todo el clan.
+
+---
+
+## Etapa 47 — Dashboard / estadísticas del clan
+
+**Origen:** pregunta exploratoria de la usuaria sobre qué otras funcionalidades sumar; pidió agregar esta idea al plan.
+
+**Nota de alcance (multi-clan a futuro):** la usuaria planea, a largo plazo, ofrecer este sistema a varios clanes con datos separados entre sí. Hoy el sistema es de un solo clan (no existe ningún modelo `Clan`/tenant en el schema; `ClanSettings` es una fila única con `id: "singleton"`). Migrar a multi-clan de verdad (tenant en cada tabla, aislamiento de cada consulta) es un cambio grande que toca todo el sistema — **no es alcance de esta etapa ni de esta sesión**, queda documentado como decisión futura en `.docs/desiciones.md`. Esta etapa se diseña sin asumir explícitamente "un solo clan" donde sea razonable y barato (ej. no hardcodear textos como si solo pudiera existir un clan), pero sin construir ningún aislamiento multi-tenant todavía.
+
+**Diseño propuesto:**
+
+- **Pantalla nueva "Dashboard"** (o ampliar el "Inicio" existente si ya cumple ese rol — revisar la pantalla de inicio actual antes de decidir si es una pantalla nueva o una sección agregada), visible para todos los roles con contenido ajustado: los jugadores ven su propio resumen + agregados del clan; admin/super admin ven además el detalle por barco.
+- **Métricas iniciales** (todas calculables con datos que ya existen, sin modelos nuevos):
+  - Total donado por período (oro/perlas), con selector de rango de fechas.
+  - Ranking de aportantes (por barco), ordenado por monto donado en el período.
+  - Actividad reciente: últimas N donaciones/retornos/multas aprobadas.
+  - Resumen de solicitudes pendientes (reutiliza el mismo conteo que la Etapa 37, si ya está implementada para entonces).
+- **Cálculo en backend, no en el frontend**: nuevo endpoint (ej. `GET /dashboard/resumen`) que agrega con Prisma (`groupBy`/`aggregate`) en vez de traer todas las donaciones al cliente y sumar ahí — evita transferir datos innecesarios a medida que crece el historial.
+- **Reutiliza `DataTable`** para el ranking/actividad reciente, consistente con el resto del sistema.
+
+#### [47.1] Backend: endpoint de resumen/estadísticas del clan
+- **Estado:** [ ] Pendiente
+- **Descripción:** nuevo módulo `dashboard` (o extender uno existente si hay un candidato más natural — revisar `clan-settings` antes de crear uno nuevo). Endpoint `GET /dashboard/resumen?desde=&hasta=` que devuelve: total donado por moneda en el rango, ranking de barcos por monto donado (top N configurable), últimos N movimientos aprobados. Todo vía `groupBy`/`aggregate`/`findMany` con `orderBy`+`take`, sin traer registros de más.
+- **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, pedir el resumen vía `curl` con datos reales de prueba y confirmar que los totales/ranking coinciden con lo esperado calculado a mano.
+- **Prueba unitaria:** `dashboard.service.spec.ts` — totales correctos por moneda, ranking ordenado correctamente, respeta el rango de fechas.
+
+#### [47.2] Frontend: pantalla/sección de Dashboard
+- **Estado:** [ ] Pendiente
+- **Descripción:** nueva pantalla (o sección de "Inicio") que consume `GET /dashboard/resumen`, con selector de rango de fechas, tarjetas de totales, tabla de ranking (`DataTable`) y lista de actividad reciente. Contenido ajustado por rol (jugador ve agregados generales, admin ve el detalle completo).
+- **Verificación:** revisar visualmente con datos reales de prueba que los números coinciden con el backend.
+- **Prueba unitaria:** test de componente — renderiza totales/ranking/actividad a partir de datos mockeados; selector de fechas dispara un nuevo fetch con los parámetros correctos.
+
+**Definición de hecho de la etapa:** cualquier usuario del clan puede ver, sin pedírselo al admin, cuánto se donó en un período, quién aportó más y qué movimientos ocurrieron recientemente.
+
+---
+
+## Etapa 48 — Notificaciones del clan vía Discord (webhook)
+
+**Origen:** pregunta exploratoria de la usuaria sobre qué otras funcionalidades sumar; pidió agregar esta idea al plan, señalando que para un clan chico suele ser más efectivo notificar donde la gente ya está activa (Discord) que depender de que abran la app.
+
+**Nota de alcance (multi-clan a futuro):** mismo criterio que la Etapa 47 — si en el futuro el sistema sirve a varios clanes, cada uno necesitará configurar su propia URL de webhook. Por eso el webhook se guarda como **configuración editable por el clan** (`ClanSettings`, no una variable de entorno fija), aunque hoy solo exista una fila `ClanSettings`. Esto no es "implementar multi-clan", es simplemente no tomar una decisión que sea más cara de deshacer después.
+
+**Diseño propuesto:**
+
+- **Dos webhooks configurables por separado, dos canales distintos posibles:**
+  - **`discordWebhookUrl`** (general): eventos informativos, no necesariamente accionables — nueva donación obligatoria/multa generada (avisa al jugador afectado), sorteo publicado/finalizado si la Etapa 36 ya está implementada para ese momento.
+  - **`discordWebhookAccionesUrl`** (canal de "requiere acción del administrador", pedido explícito de la usuaria): todo lo que hoy vive en una cola de revisión pendiente para un admin — **donaciones pendientes de aprobar/rechazar** (`GET /donations/pending`, las que ya tienen evidencia adjunta y esperan revisión) y **solicitudes de ingreso pendientes** (`GET /users/pending`, la pantalla "Solicitudes pendientes"). Si se agregan futuras colas de revisión admin (ej. reclamos de diseño pendientes), notifican por este mismo canal.
+  - Ambos campos son opcionales e independientes: si solo se configura `discordWebhookAccionesUrl`, únicamente llegan los avisos de acción pendiente; si no se configura ninguno, no se envía nada (no es error, simplemente no hay canal de salida). No hay fallback automático de uno a otro — cada evento va únicamente a su canal correspondiente, para que el admin pueda separar "ruido informativo" de "esto necesita que yo haga algo".
+  - Distintos ambos del `discordUrl` existente (que es el link de invitación al servidor, no un webhook de envío). Los tres campos se configuran en la misma pantalla donde ya se edita `ClanSettings`.
+- **Eventos que disparan un mensaje a Discord** (reutilizando los mismos puntos donde hoy se crea una `Notification` interna o se lista una cola de pendientes — no duplicar la lógica de "cuándo", solo agregar un canal de salida más):
+  - Canal general: nueva donación obligatoria/multa generada (mensaje genérico con el nombre del barco); sorteo publicado/finalizado (si corresponde para ese momento).
+  - Canal de acciones: donación pendiente de aprobar/rechazar (al adjuntarse evidencia); solicitud de ingreso nueva.
+- **Envío best-effort, no bloqueante**: si Discord no responde o el webhook correspondiente no está configurado, la acción principal (crear la donación, adjuntar evidencia, registrar la solicitud, etc.) igual se completa — el envío al webhook se hace de forma que un error ahí nunca tira abajo la operación real (try/catch alrededor de la llamada HTTP, sin relanzar).
+- **No reemplaza las notificaciones internas (`Notification`)** — es un canal adicional en paralelo, mismo criterio que Etapa 43 ("capa adicional, no sustituto").
+
+#### [48.1] Backend: servicio de envío a Discord + configuración de los dos webhooks
+- **Estado:** [ ] Pendiente
+- **Descripción:** migración que agrega `discordWebhookUrl String?` y `discordWebhookAccionesUrl String?` a `ClanSettings`. Nuevo `DiscordNotifierService` con métodos `enviarGeneral(mensaje: string)` y `enviarAccionAdmin(mensaje: string)`, cada uno hace `POST` al webhook correspondiente (si está configurado) usando `fetch`/`axios`, envueltos en try/catch que solo loguea el error sin relanzar. Se invoca `enviarGeneral` desde los mismos puntos donde ya se crea una `Notification` interna para donaciones/multas/sorteos; se invoca `enviarAccionAdmin` desde `donations.service.ts#attachEvidence` (o donde quede la evidencia lista para revisión) y desde el flujo de registro de un usuario nuevo (`users.service.ts`, alta en estado pendiente de aprobación) — revisar ambos servicios antes de decidir el mejor punto de inyección, evitar duplicar la lista de "cuándo notificar" en dos lugares distintos.
+- **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, configurar ambos webhooks reales apuntando a dos canales de prueba distintos (ej. un servidor de Discord propio), disparar una donación pendiente de revisión y una solicitud de ingreso nueva, confirmar que cada una llega al canal correcto y no al otro. Confirmar que sin ningún webhook configurado el flujo normal sigue funcionando sin error.
+- **Prueba unitaria:** `discord-notifier.service.spec.ts` — construye el mensaje esperado por tipo de evento; cada método llama solo a su webhook correspondiente; no lanza si el `POST` falla; no intenta enviar si el webhook correspondiente no está configurado.
+
+#### [48.2] Frontend: campos para configurar los dos webhooks en "Configuración del clan"
+- **Estado:** [ ] Pendiente
+- **Descripción:** en la pantalla donde ya se edita `ClanSettings` (`teamspeakUrl`/`discordUrl`/etc.), agregar los campos `discordWebhookUrl` ("Webhook de Discord — avisos generales") y `discordWebhookAccionesUrl` ("Webhook de Discord — requiere tu acción"), con texto de ayuda que aclare la diferencia entre ambos. Admin/super admin only (mismo guard que el resto de esa pantalla).
+- **Verificación:** configurar ambos webhooks desde la pantalla, confirmar que persisten por separado y que cada evento posterior llega al canal correcto.
+- **Prueba unitaria:** test de componente — ambos campos nuevos se envían correctamente al guardar, de forma independiente.
+
+**Definición de hecho de la etapa:** un admin puede configurar dos webhooks de Discord para el clan — uno general y uno específico para lo que requiere su acción —, y a partir de ahí las donaciones pendientes de revisión y las solicitudes de ingreso llegan al canal de "acción del administrador", mientras que avisos más generales (donaciones/multas nuevas, sorteos) llegan al canal general, sin depender de que alguien abra la app.
+
+---
+
+## Etapa 49 — Aviso al jugador recién logueado de que su acceso está pendiente de aprobación
+
+**Origen:** pedido de la usuaria. Hoy, un jugador nuevo que se loguea con Google por primera vez queda en estado `PENDIENTE` (`User.estado`, default en `schema.prisma`) y el backend ya bloquea la mayoría de acciones vía `ApprovedGuard` (`Tu ingreso al clan todavía no fue aprobado por un administrador.`) — pero el frontend no distingue este caso: `RoleRedirect.tsx` redirige a `/inicio` sin mirar `estado`, y `GET /auth/me` (`AuthController#me`) no tiene `ApprovedGuard`, así que responde igual para un usuario pendiente. El jugador termina en una pantalla de inicio que no le explica nada, sin saber que tiene que avisarle a alguien.
+
+**Diseño propuesto:**
+
+- **`RoleRedirect.tsx` distingue `data.estado`:** si es `PENDIENTE`, en vez de navegar a `/inicio`, muestra la ventana de aviso (no navega a ninguna pantalla funcional del sistema, para no exponer secciones que de todos modos van a fallar contra el backend).
+- **Ventana/modal informativo**, no descartable con una acción trivial (sin botón "cerrar" que lleve a una pantalla rota) — el único camino hacia adelante es cerrar sesión y volver a entrar una vez aprobado. Mensaje: algo como *"Tu cuenta fue creada, pero todavía no tiene acceso aprobado. Avisale a un administrador del clan para que apruebe tu ingreso."* Incluye un botón "Cerrar sesión".
+- **Reutiliza el componente de diálogo existente** (Radix, mismo usado en `ConfirmDialog`) en vez de crear un sistema de modales nuevo, o una pantalla dedicada de layout simple si el patrón de `ConfirmDialog` no encaja bien para un caso "siempre abierto, sin trigger" — evaluar cuál encaja mejor al implementar.
+- **No es una tarea de backend**: el bloqueo real ya existe (`ApprovedGuard`); esto es puramente UX para que el jugador entienda por qué no puede hacer nada todavía, en vez de ver una pantalla vacía o errores sueltos.
+
+#### [49.1] Frontend: pantalla/ventana de "acceso pendiente de aprobación"
+- **Estado:** [ ] Pendiente
+- **Descripción:** `UserStatus` tiene cuatro valores (`PENDIENTE`, `APROBADO`, `RECHAZADO`, `DESACTIVADO`) — esta etapa solo cubre `PENDIENTE` (recién registrado, esperando revisión); `RECHAZADO`/`DESACTIVADO` quedan fuera de alcance (podrían necesitar su propio mensaje en una tarea aparte, no asumir el mismo texto). `RoleRedirect.tsx` verifica `data.estado === 'PENDIENTE'` y en ese caso renderiza el aviso en vez de navegar a `/inicio`. Componente nuevo (ej. `PendingApprovalNotice.tsx`) con el mensaje y un botón "Cerrar sesión" que llama a `clearToken()` y navega a `/`.
+- **Verificación:** con un usuario de prueba recién creado (estado `PENDIENTE` real en la base local), loguearse con un JWT válido y confirmar que aparece el aviso en vez del inicio; confirmar que tras aprobar al usuario (`PATCH /users/:id/approve`) y volver a entrar, ya accede normalmente a `/inicio`.
+- **Prueba unitaria:** `RoleRedirect.test.tsx` — con `estado: 'PENDIENTE'` muestra el aviso y no navega a `/inicio`; con `estado: 'APROBADO'` navega a `/inicio` como hoy. Test de componente para `PendingApprovalNotice` (el botón cierra sesión y redirige a `/`).
+
+**Definición de hecho de la etapa:** un jugador que se loguea con Google por primera vez, y todavía no fue aprobado por un administrador, ve de inmediato un aviso claro pidiéndole que le avise a su administrador para que apruebe su acceso — no llega a una pantalla de inicio vacía o rota.
 
 ---

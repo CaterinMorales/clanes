@@ -9,6 +9,7 @@ import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
 import { isAdminOrAbove } from '../../lib/roles';
 import { Alert } from '../../components/Alert/Alert';
+import { MontoInput } from '../../components/MontoInput/MontoInput';
 import styles from './FinesPage.module.scss';
 
 const fineSchema = z
@@ -111,11 +112,16 @@ export function FinesPage() {
         <div className={styles.row}>
           <div className={styles.field}>
             <label htmlFor="monto">Monto</label>
-            <input
-              id="monto"
-              type="number"
-              step="0.01"
-              {...register('monto', { valueAsNumber: true })}
+            <Controller
+              control={control}
+              name="monto"
+              render={({ field }) => (
+                <MontoInput
+                  id="monto"
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              )}
             />
             {errors.monto && (
               <span className={styles.error}>{errors.monto.message}</span>

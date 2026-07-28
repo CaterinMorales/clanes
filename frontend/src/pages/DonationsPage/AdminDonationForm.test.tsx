@@ -102,7 +102,7 @@ describe('AdminDonationForm', () => {
 
     await screen.findByText('chilenitaa (3109)');
     await user.selectOptions(screen.getByLabelText('Barco'), 'ship-2');
-    await user.type(screen.getByLabelText('Monto'), '100');
+    await user.type(screen.getByLabelText('Monto'), '150000');
     await user.type(screen.getByLabelText('Motivo'), 'Aporte');
     await user.click(screen.getByRole('button', { name: 'Registrar donación' }));
 
@@ -110,7 +110,17 @@ describe('AdminDonationForm', () => {
       expect(mockedCreateDonation).toHaveBeenCalled();
     });
     expect(mockedCreateDonation.mock.calls[0][0]).toEqual(
-      expect.objectContaining({ shipId: 'ship-2' }),
+      expect.objectContaining({ shipId: 'ship-2', monto: 150000 }),
     );
+  });
+
+  it('el campo Monto muestra el separador de miles mientras se escribe', async () => {
+    mockedFetchPlayers.mockResolvedValue([]);
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.type(screen.getByLabelText('Monto'), '150000');
+
+    expect(screen.getByLabelText('Monto')).toHaveValue('150.000');
   });
 });

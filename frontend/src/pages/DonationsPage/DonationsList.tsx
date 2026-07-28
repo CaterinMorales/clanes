@@ -9,6 +9,7 @@ import {
 import type { DonationRow, DonationType, DonationStatus } from '../../types/donation';
 import { DataTable } from '../../components/DataTable/DataTable';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
+import { formatMonto } from '../../lib/formatMonto';
 import styles from './DonationsPage.module.scss';
 
 const TIPOS: DonationType[] = ['OPCIONAL', 'OBLIGATORIA', 'MULTA'];
@@ -48,7 +49,11 @@ export function DonationsList() {
 
   const columns: ColumnDef<DonationRow, unknown>[] = [
     { accessorKey: 'barco', header: 'Barco' },
-    { accessorKey: 'monto', header: 'Monto' },
+    {
+      accessorKey: 'monto',
+      header: 'Monto',
+      cell: ({ getValue }) => formatMonto(getValue<number | string>()),
+    },
     { accessorKey: 'moneda', header: 'Moneda' },
     {
       accessorKey: 'fecha',

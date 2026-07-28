@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HomePage } from './HomePage';
 import { fetchCurrentUser } from '../../features/users/api';
@@ -13,6 +14,7 @@ import {
   updateClanSettings,
 } from '../../features/clanSettings/api';
 import { fetchEvents } from '../../features/events/api';
+import { fetchSorteosPublicados } from '../../features/raffles/api';
 import type { Announcement } from '../../features/announcements/api';
 import type { ClanSettings } from '../../features/clanSettings/api';
 import type { User } from '../../types/user';
@@ -33,6 +35,9 @@ vi.mock('../../features/clanSettings/api', () => ({
 vi.mock('../../features/events/api', () => ({
   fetchEvents: vi.fn(),
 }));
+vi.mock('../../features/raffles/api', () => ({
+  fetchSorteosPublicados: vi.fn(),
+}));
 
 const mockedFetchCurrentUser = vi.mocked(fetchCurrentUser);
 const mockedFetchAnnouncements = vi.mocked(fetchAnnouncements);
@@ -40,6 +45,7 @@ const mockedCreateAnnouncement = vi.mocked(createAnnouncement);
 const mockedFetchClanSettings = vi.mocked(fetchClanSettings);
 const mockedUpdateClanSettings = vi.mocked(updateClanSettings);
 const mockedFetchEvents = vi.mocked(fetchEvents);
+const mockedFetchSorteosPublicados = vi.mocked(fetchSorteosPublicados);
 
 const admin: User = {
   id: 'user-admin',
@@ -48,6 +54,10 @@ const admin: User = {
   googleId: 'google-admin',
   rol: 'ADMIN',
   estado: 'APROBADO',
+  onboardingVisto: true,
+  rachaActual: 0,
+  rachaMaxima: 0,
+  ultimaFechaRacha: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -59,6 +69,10 @@ const jugador: User = {
   googleId: 'google-jugador',
   rol: 'JUGADOR',
   estado: 'APROBADO',
+  onboardingVisto: true,
+  rachaActual: 0,
+  rachaMaxima: 0,
+  ultimaFechaRacha: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -78,12 +92,18 @@ function renderPage() {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <HomePage />
+      <MemoryRouter>
+        <HomePage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
 describe('HomePage', () => {
+  beforeEach(() => {
+    mockedFetchSorteosPublicados.mockResolvedValue([]);
+  });
+
   it('un jugador ve los anuncios y las redes sociales configuradas, sin controles de edición', async () => {
     mockedFetchCurrentUser.mockResolvedValue(jugador);
     mockedFetchAnnouncements.mockResolvedValue([
@@ -91,6 +111,7 @@ describe('HomePage', () => {
         id: 'ann-1',
         titulo: 'Guerra de clanes',
         contenido: 'Este fin de semana',
+        linkUrl: null,
         autorId: 'user-admin',
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z',
@@ -157,6 +178,7 @@ describe('HomePage', () => {
       id: 'ann-2',
       titulo: 'Nuevo evento',
       contenido: 'Detalles del evento',
+      linkUrl: null,
       autorId: 'user-admin',
       createdAt: '2026-01-02T00:00:00.000Z',
       updatedAt: '2026-01-02T00:00:00.000Z',
@@ -231,5 +253,78 @@ describe('HomePage', () => {
     expect(await screen.findByText('Próximo evento')).toBeInTheDocument();
     expect(screen.getByText('Guerra de clanes')).toBeInTheDocument();
     expect(screen.getByText('Comienza en')).toBeInTheDocument();
+  });
+
+  it('muestra un sorteo publicado con su cuenta regresiva', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(jugador);
+    mockedFetchAnnouncements.mockResolvedValue([]);
+    mockedFetchClanSettings.mockResolvedValue(emptySettings);
+    mockedFetchEvents.mockResolvedValue([]);
+    mockedFetchSorteosPublicados.mockResolvedValue([
+      {
+        id: 'sorteo-1',
+        titulo: 'Sorteo de temporada',
+        descripcion: 'Reglas del sorteo',
+        imagenUrl: null,
+        tipo: 'AZAR',
+        estado: 'PUBLICADO',
+        fechaInicio: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        incluirTodosLosBarcos: true,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        premios: [],
+        participantes: [],
+        reglasTicket: [],
+        criteriosRanking: [],
+        ganadores: [],
+      },
+    ]);
+
+    renderPage();
+
+    expect(await screen.findByText('Sorteos')).toBeInTheDocument();
+    expect(screen.getByText('Sorteo de temporada')).toBeInTheDocument();
+    expect(screen.getByText('Reglas del sorteo')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Sorteo de temporada/ })).toHaveAttribute(
+      'href',
+      '/sorteos/sorteo-1',
+    );
+  });
+
+  it('no muestra la sección de sorteos si no hay ninguno publicado', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(jugador);
+    mockedFetchAnnouncements.mockResolvedValue([]);
+    mockedFetchClanSettings.mockResolvedValue(emptySettings);
+    mockedFetchEvents.mockResolvedValue([]);
+
+    renderPage();
+
+    await screen.findByText('Redes sociales del clan');
+    expect(screen.queryByText('Sorteos')).not.toBeInTheDocument();
+  });
+
+  it('un anuncio con link (ej. de un sorteo publicado) muestra "Ver más"', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(jugador);
+    mockedFetchAnnouncements.mockResolvedValue([
+      {
+        id: 'ann-1',
+        titulo: 'Nuevo sorteo: Sorteo de temporada',
+        contenido: 'Se publicó el sorteo "Sorteo de temporada".',
+        linkUrl: '/sorteos/sorteo-1',
+        autorId: 'user-admin',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+    mockedFetchClanSettings.mockResolvedValue(emptySettings);
+    mockedFetchEvents.mockResolvedValue([]);
+
+    renderPage();
+
+    expect(await screen.findByText('Nuevo sorteo: Sorteo de temporada')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver más' })).toHaveAttribute(
+      'href',
+      '/sorteos/sorteo-1',
+    );
   });
 });

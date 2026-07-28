@@ -62,6 +62,14 @@ describe('MyPendingDonations', () => {
     ).toBeInTheDocument();
   });
 
+  it('muestra el monto con separador de miles', async () => {
+    mockedFetchMyDonations.mockResolvedValue([donacion({ monto: '150000' })]);
+
+    renderComponent();
+
+    expect(await screen.findByText('150.000')).toBeInTheDocument();
+  });
+
   it('no muestra una donación PENDIENTE que ya tiene evidencia cargada (eso vive en el historial)', async () => {
     mockedFetchMyDonations.mockResolvedValue([
       donacion({

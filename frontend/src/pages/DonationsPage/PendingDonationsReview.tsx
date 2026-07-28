@@ -6,6 +6,7 @@ import {
   rejectDonation,
 } from '../../features/donations/api';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
+import { formatMonto } from '../../lib/formatMonto';
 import styles from './DonationsPage.module.scss';
 
 export function PendingDonationsReview() {
@@ -66,7 +67,7 @@ export function PendingDonationsReview() {
               <div className={styles.reviewInfo}>
                 <p className={styles.reviewPlayer}>{donation.barco}</p>
                 <p>
-                  {donation.monto} {donation.moneda}
+                  {formatMonto(donation.monto)} {donation.moneda}
                 </p>
                 <p className={styles.reviewMotivo}>{donation.motivo}</p>
                 <p className={styles.reviewFecha}>

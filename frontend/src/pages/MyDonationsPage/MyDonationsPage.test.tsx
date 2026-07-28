@@ -25,6 +25,10 @@ const jugador: User = {
   googleId: 'google-jugador',
   rol: 'JUGADOR',
   estado: 'APROBADO',
+  onboardingVisto: true,
+  rachaActual: 0,
+  rachaMaxima: 0,
+  ultimaFechaRacha: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -72,6 +76,29 @@ describe('MyDonationsPage', () => {
     expect(await screen.findByText('Obligatoria de temporada')).toBeInTheDocument();
     expect(screen.getByText('Ya pagada')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ver evidencia' })).toBeInTheDocument();
+  });
+
+  it('muestra el monto con separador de miles', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(jugador);
+    const aprobada: MyDonationRow = {
+      id: 'don-1',
+      barco: 'chilenita',
+      idCuenta: '3027',
+      monto: '150000',
+      moneda: 'ORO',
+      fecha: '2026-01-01T00:00:00.000Z',
+      motivo: 'Donación de temporada',
+      tipo: 'OPCIONAL',
+      estado: 'APROBADA',
+      evidenciaUrl: null,
+      comentarioAdmin: null,
+      motivoRechazo: null,
+    };
+    mockedFetchMyDonations.mockResolvedValue([aprobada]);
+
+    renderPage();
+
+    expect(await screen.findByText('150.000')).toBeInTheDocument();
   });
 
   it('una donación PENDIENTE sin evidencia no aparece en ninguna sección del historial', async () => {

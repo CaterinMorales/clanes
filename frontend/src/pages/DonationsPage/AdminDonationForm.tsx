@@ -1,4 +1,4 @@
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -6,6 +6,7 @@ import { fetchPlayers } from '../../features/players/api';
 import { createDonation } from '../../features/donations/api';
 import { ApiError } from '../../lib/api';
 import { Alert } from '../../components/Alert/Alert';
+import { MontoInput } from '../../components/MontoInput/MontoInput';
 import styles from './DonationsPage.module.scss';
 
 const donationSchema = z.object({
@@ -27,6 +28,7 @@ export function AdminDonationForm() {
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors },
@@ -78,11 +80,16 @@ export function AdminDonationForm() {
         <div className={styles.row}>
           <div className={styles.field}>
             <label htmlFor="monto">Monto</label>
-            <input
-              id="monto"
-              type="number"
-              step="0.01"
-              {...register('monto', { valueAsNumber: true })}
+            <Controller
+              control={control}
+              name="monto"
+              render={({ field }) => (
+                <MontoInput
+                  id="monto"
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              )}
             />
             {errors.monto && (
               <span className={styles.error}>{errors.monto.message}</span>

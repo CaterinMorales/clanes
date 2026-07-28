@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "User" ADD COLUMN     "rachaActual" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN     "rachaMaxima" INTEGER NOT NULL DEFAULT 0,
+ADD COLUMN     "ultimaFechaRacha" TIMESTAMP(3);

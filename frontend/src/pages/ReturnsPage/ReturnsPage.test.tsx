@@ -27,6 +27,10 @@ const admin: User = {
   googleId: 'google-admin',
   rol: 'ADMIN',
   estado: 'APROBADO',
+  onboardingVisto: true,
+  rachaActual: 0,
+  rachaMaxima: 0,
+  ultimaFechaRacha: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -38,6 +42,10 @@ const jugador: User = {
   googleId: 'google-jugador',
   rol: 'JUGADOR',
   estado: 'APROBADO',
+  onboardingVisto: true,
+  rachaActual: 0,
+  rachaMaxima: 0,
+  ultimaFechaRacha: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -46,7 +54,7 @@ const fila: ReturnSummaryRow = {
   shipId: 'ship-1',
   userId: 'user-1',
   barco: 'El Halcón',
-  donadoOro: '93',
+  donadoOro: '150000',
   donadoPerlas: '33',
   retornadoOro: '41',
   retornadoPerlas: '7',
@@ -77,7 +85,7 @@ describe('ReturnsPage', () => {
     renderPage();
 
     expect(await screen.findByText('El Halcón')).toBeInTheDocument();
-    expect(screen.getByText('93')).toBeInTheDocument();
+    expect(screen.getByText('150.000')).toBeInTheDocument();
     expect(screen.getByText('33')).toBeInTheDocument();
     expect(screen.getByText('41')).toBeInTheDocument();
     expect(screen.getByText('7')).toBeInTheDocument();

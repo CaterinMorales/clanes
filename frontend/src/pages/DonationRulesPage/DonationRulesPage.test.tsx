@@ -71,6 +71,10 @@ const admin: User = {
   googleId: 'google-admin',
   rol: 'ADMIN',
   estado: 'APROBADO',
+  onboardingVisto: true,
+  rachaActual: 0,
+  rachaMaxima: 0,
+  ultimaFechaRacha: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -96,7 +100,7 @@ describe('DonationRulesPage', () => {
     mockedFetchPlayers.mockResolvedValue([barco]);
     const regla: DonationRuleSummary = {
       id: 'rule-1',
-      monto: '100',
+      monto: '150000',
       moneda: 'ORO',
       motivo: 'Aporte obligatorio',
       condicion: 'MAYOR_IGUAL',
@@ -114,7 +118,7 @@ describe('DonationRulesPage', () => {
 
     expect(await screen.findByText('Aporte obligatorio')).toBeInTheDocument();
     expect(screen.getByText('Mayor o igual a 20')).toBeInTheDocument();
-    expect(screen.getByText('100 ORO')).toBeInTheDocument();
+    expect(screen.getByText('150.000 ORO')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
     expect(screen.getByText('1')).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();

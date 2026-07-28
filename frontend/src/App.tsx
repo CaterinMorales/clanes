@@ -13,6 +13,9 @@ import { EnemiesPage } from './pages/EnemiesPage/EnemiesPage';
 import { HomePage } from './pages/HomePage/HomePage';
 import { ReturnsPage } from './pages/ReturnsPage/ReturnsPage';
 import { PermissionsPage } from './pages/PermissionsPage/PermissionsPage';
+import { RafflesPage } from './pages/RafflesPage/RafflesPage';
+import { RaffleDetailPage } from './pages/RaffleDetailPage/RaffleDetailPage';
+import { RaffleDrawPage } from './pages/RaffleDrawPage/RaffleDrawPage';
 import { RequireAuth } from './components/RequireAuth/RequireAuth';
 import { AppLayout } from './components/AppLayout/AppLayout';
 
@@ -137,6 +140,36 @@ function App() {
           <RequireAuth>
             <AppLayout>
               <PermissionsPage />
+            </AppLayout>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/sorteos"
+        element={
+          <RequireAuth>
+            <AppLayout>
+              <RafflesPage />
+            </AppLayout>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/sorteos/:id"
+        element={
+          <RequireAuth>
+            <AppLayout>
+              <RaffleDetailPage />
+            </AppLayout>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/sorteos/:id/sortear"
+        element={
+          <RequireAuth>
+            <AppLayout>
+              <RaffleDrawPage />
             </AppLayout>
           </RequireAuth>
         }

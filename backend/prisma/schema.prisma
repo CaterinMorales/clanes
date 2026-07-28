@@ -49,38 +49,74 @@ enum Moneda {
   PERLAS
 }
 
+enum SorteoTipo {
+  AZAR
+  TICKETS
+  RANKING
+}
+
+enum SorteoEstado {
+  BORRADOR
+  PUBLICADO
+  EN_CURSO
+  FINALIZADO
+}
+
+enum TicketCriterio {
+  DONACION_ORO
+  DONACION_PERLAS
+  ASISTENCIA_GUERRA
+}
+
+enum RankingCriterio {
+  CANTIDAD_DONACIONES_ORO
+  CANTIDAD_DONACIONES_PERLAS
+  CANTIDAD_GUERRAS
+}
+
+enum GanadorEstado {
+  VALIDO
+  ANULADO
+}
+
 model User {
-  id            String         @id @default(cuid())
-  email         String         @unique
-  nombre        String
-  googleId      String         @unique
-  rol           Role           @default(JUGADOR)
-  estado        UserStatus     @default(PENDIENTE)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  ships         Ship[]
-  notifications Notification[]
-  announcements Announcement[]
+  id               String         @id @default(cuid())
+  email            String         @unique
+  nombre           String
+  googleId         String         @unique
+  rol              Role           @default(JUGADOR)
+  estado           UserStatus     @default(PENDIENTE)
+  onboardingVisto  Boolean        @default(false)
+  rachaActual      Int            @default(0)
+  rachaMaxima      Int            @default(0)
+  ultimaFechaRacha DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  ships            Ship[]
+  notifications    Notification[]
+  announcements    Announcement[]
 }
 
 model Ship {
-  id                  String             @id @default(cuid())
+  id                  String               @id @default(cuid())
   userId              String
-  user                User               @relation(fields: [userId], references: [id])
-  idCuenta            String             @unique
+  user                User                 @relation(fields: [userId], references: [id])
+  idCuenta            String               @unique
   nombre              String
-  nivelMapa           Int                @default(0)
-  fullCanones         Boolean            @default(false)
-  fullMastiles        Boolean            @default(false)
-  fullCubiertasOro    Boolean            @default(false)
-  fullCubiertasPerlas Boolean            @default(false)
-  createdAt           DateTime           @default(now())
-  updatedAt           DateTime           @updatedAt
+  nivelMapa           Int                  @default(0)
+  fullCanones         Boolean              @default(false)
+  fullMastiles        Boolean              @default(false)
+  fullCubiertasOro    Boolean              @default(false)
+  fullCubiertasPerlas Boolean              @default(false)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
   designWinners       DesignWinner[]
   designQueueEntries  DesignQueueEntry[]
   designWinClaims     DesignWinClaim[]
   donations           Donation[]
   retornos            Retorno[]
+  sorteoParticipantes SorteoParticipante[]
+  sorteoGanadores     SorteoGanador[]
 }
 
 model Donation {
@@ -205,6 +241,7 @@ model Announcement {
   id        String   @id @default(cuid())
   titulo    String
   contenido String
+  linkUrl   String?
   autorId   String
   autor     User     @relation(fields: [autorId], references: [id])
   createdAt DateTime @default(now())
@@ -227,6 +264,7 @@ enum NotificationType {
   DONACION_RECHAZADA
   OBLIGACION_GENERADA
   DISENO_DISPONIBLE
+  SORTEO_PUBLICADO
 }
 
 model Notification {
@@ -257,4 +295,83 @@ model RolePermission {
   createdAt    DateTime   @default(now())
 
   @@unique([role, permissionId])
+}
+
+model Sorteo {
+  id                    String                  @id @default(cuid())
+  titulo                String
+  descripcion           String
+  imagenUrl             String?
+  tipo                  SorteoTipo
+  estado                SorteoEstado            @default(BORRADOR)
+  fechaInicio           DateTime
+  incluirTodosLosBarcos Boolean                 @default(false)
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  participantes         SorteoParticipante[]
+  premios               SorteoPremio[]
+  reglasTicket          SorteoReglaTicket[]
+  criteriosRanking      SorteoCriterioRanking[]
+  ganadores             SorteoGanador[]
+}
+
+model SorteoParticipante {
+  id        String   @id @default(cuid())
+  sorteoId  String
+  sorteo    Sorteo   @relation(fields: [sorteoId], references: [id])
+  shipId    String
+  ship      Ship     @relation(fields: [shipId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([sorteoId, shipId])
+}
+
+model SorteoPremio {
+  id          String          @id @default(cuid())
+  sorteoId    String
+  sorteo      Sorteo          @relation(fields: [sorteoId], references: [id])
+  nombre      String
+  descripcion String?
+  imagenUrl   String?
+  orden       Int
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  ganadores   SorteoGanador[]
+}
+
+model SorteoReglaTicket {
+  id             String         @id @default(cuid())
+  sorteoId       String
+  sorteo         Sorteo         @relation(fields: [sorteoId], references: [id])
+  criterio       TicketCriterio
+  montoPorTicket Decimal        @db.Decimal(12, 2)
+  fechaDesde     DateTime
+  fechaHasta     DateTime
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+}
+
+model SorteoCriterioRanking {
+  id         String          @id @default(cuid())
+  sorteoId   String
+  sorteo     Sorteo          @relation(fields: [sorteoId], references: [id])
+  criterio   RankingCriterio
+  fechaDesde DateTime
+  fechaHasta DateTime
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+}
+
+model SorteoGanador {
+  id        String        @id @default(cuid())
+  sorteoId  String
+  sorteo    Sorteo        @relation(fields: [sorteoId], references: [id])
+  premioId  String
+  premio    SorteoPremio  @relation(fields: [premioId], references: [id])
+  shipId    String
+  ship      Ship          @relation(fields: [shipId], references: [id])
+  fecha     DateTime      @default(now())
+  estado    GanadorEstado @default(VALIDO)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
 }

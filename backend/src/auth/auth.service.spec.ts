@@ -5,13 +5,16 @@ import { PrismaService } from '../prisma/prisma.service';
 
 describe('AuthService', () => {
   let service: AuthService;
-  let prisma: { user: { findUnique: jest.Mock; create: jest.Mock } };
+  let prisma: {
+    user: { findUnique: jest.Mock; create: jest.Mock; update: jest.Mock };
+  };
 
   beforeEach(async () => {
     prisma = {
       user: {
         findUnique: jest.fn(),
         create: jest.fn(),
+        update: jest.fn(),
       },
     };
 
@@ -81,6 +84,10 @@ describe('AuthService', () => {
         googleId: 'google-123',
         rol: 'JUGADOR' as const,
         estado: 'PENDIENTE' as const,
+        onboardingVisto: false,
+        rachaActual: 0,
+        rachaMaxima: 0,
+        ultimaFechaRacha: null,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
@@ -88,6 +95,80 @@ describe('AuthService', () => {
       const result = service.login(user);
 
       expect(result).toEqual({ accessToken: 'signed-jwt' });
+    });
+  });
+
+  describe('actualizarRacha', () => {
+    function buildUser(overrides: {
+      estado?: string;
+      rachaActual?: number;
+      rachaMaxima?: number;
+      ultimaFechaRacha?: Date | null;
+    }) {
+      return {
+        id: 'user-1',
+        email: 'jugador@example.com',
+        nombre: 'Jugador de prueba',
+        googleId: 'google-123',
+        rol: 'JUGADOR' as const,
+        estado: 'APROBADO' as const,
+        onboardingVisto: true,
+        rachaActual: 0,
+        rachaMaxima: 0,
+        ultimaFechaRacha: null,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+        ...overrides,
+      };
+    }
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('un jugador APROBADO en su primer ingreso arranca la racha en 1', async () => {
+      const user = buildUser({ ultimaFechaRacha: null });
+      jest.useFakeTimers().setSystemTime(new Date('2026-07-10T15:00:00.000Z'));
+      prisma.user.update.mockResolvedValue({
+        ...user,
+        rachaActual: 1,
+        rachaMaxima: 1,
+      });
+
+      const result = await service.actualizarRacha(user);
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: {
+          rachaActual: 1,
+          rachaMaxima: 1,
+          ultimaFechaRacha: new Date('2026-07-10T15:00:00.000Z'),
+        },
+      });
+      expect(result.rachaActual).toBe(1);
+    });
+
+    it('un día repetido no llama a update', async () => {
+      const user = buildUser({
+        rachaActual: 3,
+        rachaMaxima: 3,
+        ultimaFechaRacha: new Date('2026-07-10T13:00:00.000Z'),
+      });
+      jest.useFakeTimers().setSystemTime(new Date('2026-07-10T14:00:00.000Z'));
+
+      const result = await service.actualizarRacha(user);
+
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(result).toBe(user);
+    });
+
+    it('un jugador no APROBADO no cuenta actividad', async () => {
+      const user = buildUser({ estado: 'PENDIENTE', ultimaFechaRacha: null });
+
+      const result = await service.actualizarRacha(user);
+
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(result).toBe(user);
     });
   });
 });

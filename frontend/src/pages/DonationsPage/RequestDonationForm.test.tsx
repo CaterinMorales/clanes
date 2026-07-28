@@ -101,7 +101,7 @@ describe('RequestDonationForm', () => {
     await user.type(screen.getByLabelText('Motivo'), 'Aporte');
     const file = new File(['contenido'], 'evidencia.jpg', { type: 'image/jpeg' });
     await user.upload(screen.getByLabelText('Evidencia (imagen)'), file);
-    await user.click(screen.getByRole('button', { name: 'Solicitar donación' }));
+    await user.click(screen.getByRole('button', { name: 'Notificar nueva donación' }));
 
     await waitFor(() => {
       expect(mockedCreateDonationRequest).toHaveBeenCalled();
@@ -139,7 +139,7 @@ describe('RequestDonationForm', () => {
     await user.type(screen.getByLabelText('Motivo'), 'Aporte');
     const file = new File(['contenido'], 'evidencia.jpg', { type: 'image/jpeg' });
     await user.upload(screen.getByLabelText('Evidencia (imagen)'), file);
-    await user.click(screen.getByRole('button', { name: 'Solicitar donación' }));
+    await user.click(screen.getByRole('button', { name: 'Notificar nueva donación' }));
 
     await waitFor(() => {
       expect(mockedCreateDonationRequest).toHaveBeenCalled();
