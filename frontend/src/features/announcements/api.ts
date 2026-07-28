@@ -4,6 +4,7 @@ export interface Announcement {
   id: string;
   titulo: string;
   contenido: string;
+  linkUrl: string | null;
   autorId: string;
   createdAt: string;
   updatedAt: string;

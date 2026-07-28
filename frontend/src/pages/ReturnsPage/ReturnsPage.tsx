@@ -8,16 +8,28 @@ import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
 import { isAdminOrAbove } from '../../lib/roles';
+import { formatMonto } from '../../lib/formatMonto';
 import styles from './ReturnsPage.module.scss';
+
+function montoColumn(
+  accessorKey: keyof ReturnSummaryRow,
+  header: string,
+): ColumnDef<ReturnSummaryRow, unknown> {
+  return {
+    accessorKey,
+    header,
+    cell: ({ getValue }) => formatMonto(getValue<number | string>()),
+  };
+}
 
 const columns: ColumnDef<ReturnSummaryRow, unknown>[] = [
   { accessorKey: 'barco', header: 'Barco' },
-  { accessorKey: 'donadoOro', header: 'Donado (oro)' },
-  { accessorKey: 'donadoPerlas', header: 'Donado (perlas)' },
-  { accessorKey: 'retornadoOro', header: 'Retornado (oro)' },
-  { accessorKey: 'retornadoPerlas', header: 'Retornado (perlas)' },
-  { accessorKey: 'restanteOro', header: 'Restante (oro)' },
-  { accessorKey: 'restantePerlas', header: 'Restante (perlas)' },
+  montoColumn('donadoOro', 'Donado (oro)'),
+  montoColumn('donadoPerlas', 'Donado (perlas)'),
+  montoColumn('retornadoOro', 'Retornado (oro)'),
+  montoColumn('retornadoPerlas', 'Retornado (perlas)'),
+  montoColumn('restanteOro', 'Restante (oro)'),
+  montoColumn('restantePerlas', 'Restante (perlas)'),
   {
     id: 'nuevoRetorno',
     header: 'Nuevo retorno',

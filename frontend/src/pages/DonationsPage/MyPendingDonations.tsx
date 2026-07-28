@@ -8,6 +8,7 @@ import type { MyDonationRow } from '../../types/donation';
 import { DataTable } from '../../components/DataTable/DataTable';
 import { Alert } from '../../components/Alert/Alert';
 import { ApiError } from '../../lib/api';
+import { formatMonto } from '../../lib/formatMonto';
 import styles from './DonationsPage.module.scss';
 
 export function MyPendingDonations() {
@@ -36,7 +37,11 @@ export function MyPendingDonations() {
       header: 'Barco',
       cell: ({ row }) => `${row.original.barco} (${row.original.idCuenta})`,
     },
-    { accessorKey: 'monto', header: 'Monto' },
+    {
+      accessorKey: 'monto',
+      header: 'Monto',
+      cell: ({ getValue }) => formatMonto(getValue<number | string>()),
+    },
     { accessorKey: 'moneda', header: 'Moneda' },
     {
       accessorKey: 'fecha',

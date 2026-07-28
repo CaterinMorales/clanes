@@ -9,6 +9,7 @@ export interface CreateAnnouncementInput {
   titulo: string;
   contenido: string;
   autorId: string;
+  linkUrl?: string;
 }
 
 export interface UpdateAnnouncementInput {
@@ -34,6 +35,7 @@ export class AnnouncementsService {
         titulo: input.titulo.trim(),
         contenido: input.contenido.trim(),
         autorId: input.autorId,
+        linkUrl: input.linkUrl,
       },
     });
   }

@@ -4,6 +4,7 @@ import { createReturn } from '../../features/returns/api';
 import type { Moneda } from '../../types/donation';
 import { ApiError } from '../../lib/api';
 import { Alert } from '../../components/Alert/Alert';
+import { MontoInput } from '../../components/MontoInput/MontoInput';
 import styles from './ReturnsPage.module.scss';
 
 interface ReturnRowFormProps {
@@ -13,14 +14,14 @@ interface ReturnRowFormProps {
 
 export function ReturnRowForm({ shipId, barco }: ReturnRowFormProps) {
   const queryClient = useQueryClient();
-  const [monto, setMonto] = useState('');
+  const [monto, setMonto] = useState(NaN);
   const [moneda, setMoneda] = useState<Moneda>('ORO');
 
   const mutation = useMutation({
     mutationFn: createReturn,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['returns-summary'] });
-      setMonto('');
+      setMonto(NaN);
     },
   });
 
@@ -29,20 +30,16 @@ export function ReturnRowForm({ shipId, barco }: ReturnRowFormProps) {
       className={styles.rowForm}
       onSubmit={(event) => {
         event.preventDefault();
-        const montoNumero = Number(monto);
-        if (montoNumero > 0) {
-          mutation.mutate({ shipId, monto: montoNumero, moneda });
+        if (monto > 0) {
+          mutation.mutate({ shipId, monto, moneda });
         }
       }}
     >
-      <input
-        type="number"
-        step="0.01"
-        min="0"
+      <MontoInput
         placeholder="Monto"
         aria-label={`Monto a retornar a ${barco}`}
         value={monto}
-        onChange={(event) => setMonto(event.target.value)}
+        onChange={setMonto}
         className={styles.rowInput}
       />
       <select

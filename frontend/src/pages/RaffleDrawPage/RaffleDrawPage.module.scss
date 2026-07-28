@@ -1,0 +1,102 @@
+@use '../../styles/mixins';
+
+.wrapper {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+
+  @include mixins.tablet-up {
+    padding: 2.5rem 1.5rem 3rem;
+  }
+}
+
+.header {
+  margin-bottom: 1rem;
+
+  h1 {
+    font-size: 1.4rem;
+    margin: 0;
+  }
+}
+
+.message {
+  color: var(--color-text-muted);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+
+  h2 {
+    font-size: 1.05rem;
+    margin: 0;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-width: 220px;
+
+  label {
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+  }
+
+  input {
+    padding: 0.5rem 0.6rem;
+    border-radius: 6px;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+}
+
+.premiosList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.premioItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+  flex-wrap: wrap;
+}
+
+.celebration {
+  padding: 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--color-accent);
+  background: var(--color-surface);
+  text-align: center;
+  margin-bottom: 1.5rem;
+  animation: celebrate 0.4s ease-out;
+}
+
+.celebrationTitle {
+  font-size: 1.2rem;
+  margin: 0 0 0.4rem;
+}
+
+@keyframes celebrate {
+  from {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}

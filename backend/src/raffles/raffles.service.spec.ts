@@ -1102,5 +1102,37 @@ describe('RafflesService', () => {
       expect(notificationsService.createMany).not.toHaveBeenCalled();
       expect(announcementsService.create).toHaveBeenCalled();
     });
+
+    it('el anuncio automático incluye un link a la pantalla de participantes del sorteo', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        titulo: 'Sorteo de prueba',
+        tipo: 'AZAR',
+        estado: 'BORRADOR',
+        incluirTodosLosBarcos: true,
+      });
+      prisma.user.findMany.mockResolvedValueOnce([{ id: 'user-1' }]);
+
+      await service.publicar('sorteo-1', 'admin-1');
+
+      expect(announcementsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ linkUrl: '/sorteos/sorteo-1' }),
+      );
+    });
+  });
+
+  describe('findPublicados', () => {
+    it('solo pide sorteos PUBLICADO/EN_CURSO, ordenados por fecha de inicio', async () => {
+      prisma.sorteo.findMany.mockResolvedValueOnce([]);
+
+      await service.findPublicados();
+
+      expect(prisma.sorteo.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { estado: { in: ['PUBLICADO', 'EN_CURSO'] } },
+          orderBy: { fechaInicio: 'asc' },
+        }),
+      );
+    });
   });
 });

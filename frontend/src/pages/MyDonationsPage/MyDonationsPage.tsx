@@ -6,6 +6,7 @@ import { DataTable } from '../../components/DataTable/DataTable';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
+import { formatMonto } from '../../lib/formatMonto';
 import styles from './MyDonationsPage.module.scss';
 
 const baseColumns: ColumnDef<MyDonationRow, unknown>[] = [
@@ -15,7 +16,11 @@ const baseColumns: ColumnDef<MyDonationRow, unknown>[] = [
     cell: ({ row }) =>
       `${row.original.barco} (${row.original.idCuenta})`,
   },
-  { accessorKey: 'monto', header: 'Monto' },
+  {
+    accessorKey: 'monto',
+    header: 'Monto',
+    cell: ({ getValue }) => formatMonto(getValue<number | string>()),
+  },
   { accessorKey: 'moneda', header: 'Moneda' },
   {
     accessorKey: 'fecha',

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createAnnouncement,
@@ -12,8 +13,10 @@ import {
 } from '../../features/clanSettings/api';
 import type { UpdateClanSettingsInput } from '../../features/clanSettings/api';
 import { fetchEvents } from '../../features/events/api';
+import { fetchSorteosPublicados } from '../../features/raffles/api';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
 import { EventCountdown } from '../../components/EventCountdown/EventCountdown';
+import { RaffleCountdown } from '../../components/RaffleCountdown/RaffleCountdown';
 import { Alert } from '../../components/Alert/Alert';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
@@ -55,6 +58,12 @@ export function HomePage() {
   const eventsQuery = useQuery({
     queryKey: ['events'],
     queryFn: () => fetchEvents(),
+    retry: false,
+  });
+
+  const sorteosQuery = useQuery({
+    queryKey: ['sorteos-publicados'],
+    queryFn: fetchSorteosPublicados,
     retry: false,
   });
 
@@ -138,6 +147,13 @@ export function HomePage() {
         <section className={styles.section}>
           <h2>Próximo evento</h2>
           <EventCountdown events={eventsQuery.data} />
+        </section>
+      )}
+
+      {sorteosQuery.data && sorteosQuery.data.length > 0 && (
+        <section className={styles.section}>
+          <h2>Sorteos</h2>
+          <RaffleCountdown sorteos={sorteosQuery.data} />
         </section>
       )}
 
@@ -320,6 +336,9 @@ export function HomePage() {
                 <>
                   <h3>{announcement.titulo}</h3>
                   <p>{announcement.contenido}</p>
+                  {announcement.linkUrl && (
+                    <Link to={announcement.linkUrl}>Ver más</Link>
+                  )}
                 </>
               )}
             </li>

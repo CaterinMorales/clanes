@@ -49,6 +49,10 @@ const SORTEO_INCLUDE = {
   participantes: true,
   reglasTicket: true,
   criteriosRanking: true,
+  ganadores: {
+    where: { estado: 'VALIDO' as const },
+    include: { ship: true },
+  },
 };
 
 @Injectable()
@@ -121,6 +125,19 @@ export class RafflesService {
   }
 
   /**
+   * Sorteos visibles para cualquier jugador aprobado (a diferencia de
+   * `findAll`, admin-only, que también lista los `BORRADOR`) — usado en
+   * Inicio para mostrar la cuenta regresiva de los sorteos en curso.
+   */
+  async findPublicados() {
+    return this.prisma.sorteo.findMany({
+      where: { estado: { in: ['PUBLICADO', 'EN_CURSO'] } },
+      orderBy: { fechaInicio: 'asc' },
+      include: SORTEO_INCLUDE,
+    });
+  }
+
+  /**
    * Pasa un sorteo de BORRADOR a PUBLICADO: notifica a los jugadores
    * habilitados a participar según el tipo, y publica un anuncio automático.
    */
@@ -159,6 +176,7 @@ export class RafflesService {
       titulo: `Nuevo sorteo: ${sorteo.titulo}`,
       contenido: `Se publicó el sorteo "${sorteo.titulo}". Consultá el listado de participantes y los premios en la sección de Sorteos.`,
       autorId,
+      linkUrl: `/sorteos/${sorteoId}`,
     });
 
     return this.findOne(sorteoId);

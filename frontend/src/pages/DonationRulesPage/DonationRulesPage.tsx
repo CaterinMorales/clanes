@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,10 +15,12 @@ import type { PlayerRow } from '../../types/player';
 import { DataTable } from '../../components/DataTable/DataTable';
 import { Alert } from '../../components/Alert/Alert';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
+import { MontoInput } from '../../components/MontoInput/MontoInput';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
 import { isAdminOrAbove } from '../../lib/roles';
+import { formatMonto } from '../../lib/formatMonto';
 import styles from './DonationRulesPage.module.scss';
 
 const CONDICION_LABELS: Record<string, string> = {
@@ -118,6 +120,7 @@ export function DonationRulesPage() {
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     formState: { errors },
@@ -169,7 +172,8 @@ export function DonationRulesPage() {
     {
       id: 'montoMoneda',
       header: 'Monto',
-      cell: ({ row }) => `${row.original.monto} ${row.original.moneda}`,
+      cell: ({ row }) =>
+        `${formatMonto(row.original.monto)} ${row.original.moneda}`,
     },
     { accessorKey: 'donacionesGeneradas', header: 'Generadas' },
     { accessorKey: 'donacionesAprobadas', header: 'Aprobadas' },
@@ -215,11 +219,16 @@ export function DonationRulesPage() {
         <div className={styles.row}>
           <div className={styles.field}>
             <label htmlFor="monto">Monto</label>
-            <input
-              id="monto"
-              type="number"
-              step="0.01"
-              {...register('monto', { valueAsNumber: true })}
+            <Controller
+              control={control}
+              name="monto"
+              render={({ field }) => (
+                <MontoInput
+                  id="monto"
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              )}
             />
             {errors.monto && (
               <span className={styles.error}>{errors.monto.message}</span>

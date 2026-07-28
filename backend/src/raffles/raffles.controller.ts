@@ -23,7 +23,14 @@ export class RafflesController {
     return this.rafflesService.findAll();
   }
 
+  @Get('publicados')
+  @Roles(Role.JUGADOR, Role.ADMIN)
+  findPublicados() {
+    return this.rafflesService.findPublicados();
+  }
+
   @Get(':id')
+  @Roles(Role.JUGADOR, Role.ADMIN)
   findOne(@Param('id') id: string) {
     return this.rafflesService.findOne(id);
   }

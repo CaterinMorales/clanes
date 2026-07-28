@@ -237,6 +237,7 @@ model Announcement {
   id        String   @id @default(cuid())
   titulo    String
   contenido String
+  linkUrl   String?
   autorId   String
   autor     User     @relation(fields: [autorId], references: [id])
   createdAt DateTime @default(now())
