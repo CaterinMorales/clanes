@@ -38,4 +38,14 @@ export class RafflesController {
   update(@Param('id') id: string, @Body() body: UpdateSorteoInput) {
     return this.rafflesService.update(id, body);
   }
+
+  @Post(':id/premios/:premioId/sortear')
+  sortear(@Param('id') id: string, @Param('premioId') premioId: string) {
+    return this.rafflesService.sortear(id, premioId);
+  }
+
+  @Post(':id/premios/:premioId/tirar-al-agua')
+  tirarAlAgua(@Param('id') id: string, @Param('premioId') premioId: string) {
+    return this.rafflesService.tirarAlAgua(id, premioId);
+  }
 }

@@ -141,6 +141,155 @@ export class RafflesService {
     };
   }
 
+  /**
+   * Elige un ganador aleatorio ponderado por "chances" (1 para AZAR, cantidad
+   * de tickets para TICKETS) y marca el sorteo EN_CURSO/FINALIZADO según
+   * queden o no premios sin ganador vigente.
+   */
+  async sortear(sorteoId: string, premioId: string) {
+    const sorteo = await this.prisma.sorteo.findUnique({
+      where: { id: sorteoId },
+      include: { premios: true },
+    });
+    if (!sorteo) {
+      throw new NotFoundException('Sorteo no encontrado.');
+    }
+    if (sorteo.tipo === 'RANKING') {
+      throw new BadRequestException(
+        'Un sorteo por ranking se asigna con el endpoint de ranking, no por sorteo al azar.',
+      );
+    }
+    if (!['PUBLICADO', 'EN_CURSO'].includes(sorteo.estado)) {
+      throw new BadRequestException(
+        'El sorteo debe estar publicado para poder sortear premios.',
+      );
+    }
+    if (sorteo.fechaInicio > new Date()) {
+      throw new BadRequestException(
+        'Todavía no llegó la fecha de inicio del sorteo.',
+      );
+    }
+
+    const premio = sorteo.premios.find((p) => p.id === premioId);
+    if (!premio) {
+      throw new NotFoundException('Premio no encontrado en este sorteo.');
+    }
+
+    const ganadorVigente = await this.prisma.sorteoGanador.findFirst({
+      where: { premioId, estado: 'VALIDO' },
+    });
+    if (ganadorVigente) {
+      throw new BadRequestException(
+        'Este premio ya tiene un ganador vigente. Usá "tirar al agua" para volver a sortearlo.',
+      );
+    }
+
+    const candidatos = await this.getChances(sorteoId);
+    if (candidatos.length === 0) {
+      throw new BadRequestException(
+        'No hay participantes habilitados para sortear este premio.',
+      );
+    }
+
+    const shipIdGanador = this.elegirGanadorPonderado(candidatos);
+
+    return this.prisma.$transaction(async (tx) => {
+      const nuevoGanador = await tx.sorteoGanador.create({
+        data: { sorteoId, premioId, shipId: shipIdGanador, estado: 'VALIDO' },
+      });
+
+      await this.actualizarEstadoSorteo(tx, sorteoId);
+
+      return nuevoGanador;
+    });
+  }
+
+  /**
+   * Anula el ganador vigente de un premio (no borra el historial) y deja el
+   * premio disponible para sortear de nuevo.
+   */
+  async tirarAlAgua(sorteoId: string, premioId: string) {
+    const premio = await this.prisma.sorteoPremio.findUnique({
+      where: { id: premioId },
+    });
+    if (!premio || premio.sorteoId !== sorteoId) {
+      throw new NotFoundException('Premio no encontrado en este sorteo.');
+    }
+
+    const ganadorVigente = await this.prisma.sorteoGanador.findFirst({
+      where: { premioId, sorteoId, estado: 'VALIDO' },
+    });
+    if (!ganadorVigente) {
+      throw new BadRequestException(
+        'Este premio no tiene un ganador vigente para anular.',
+      );
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.sorteoGanador.update({
+        where: { id: ganadorVigente.id },
+        data: { estado: 'ANULADO' },
+      });
+
+      await this.actualizarEstadoSorteo(tx, sorteoId);
+
+      return tx.sorteoGanador.findUnique({ where: { id: ganadorVigente.id } });
+    });
+  }
+
+  private async getChances(sorteoId: string) {
+    const resultado = await this.getParticipantes(sorteoId);
+    if (resultado.tipo === 'AZAR') {
+      return resultado.participantes.map((p) => ({ shipId: p.shipId, chance: 1 }));
+    }
+    if (resultado.tipo === 'TICKETS') {
+      return resultado.participantes.map((p) => ({
+        shipId: p.shipId,
+        chance: p.tickets,
+      }));
+    }
+    return [];
+  }
+
+  private elegirGanadorPonderado(
+    candidatos: { shipId: string; chance: number }[],
+  ): string {
+    const totalChances = candidatos.reduce(
+      (total, candidato) => total + candidato.chance,
+      0,
+    );
+    let punto = Math.random() * totalChances;
+    for (const candidato of candidatos) {
+      punto -= candidato.chance;
+      if (punto < 0) {
+        return candidato.shipId;
+      }
+    }
+    return candidatos[candidatos.length - 1].shipId;
+  }
+
+  private async actualizarEstadoSorteo(
+    tx: Prisma.TransactionClient,
+    sorteoId: string,
+  ) {
+    const [premios, ganadoresValidos] = await Promise.all([
+      tx.sorteoPremio.findMany({ where: { sorteoId } }),
+      tx.sorteoGanador.findMany({ where: { sorteoId, estado: 'VALIDO' } }),
+    ]);
+
+    const premiosConGanador = new Set(
+      ganadoresValidos.map((ganador) => ganador.premioId),
+    );
+    const todosAsignados = premios.every((premio) =>
+      premiosConGanador.has(premio.id),
+    );
+
+    await tx.sorteo.update({
+      where: { id: sorteoId },
+      data: { estado: todosAsignados ? 'FINALIZADO' : 'EN_CURSO' },
+    });
+  }
+
   private async loadSorteoConConfig(id: string) {
     const sorteo = await this.prisma.sorteo.findUnique({
       where: { id },
