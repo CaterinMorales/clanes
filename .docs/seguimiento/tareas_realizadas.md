@@ -1,3 +1,15 @@
+## [2026-07-28] [36.4] Iniciar sorteo por ranking (determinístico)
+
+- **Pedido de la usuaria:** cuarta sub-tarea de la Etapa 36 (Sorteos del clan) — el punto 4 del pedido original ("sorteo por ranking... este puede ser por cantidad de donaciones... en un rango de tiempo establecido"), sin ruleta (decisión de diseño ya cerrada: `RANKING` es determinístico).
+- **`RafflesService#asignarPorRanking(sorteoId, premioId)`:** mismas precondiciones que `sortear` de `[36.3]` (sorteo existente, `estado` `PUBLICADO`/`EN_CURSO`, `fechaInicio` alcanzada, premio del sorteo sin ganador vigente), pero exige tipo `RANKING` (rechaza `AZAR`/`TICKETS`, que usan `sortear`). Toma el listado ordenado de `[36.2]` y asigna el **primer barco del ranking sin ningún registro de historial en el sorteo** (ni `VALIDO` ni `ANULADO`).
+- **Clave de diseño:** excluir por historial completo (no solo ganadores vigentes) es lo que logra que "tirar al agua" avance al siguiente puesto automáticamente en la próxima asignación — sin tocar `tirarAlAgua` en absoluto, reutilizado tal cual de `[36.3]` (genérico para los 3 tipos de sorteo, ya no es específico de AZAR/TICKETS).
+- **Endpoint nuevo:** `POST /sorteos/:id/premios/:premioId/asignar-por-ranking`, admin-only.
+- **Tests nuevos:** `raffles.service.spec.ts` gana 9 casos (46 en total) — validaciones (sorteo inexistente, tipo distinto de RANKING, estado no publicado, fecha futura, premio inexistente/ya con ganador), asignación del primer puesto sin historial previo, exclusión de barcos con cualquier historial (avanza al siguiente puesto), rechazo cuando el ranking se agota.
+- **Verificado en vivo contra la base local real:** insertadas donaciones `APROBADA` reales para 3 barcos (5, 4 y 2 donaciones), creado un sorteo `RANKING` real con 2 premios, `estado` forzado a `PUBLICADO` a mano en la base (sin `[36.5]` todavía). Asignados los 2 premios en el orden correcto del ranking. "Tirado al agua" el primer premio y reasignado: saltó correctamente al barco recién anulado (con historial) y al segundo barco (ocupado por el otro premio), aterrizando en el tercero — confirmando la lógica de avance sin repetir barcos. Datos de prueba borrados al finalizar.
+- **`docker build --no-cache -f Dockerfile .` desde la raíz exitoso.** Suite backend 303/303 (294 + 9 nuevos). `tsc -b --force`/`npm run build` limpios.
+- **No implementado todavía:** `[36.5]` (publicar sorteo — notificaciones y anuncio automático) es el siguiente paso; sin eso, hoy todo sorteo queda en `BORRADOR` y hay que forzar el `estado` a mano en la base para probar `sortear`/`asignar-por-ranking` en vivo. Tampoco hay frontend (`[36.6]`-`[36.9]`).
+- Archivos tocados: `backend/src/raffles/{raffles.service.ts,raffles.controller.ts,raffles.service.spec.ts}`.
+
 ## [2026-07-28] [36.3] Iniciar sorteo por azar/tickets (ruleta ponderada) y "tirar al agua"
 
 - **Pedido de la usuaria:** tercera sub-tarea de la Etapa 36 (Sorteos del clan) — el punto 7 y 10 del pedido original (girar la ruleta y poder "tirar al agua" un resultado). Esta sub-tarea es la lógica de backend; la ruleta animada con sonido es `[36.8]` (frontend), todavía pendiente.

@@ -237,6 +237,85 @@ export class RafflesService {
     });
   }
 
+  /**
+   * Asignación determinística por ranking: cada premio se asigna al barco
+   * mejor ubicado que todavía no tenga un `SorteoGanador` en este sorteo
+   * (VALIDO o ANULADO). Excluir también los anulados es lo que hace que
+   * "tirar al agua" avance al siguiente puesto en vez de repetir el mismo
+   * barco — reutiliza el `tirarAlAgua` genérico de [36.3], sin lógica propia.
+   */
+  async asignarPorRanking(sorteoId: string, premioId: string) {
+    const sorteo = await this.prisma.sorteo.findUnique({
+      where: { id: sorteoId },
+      include: { premios: true },
+    });
+    if (!sorteo) {
+      throw new NotFoundException('Sorteo no encontrado.');
+    }
+    if (sorteo.tipo !== 'RANKING') {
+      throw new BadRequestException(
+        'Este endpoint solo aplica a sorteos por ranking; los sorteos por azar/tickets usan "sortear".',
+      );
+    }
+    if (!['PUBLICADO', 'EN_CURSO'].includes(sorteo.estado)) {
+      throw new BadRequestException(
+        'El sorteo debe estar publicado para poder asignar premios.',
+      );
+    }
+    if (sorteo.fechaInicio > new Date()) {
+      throw new BadRequestException(
+        'Todavía no llegó la fecha de inicio del sorteo.',
+      );
+    }
+
+    const premio = sorteo.premios.find((p) => p.id === premioId);
+    if (!premio) {
+      throw new NotFoundException('Premio no encontrado en este sorteo.');
+    }
+
+    const ganadorVigente = await this.prisma.sorteoGanador.findFirst({
+      where: { premioId, estado: 'VALIDO' },
+    });
+    if (ganadorVigente) {
+      throw new BadRequestException(
+        'Este premio ya tiene un ganador vigente. Usá "tirar al agua" para volver a asignarlo.',
+      );
+    }
+
+    const resultado = await this.getParticipantes(sorteoId);
+    const ranking = resultado.tipo === 'RANKING' ? resultado.participantes : [];
+
+    const historial = await this.prisma.sorteoGanador.findMany({
+      where: { sorteoId },
+      select: { shipId: true },
+    });
+    const shipIdsYaAsignados = new Set(historial.map((h) => h.shipId));
+
+    const candidato = ranking.find(
+      (participante) => !shipIdsYaAsignados.has(participante.shipId),
+    );
+    if (!candidato) {
+      throw new BadRequestException(
+        'No quedan más participantes en el ranking para asignar este premio.',
+      );
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const nuevoGanador = await tx.sorteoGanador.create({
+        data: {
+          sorteoId,
+          premioId,
+          shipId: candidato.shipId,
+          estado: 'VALIDO',
+        },
+      });
+
+      await this.actualizarEstadoSorteo(tx, sorteoId);
+
+      return nuevoGanador;
+    });
+  }
+
   private async getChances(sorteoId: string) {
     const resultado = await this.getParticipantes(sorteoId);
     if (resultado.tipo === 'AZAR') {

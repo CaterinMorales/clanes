@@ -1,9 +1,9 @@
-## Estado: hay tareas pendientes en `plan_de_trabajo.md` — próxima: `[36.4]`
+## Estado: hay tareas pendientes en `plan_de_trabajo.md` — próxima: `[36.5]`
 
-**`[36.1]`-`[36.3]` (modelo de datos, motor de cálculo de tickets/ranking, y sortear/tirar-al-agua para azar/tickets) ya están hechos.** Con eso cerrado, sigue `[36.4]` (iniciar sorteo por ranking, determinístico). Detalle más abajo en "Próxima tarea a ejecutar".
+**`[36.1]`-`[36.4]` (modelo de datos, motor de cálculo, sortear/tirar-al-agua para azar/tickets, y asignar-por-ranking) ya están hechos.** Con eso cerrado, sigue `[36.5]` (publicar sorteo — notificaciones y anuncio automático). Detalle más abajo en "Próxima tarea a ejecutar".
 
-Se agregaron trece etapas nuevas al plan en turnos anteriores de esta sesión. De ellas, la Etapa 43 ya está completa, `[36.1]`-`[36.3]` (primeras tres sub-tareas de la Etapa 36) también, y el resto sigue sin implementar:
-- **Etapa 36 — "Sorteos del clan"** (grande, 9 sub-tareas `[36.1]`-`[36.9]`, **`[36.1]`-`[36.3]` ya hechos**): sorteos por azar/tickets/ranking entre barcos, ruleta animada, transparencia del listado de participantes, integración con notificaciones/anuncios/inicio, "tirar al agua".
+Se agregaron trece etapas nuevas al plan en turnos anteriores de esta sesión. De ellas, la Etapa 43 ya está completa, `[36.1]`-`[36.4]` (primeras cuatro sub-tareas de la Etapa 36) también, y el resto sigue sin implementar:
+- **Etapa 36 — "Sorteos del clan"** (grande, 9 sub-tareas `[36.1]`-`[36.9]`, **`[36.1]`-`[36.4]` ya hechos**): sorteos por azar/tickets/ranking entre barcos, ruleta animada, transparencia del listado de participantes, integración con notificaciones/anuncios/inicio, "tirar al agua".
 - **Etapa 37 — "Contador de solicitudes pendientes en el menú lateral"** (`[37.1]`, chica): círculo con la cantidad de solicitudes de ingreso pendientes al lado de "Solicitudes pendientes", mismo patrón de polling que `NotificationsBell.tsx`.
 - **Etapa 38 — "Agrupar 'Donaciones' y 'Retornos' en un submenú del menú lateral"** (`[38.1]`, chica): submenú desplegable en `Sidebar.tsx`, solo para admin/super admin (un jugador nunca ve "Retornos").
 - **Etapa 39 — "Formatear todos los montos con separador de miles"** (2 sub-tareas `[39.1]`/`[39.2]`): componente `MontoInput` (formatea mientras se escribe) + helper `formatMonto` (visualización), aplicados en los 5 formularios y ~10 visualizaciones de montos del sitio (donaciones, multas, reglas, retornos).
@@ -19,7 +19,7 @@ Se agregaron trece etapas nuevas al plan en turnos anteriores de esta sesión. D
 
 **Notas de alcance heredadas de cuando se agregaron las Etapas 47/48:** la usuaria planea a largo plazo ofrecer el sistema a varios clanes con datos separados (multi-clan); hoy es de un solo clan (sin modelo `Clan`/tenant). Esas dos etapas (y cualquier otra futura) deben diseñarse sin asumir "un solo clan" donde sea barato hacerlo (ej. webhook de Discord como config editable, no variable de entorno fija), pero **no construir aislamiento multi-tenant real todavía** — ver `.docs/desiciones.md`, sección "Negocio".
 
-`[36.1]`-`[36.3]` y `[43.1]` ya están `[x] Hecho` en el plan. Quedan 25 pendientes: `[36.4]`-`[36.9]`, `[37.1]`, `[38.1]`, `[39.1]`, `[39.2]`, `[40.1]`, `[40.2]`, `[41.1]`, `[41.2]`, `[42.1]`, `[42.2]`, `[44.1]`, `[45.1]`, `[45.2]`, `[46.1]`, `[46.2]`, `[47.1]`, `[47.2]`, `[48.1]`, `[48.2]`, `[49.1]` (confirmar con `grep "\[ \] Pendiente" plan_de_trabajo.md` antes de asumir que sigue así).
+`[36.1]`-`[36.4]` y `[43.1]` ya están `[x] Hecho` en el plan. Quedan 24 pendientes: `[36.5]`-`[36.9]`, `[37.1]`, `[38.1]`, `[39.1]`, `[39.2]`, `[40.1]`, `[40.2]`, `[41.1]`, `[41.2]`, `[42.1]`, `[42.2]`, `[44.1]`, `[45.1]`, `[45.2]`, `[46.1]`, `[46.2]`, `[47.1]`, `[47.2]`, `[48.1]`, `[48.2]`, `[49.1]` (confirmar con `grep "\[ \] Pendiente" plan_de_trabajo.md` antes de asumir que sigue así).
 
 **Orden de dependencias a respetar:** `[41.1]`/`[41.2]` ya no tienen bloqueo pendiente (`[36.1]`/`[36.2]` completos). El resto de las etapas chicas (`[37]`, `[38]`, `[39]`, `[40]`, `[42]`) son independientes entre sí y de la Etapa 36 — se pueden resolver en cualquier orden, en el turno que la usuaria prefiera. Si se hacen `[37.1]` y `[38.1]` en la misma sesión, conviene revisar que no se pisen entre sí en `Sidebar.tsx` (tocan partes distintas del array de ítems, y `[42.2]` también toca ese mismo archivo para el indicador de racha). `[39.2]` toca casi todas las pantallas de donaciones/multas/retornos.
 
@@ -34,30 +34,29 @@ Se agregaron trece etapas nuevas al plan en turnos anteriores de esta sesión. D
 - **La ruleta es solo para `AZAR`/`TICKETS`** (ponderada por tickets en este último caso); `RANKING` es determinístico, sin ruleta.
 - **"Tirar al agua" no borra historial** — el ganador anulado queda con `estado: ANULADO`.
 
-### Próxima tarea a ejecutar: `[36.4]` Backend — iniciar sorteo por ranking (determinístico)
+### Próxima tarea a ejecutar: `[36.5]` Backend — publicar sorteo (notificaciones y anuncio automático)
 
 Puntos clave (detalle completo en el plan, sección "Etapa 36"):
 
-- `POST /sorteos/:id/premios/:premioId/asignar-por-ranking` (admin-only): toma el listado ya ordenado de `[36.2]` (`RafflesService#getParticipantes`, rama `RANKING`) y asigna el barco en la posición correspondiente (según cuántos premios de este sorteo ya se asignaron) como ganador `VALIDO`. Reutilizar `actualizarEstadoSorteo` (ya existe desde `[36.3]`) para la transición `EN_CURSO`/`FINALIZADO`.
-- Misma lógica de "tirar al agua" que `[36.3]` (`RafflesService#tirarAlAgua` ya es genérico, no específico de AZAR/TICKETS — revisar si sirve tal cual para RANKING o si necesita ajuste, ya que acá "tirar al agua" avanza al siguiente puesto del ranking en vez de volver a sortear al azar).
-- **Ojo:** igual que en `[36.3]`, no existe todavía `[36.5]` (publicar sorteo) — para probar en vivo hace falta actualizar `estado` a `PUBLICADO` a mano en la base.
-- **Verificación:** asignar los primeros 3 puestos del ranking a 3 premios distintos y confirmar el orden correcto; "tirar al agua" sobre uno de ellos y confirmar que pasa al siguiente puesto disponible (sin repetir un barco ya ganador en ese sorteo).
-- **Tests:** asignación correcta por posición, "tirar al agua" avanza al siguiente puesto sin repetir un barco ya ganador en ese sorteo.
+- `POST /sorteos/:id/publicar` (admin-only, pasa de `BORRADOR` a `PUBLICADO`): notifica (nuevo `NotificationType` `SORTEO_PUBLICADO` — agregar al enum en `schema.prisma`, migración aditiva) a todos los jugadores aprobados habilitados a participar: todos los barcos si `incluirTodosLosBarcos`, o los dueños de los barcos en `SorteoParticipante` para `AZAR`; todos los jugadores aprobados para `TICKETS`/`RANKING` (cualquiera puede llegar a calificar). Reutilizar `NotificationsService` (ya usado en `donation-rules.service.ts` como patrón de referencia).
+- Crea automáticamente un `Announcement` con el título del sorteo y un enlace a la pantalla de participantes de `[36.7]` (todavía no existe en el frontend — el enlace puede apuntar a una ruta que se implemente recién en `[36.7]`, no bloquear esta sub-tarea por eso). Evaluar si `Announcement` necesita un campo nuevo para un link estructurado o alcanza con incluirlo en el texto/contenido.
+- **Precondición:** solo se puede publicar un sorteo `BORRADOR` (rechazar si ya está `PUBLICADO`/`EN_CURSO`/`FINALIZADO`). Con esto implementado, dejará de hacer falta forzar `estado` a mano en la base para probar `[36.3]`/`[36.4]` en vivo.
+- **Verificación:** publicar un sorteo de cada tipo y confirmar que se generan las notificaciones a los destinatarios correctos según el tipo, y el anuncio correspondiente.
+- **Tests:** notificación generada para los destinatarios correctos según el tipo de sorteo; anuncio creado con los datos esperados; rechazo si el sorteo no está en `BORRADOR`.
 
-Después sigue `[36.5]` (publicar sorteo — notificaciones y anuncio automático) y el resto de las sub-tareas en orden — ver el detalle de cada una en el plan antes de arrancarla.
+Después sigue `[36.6]` (frontend: pantalla de administración — crear/editar sorteo) y el resto de las sub-tareas en orden — ver el detalle de cada una en el plan antes de arrancarla. Con `[36.6]` arranca el frontend de toda la Etapa 36; hasta ahora todo lo hecho (`[36.1]`-`[36.5]`) es backend puro.
 
-### Última tarea cerrada: `[36.3]` Iniciar sorteo por azar/tickets (ruleta ponderada) y "tirar al agua"
+### Última tarea cerrada: `[36.4]` Iniciar sorteo por ranking (determinístico)
 
-- **`RafflesService#sortear(sorteoId, premioId)`:** valida sorteo existente, tipo (no `RANKING`), `estado` `PUBLICADO`/`EN_CURSO`, `fechaInicio` alcanzada, premio perteneciente al sorteo sin ganador `VALIDO` vigente. Calcula chances reutilizando `getParticipantes` de `[36.2]` (1 por barco en `AZAR`, tickets en `TICKETS`), elige ganador con `Math.random()` ponderado, crea `SorteoGanador` `VALIDO`, recalcula `estado` (`FINALIZADO`/`EN_CURSO`).
-- **`RafflesService#tirarAlAgua(sorteoId, premioId)`:** anula (`ANULADO`, sin borrar) el ganador vigente de un premio y recalcula el `estado` del sorteo.
-- **Endpoints nuevos:** `POST /sorteos/:id/premios/:premioId/sortear` y `.../tirar-al-agua`, ambos admin-only.
-- **Verificado en vivo:** creado un sorteo `AZAR` real, `estado` forzado a `PUBLICADO` a mano en la base (sin `[36.5]` todavía), sorteado su único premio (ganador `VALIDO`, sorteo `FINALIZADO`), confirmado `400` al re-sortear, "tirar al agua" anuló y volvió a `EN_CURSO`, vuelto a sortear con éxito. Confirmados los 2 registros de historial (`ANULADO` + `VALIDO`) sin borrar nada.
-- `docker build --no-cache -f Dockerfile .` exitoso. Suite backend 294/294 (278 + 16 nuevos). `tsc -b --force`/`npm run build` limpios.
-- **No implementado todavía:** `[36.4]` (ranking determinístico) es el siguiente paso. Tampoco existe `[36.5]` (publicar) ni frontend (`[36.6]`-`[36.9]`).
+- **`RafflesService#asignarPorRanking(sorteoId, premioId)`:** mismas precondiciones que `sortear` de `[36.3]` pero exige tipo `RANKING`. Asigna al primer barco del ranking (de `[36.2]`) que todavía no tenga ningún registro de historial (`VALIDO` ni `ANULADO`) en el sorteo — esta exclusión por historial completo es lo que logra que "tirar al agua" avance al siguiente puesto automáticamente, sin tocar `tirarAlAgua` (reutilizado tal cual de `[36.3]`, ya genérico para los 3 tipos).
+- **Endpoint nuevo:** `POST /sorteos/:id/premios/:premioId/asignar-por-ranking`, admin-only.
+- **Verificado en vivo:** insertadas donaciones reales para 3 barcos (5, 4, 2), creado un sorteo `RANKING` real con 2 premios, `estado` forzado a `PUBLICADO` a mano (sin `[36.5]` todavía). Asignados ambos premios en el orden correcto. "Tirado al agua" el primero y reasignado: saltó al barco recién anulado y al ocupado por el otro premio, aterrizando en el tercero — confirma el avance sin repetir barcos.
+- `docker build --no-cache -f Dockerfile .` exitoso. Suite backend 303/303 (294 + 9 nuevos). `tsc -b --force`/`npm run build` limpios.
+- **No implementado todavía:** `[36.5]` (publicar sorteo) es el siguiente paso. Tampoco hay frontend (`[36.6]`-`[36.9]`).
 - Archivos tocados: `backend/src/raffles/{raffles.service.ts,raffles.controller.ts,raffles.service.spec.ts}`.
 - **Sin commitear todavía** — ver nota de "Commit/push" al final.
 
-### Resumen completo de lo agregado e implementado en esta sesión (Etapas 32-35, 43 y `[36.1]`-`[36.3]`, completas)
+### Resumen completo de lo agregado e implementado en esta sesión (Etapas 32-35, 43 y `[36.1]`-`[36.4]`, completas)
 
 - **Etapa 32** — "Donaciones, multas y retornos por cuenta declarada, no por jugador" (el bug original reportado: el selector de barcos en donaciones solo mostraba un barco por jugador). `[32.1]` `Donation`/`Retorno` migrados de `userId` a `shipId`. `[32.2]` reglas/multas/retornos evalúan y generan por barco, no por jugador; `GET /donations/me` expone el nombre del barco. `[32.3]` `RequestDonationForm.tsx` deja elegir el barco cuando el jugador tiene 2+ cuentas. Fix urgente fuera de orden: `AdminDonationForm.tsx` quedó roto tras `[32.1]`, corregido de inmediato.
 - **Etapa 33** — "Asociar retroactivamente una regla de donación obligatoria a un barco nuevo". `[33.1]` endpoint `POST /donation-rules/:id/aplicar`. `[33.2]` acción "Asociar a un barco" en `DonationRulesPage.tsx`.
@@ -66,7 +65,8 @@ Después sigue `[36.5]` (publicar sorteo — notificaciones y anuncio automátic
 - **Etapa 43** — "Rate limiting a nivel de API", implementada fuera de orden por prioridad explícita de la usuaria. `[43.1]` `ThrottlerModule` global + límites ajustados en endpoints sensibles.
 - **`[36.1]`** — primera sub-tarea de la Etapa 36 (Sorteos del clan): modelo de datos completo + CRUD administrativo en estado `BORRADOR`.
 - **`[36.2]`** — segunda sub-tarea: motor de cálculo de tickets/ranking + endpoint de transparencia (`GET /sorteos/:id/participantes`), visible para cualquier usuario aprobado.
-- **`[36.3]`** — tercera sub-tarea: `sortear` (ruleta ponderada) y `tirarAlAgua` para sorteos `AZAR`/`TICKETS`. Faltan `[36.4]`-`[36.9]` para que la etapa esté completa.
+- **`[36.3]`** — tercera sub-tarea: `sortear` (ruleta ponderada) y `tirarAlAgua` para sorteos `AZAR`/`TICKETS`.
+- **`[36.4]`** — cuarta sub-tarea: `asignarPorRanking`, determinístico, reutilizando `tirarAlAgua` sin cambios. Faltan `[36.5]`-`[36.9]` para que la etapa esté completa.
 
 ### Pendientes/dudas heredadas (siguen relevantes, no bloquean nada puntual)
 
@@ -96,4 +96,4 @@ Después sigue `[36.5]` (publicar sorteo — notificaciones y anuncio automátic
 - **Trabajo en curso fuera del plan (configuración de dominio):** migración DNS de `clanes.site` a Cloudflare — sin tocar en sesiones recientes.
 - **Fixes puntuales fuera del orden del plan** (documentados en `tareas_realizadas.md`, sin ítem propio en `plan_de_trabajo.md`): ver historial completo ahí.
 - **Análisis de mercado (no es una tarea del plan):** `.docs/analisis_agentes/comparativa_mercado.md`.
-- **Commit/push:** al momento de escribir esto, **`[36.3]` (código + `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo) sigue sin commitear**. `[36.1]`, `[36.2]`, `[43.1]`, la regeneración de `package-lock.json` (fix de Railway) y las Etapas 36-49 agregadas al plan en turnos previos ya estaban commiteados y pusheados antes de este turno (verificar con `git log`/`git status` antes de asumir — este repo se commitea también por fuera de la conversación con Claude entre turnos).
+- **Commit/push:** al momento de escribir esto, **`[36.4]` (código + `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo) sigue sin commitear**. `[36.1]`-`[36.3]`, `[43.1]`, la regeneración de `package-lock.json` (fix de Railway) y las Etapas 36-49 agregadas al plan en turnos previos ya estaban commiteados y pusheados antes de este turno (verificar con `git log`/`git status` antes de asumir — este repo se commitea también por fuera de la conversación con Claude entre turnos).

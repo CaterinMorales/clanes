@@ -48,4 +48,12 @@ export class RafflesController {
   tirarAlAgua(@Param('id') id: string, @Param('premioId') premioId: string) {
     return this.rafflesService.tirarAlAgua(id, premioId);
   }
+
+  @Post(':id/premios/:premioId/asignar-por-ranking')
+  asignarPorRanking(
+    @Param('id') id: string,
+    @Param('premioId') premioId: string,
+  ) {
+    return this.rafflesService.asignarPorRanking(id, premioId);
+  }
 }
