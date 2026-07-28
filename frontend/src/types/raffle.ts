@@ -1,3 +1,5 @@
+import type { Moneda } from './donation';
+
 export type SorteoTipo = 'AZAR' | 'TICKETS' | 'RANKING';
 export type SorteoEstado = 'BORRADOR' | 'PUBLICADO' | 'EN_CURSO' | 'FINALIZADO';
 export type TicketCriterio = 'DONACION_ORO' | 'DONACION_PERLAS' | 'ASISTENCIA_GUERRA';
@@ -82,8 +84,14 @@ export interface ParticipanteAzar {
   idCuenta: string;
 }
 
+export interface FaltanParaProximoTicket {
+  moneda: Moneda;
+  monto: number;
+}
+
 export interface ParticipanteTickets extends ParticipanteAzar {
   tickets: number;
+  faltanParaProximoTicket: FaltanParaProximoTicket[];
 }
 
 export interface ParticipanteRanking extends ParticipanteAzar {

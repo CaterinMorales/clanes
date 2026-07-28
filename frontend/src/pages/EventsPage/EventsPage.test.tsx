@@ -47,6 +47,9 @@ const jugador: User = {
   rol: 'JUGADOR',
   estado: 'APROBADO',
   onboardingVisto: true,
+  rachaActual: 0,
+  rachaMaxima: 0,
+  ultimaFechaRacha: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -59,6 +62,9 @@ const admin: User = {
   rol: 'ADMIN',
   estado: 'APROBADO',
   onboardingVisto: true,
+  rachaActual: 0,
+  rachaMaxima: 0,
+  ultimaFechaRacha: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };

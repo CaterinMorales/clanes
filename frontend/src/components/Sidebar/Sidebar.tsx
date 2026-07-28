@@ -79,6 +79,9 @@ export function Sidebar() {
   });
   const pendingCount = pendingUsersQuery.data?.length ?? 0;
 
+  const mostrarRacha =
+    user?.estado === 'APROBADO' && (user?.rachaActual ?? 0) > 0;
+
   const items = isAdmin ? ADMIN_ITEMS : JUGADOR_ITEMS;
   const navItems = isSuperAdmin(user?.rol)
     ? [...items, { to: '/permisos', label: 'Gestión de permisos' }]
@@ -180,6 +183,12 @@ export function Sidebar() {
           );
         })}
       </ul>
+      {mostrarRacha && (
+        <p className={styles.racha} aria-label="Racha de ingreso diario">
+          🔥 {user?.rachaActual} día{user?.rachaActual === 1 ? '' : 's'} seguido
+          {user?.rachaActual === 1 ? '' : 's'}
+        </p>
+      )}
       <button type="button" className={styles.logout} onClick={handleLogout}>
         Cerrar sesión
       </button>

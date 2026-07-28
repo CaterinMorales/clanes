@@ -9,6 +9,9 @@ export interface User {
   rol: Role;
   estado: UserStatus;
   onboardingVisto: boolean;
+  rachaActual: number;
+  rachaMaxima: number;
+  ultimaFechaRacha: string | null;
   createdAt: string;
   updatedAt: string;
 }

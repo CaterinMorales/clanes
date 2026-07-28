@@ -30,6 +30,9 @@ const admin: User = {
   rol: 'ADMIN',
   estado: 'APROBADO',
   onboardingVisto: true,
+  rachaActual: 0,
+  rachaMaxima: 0,
+  ultimaFechaRacha: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -157,6 +160,58 @@ describe('Sidebar', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Retornos' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('muestra la racha actual cuando es mayor a 0', async () => {
+    mockedFetchCurrentUser.mockResolvedValue({ ...admin, rachaActual: 5 });
+    mockedFetchNotifications.mockResolvedValue([]);
+    mockedFetchPendingUsers.mockResolvedValue([]);
+
+    renderSidebar();
+
+    const rachas = await screen.findAllByLabelText('Racha de ingreso diario');
+    expect(rachas.length).toBeGreaterThan(0);
+    expect(rachas[0]).toHaveTextContent('5 días seguidos');
+  });
+
+  it('usa singular cuando la racha es de 1 día', async () => {
+    mockedFetchCurrentUser.mockResolvedValue({ ...admin, rachaActual: 1 });
+    mockedFetchNotifications.mockResolvedValue([]);
+    mockedFetchPendingUsers.mockResolvedValue([]);
+
+    renderSidebar();
+
+    const rachas = await screen.findAllByLabelText('Racha de ingreso diario');
+    expect(rachas[0]).toHaveTextContent('1 día seguido');
+  });
+
+  it('no muestra la racha si es 0', async () => {
+    mockedFetchCurrentUser.mockResolvedValue({ ...admin, rachaActual: 0 });
+    mockedFetchNotifications.mockResolvedValue([]);
+    mockedFetchPendingUsers.mockResolvedValue([]);
+
+    renderSidebar();
+
+    await screen.findAllByRole('link', { name: 'Inicio' });
+    expect(
+      screen.queryByLabelText('Racha de ingreso diario'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('no muestra la racha si el usuario no está aprobado', async () => {
+    mockedFetchCurrentUser.mockResolvedValue({
+      ...admin,
+      estado: 'PENDIENTE',
+      rachaActual: 5,
+    });
+    mockedFetchNotifications.mockResolvedValue([]);
+
+    renderSidebar();
+
+    await screen.findAllByRole('link', { name: 'Inicio' });
+    expect(
+      screen.queryByLabelText('Racha de ingreso diario'),
     ).not.toBeInTheDocument();
   });
 });

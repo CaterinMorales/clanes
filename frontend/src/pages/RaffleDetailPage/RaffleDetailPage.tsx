@@ -6,6 +6,7 @@ import {
 } from '../../features/raffles/api';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
+import { formatMonto } from '../../lib/formatMonto';
 import styles from './RaffleDetailPage.module.scss';
 
 const TIPO_LABELS: Record<string, string> = {
@@ -127,6 +128,20 @@ export function RaffleDetailPage() {
                   {'tickets' in participante &&
                     ` — ${participante.tickets} ticket(s)`}
                   {'valor' in participante && ` — ${participante.valor}`}
+                  {'faltanParaProximoTicket' in participante &&
+                    participante.faltanParaProximoTicket.length > 0 && (
+                      <span className={styles.faltanTicket}>
+                        {' '}
+                        (te faltan{' '}
+                        {participante.faltanParaProximoTicket
+                          .map(
+                            (falta) =>
+                              `${formatMonto(falta.monto)} ${falta.moneda}`,
+                          )
+                          .join(' o ')}{' '}
+                        para tu próximo ticket)
+                      </span>
+                    )}
                 </li>
               ))}
             </ol>

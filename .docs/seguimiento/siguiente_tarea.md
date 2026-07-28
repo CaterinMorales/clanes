@@ -1,10 +1,8 @@
-## Estado: hay tareas pendientes en `plan_de_trabajo.md` — próxima: `[41.1]`
+## Estado: hay tareas pendientes en `plan_de_trabajo.md` — próxima: `[44.1]`
 
-**Etapas 36 (Sorteos del clan, 9/9), 37 (badge de solicitudes pendientes), 38 (submenú "Donaciones"), 39 (montos con separador de miles, 2/2) y 40 (onboarding, 2/2) ya están completas.** Sigue `[41.1]` (backend: exponer el progreso hacia el próximo ticket de un sorteo), la primera de dos sub-tareas de la Etapa 41. Detalle más abajo en "Próxima tarea a ejecutar".
+**Etapas 36 (Sorteos del clan, 9/9), 37 (badge de solicitudes pendientes), 38 (submenú "Donaciones"), 39 (montos con separador de miles, 2/2), 40 (onboarding, 2/2), 41 (progreso hacia el próximo ticket, 2/2) y 42 (racha de ingreso diario, 2/2) ya están completas.** Sigue `[44.1]` (espacio entre "Crear regla" y la tabla en Reglas de donación), chica, CSS puro. Detalle más abajo en "Próxima tarea a ejecutar".
 
-De las trece etapas nuevas agregadas al plan en turnos anteriores de esta sesión, las Etapas 43, 36, 37, 38, 39 y 40 ya están completas. Quedan por implementar:
-- **Etapa 41 — "Progreso visible hacia el próximo ticket de un sorteo"** (2 sub-tareas `[41.1]`/`[41.2]`, mejora de enganche/retención): mostrar "te faltan X para tu próximo ticket" en vez de solo el total donado. **Sin bloqueos** — toda la Etapa 36 (modelo de tickets + motor de cálculo + pantallas) ya está completa.
-- **Etapa 42 — "Racha de ingreso diario (streak)"** (2 sub-tareas `[42.1]`/`[42.2]`, mejora de enganche/retención): contador de días consecutivos usando la app, calculado en cada `GET /auth/me`. Independiente, se puede hacer en cualquier momento. **Ojo:** también toca `Sidebar.tsx` (indicador de racha) — revisar que no se pise con la estructura de `NavItem`/grupos agregada en `[38.1]`.
+De las trece etapas nuevas agregadas al plan en turnos anteriores de esta sesión, las Etapas 43, 36, 37, 38, 39, 40, 41 y 42 ya están completas. Quedan por implementar:
 - **Etapa 44 — "Espacio entre 'Crear regla' y la tabla en Reglas de donación"** (`[44.1]`, chica, CSS puro).
 - **Etapa 45 — "Permitir modificar una donación ya creada"** (2 sub-tareas `[45.1]`/`[45.2]`): editar monto/moneda/motivo/barco de una donación mientras siga `PENDIENTE`, admin-only.
 - **Etapa 46 — "Imagen de perfil por barco, visible en Jugadores"** (2 sub-tareas `[46.1]`/`[46.2]`): subida self-service de imagen por barco (reutiliza Cloudinary), miniatura en `PlayersPage.tsx`.
@@ -14,24 +12,63 @@ De las trece etapas nuevas agregadas al plan en turnos anteriores de esta sesió
 
 **Notas de alcance heredadas de cuando se agregaron las Etapas 47/48:** la usuaria planea a largo plazo ofrecer el sistema a varios clanes con datos separados (multi-clan); hoy es de un solo clan (sin modelo `Clan`/tenant). Esas dos etapas (y cualquier otra futura) deben diseñarse sin asumir "un solo clan" donde sea barato hacerlo (ej. webhook de Discord como config editable, no variable de entorno fija), pero **no construir aislamiento multi-tenant real todavía** — ver `.docs/desiciones.md`, sección "Negocio".
 
-`[36.1]`-`[36.9]` (Etapa 36 completa), `[37.1]`, `[38.1]`, `[39.1]`, `[39.2]`, `[40.1]`, `[40.2]` y `[43.1]` ya están `[x] Hecho` en el plan. Quedan 14 pendientes: `[41.1]`, `[41.2]`, `[42.1]`, `[42.2]`, `[44.1]`, `[45.1]`, `[45.2]`, `[46.1]`, `[46.2]`, `[47.1]`, `[47.2]`, `[48.1]`, `[48.2]`, `[49.1]` (confirmar con `grep "\[ \] Pendiente" plan_de_trabajo.md` antes de asumir que sigue así).
+`[36.1]`-`[36.9]` (Etapa 36 completa), `[37.1]`, `[38.1]`, `[39.1]`, `[39.2]`, `[40.1]`, `[40.2]`, `[41.1]`, `[41.2]`, `[42.1]`, `[42.2]` y `[43.1]` ya están `[x] Hecho` en el plan. Quedan 10 pendientes: `[44.1]`, `[45.1]`, `[45.2]`, `[46.1]`, `[46.2]`, `[47.1]`, `[47.2]`, `[48.1]`, `[48.2]`, `[49.1]` (confirmar con `grep "\[ \] Pendiente" plan_de_trabajo.md` antes de asumir que sigue así).
 
-**Orden de dependencias a respetar:** `[41.1]`/`[41.2]` ya no tienen ningún bloqueo (toda la Etapa 36 está completa). El resto de las etapas (`[42]`, `[44]`-`[49]`) son independientes entre sí — se pueden resolver en cualquier orden, en el turno que la usuaria prefiera. `[42.2]` toca `Sidebar.tsx` (mismo archivo que `[38.1]` acaba de reestructurar con grupos/acordeón) — revisar la estructura de `NavItem` antes de tocarlo de nuevo.
+**Orden de dependencias a respetar:** todas las etapas que quedan (`[44]`-`[49]`) son independientes entre sí — se pueden resolver en cualquier orden, en el turno que la usuaria prefiera.
 
-### Próxima tarea a ejecutar: `[41.1]` Backend — exponer el progreso hacia el próximo ticket de un sorteo
+### Próxima tarea a ejecutar: `[44.1]` Frontend — espaciado entre el botón "Crear regla" y la tabla
 
-Puntos clave (detalle completo en el plan, sección "Etapa 41"):
+Puntos clave (detalle completo en el plan, sección "Etapa 44"; etapa chica, un solo ítem):
 
-- **Depende de `[36.1]`/`[36.2]`** (modelo de tickets + motor de cálculo) — ambos ya están completos, así que esta sub-tarea ya no tiene ningún bloqueo.
-- **Se apoya en el motor de cálculo de `[36.2]`, no lo duplica:** ese motor ya suma, por barco y por regla de ticket, cuánto donó en el rango de fechas correspondiente (`SorteoReglaTicket`). Esta sub-tarea agrega, para cada regla aplicable a un sorteo `TICKETS` activo, el resto hasta el próximo múltiplo del `montoPorTicket`: `montoPorTicket - (totalDonado % montoPorTicket)`.
-- **Extender `GET /sorteos/:id/participantes`** (de `[36.2]`, en `raffles.service.ts`): para sorteos `TICKETS`, además del total de tickets por barco, incluir `faltanParaProximoTicket` por cada regla aplicable (moneda + monto restante).
-- **No se persiste nada nuevo** — es un cálculo derivado en el momento de responder, no un campo en la base.
-- **Verificación:** con un sorteo de regla "150M oro = 1 ticket" y un barco que donó 200M, confirmar que el endpoint devuelve 1 ticket y "faltan 100M" para el segundo.
-- **Tests:** casos de cálculo del resto (exacto en el límite, recién empezando, con varias reglas combinadas).
+- **Cambio puramente visual (CSS), sin tocar lógica ni markup funcional.**
+- En `DonationRulesPage.module.scss`, agregar margen inferior al `<form>` que contiene el botón "Crear regla" (o margen superior al bloque de la `DataTable` en `DonationRulesPage.tsx`), de forma que quede un espacio claro entre el botón/los `Alert` de resultado y la tabla que sigue.
+- **Antes de inventar un valor nuevo,** revisar `frontend/src/pages/*/*.module.scss` de pantallas similares (formulario + tabla, ej. `DonationsPage`) para usar el mismo criterio de espaciado ya establecido en el resto de la UI.
+- **Verificación:** revisar visualmente la pantalla "Reglas de donación" (rol admin) antes y después del cambio.
+- **Sin prueba unitaria** — cambio de CSS puro, sin lógica que testear.
 
-Después de `[41.1]`, sigue `[41.2]` (Frontend: mostrar "te faltan X para tu próximo ticket" en la pantalla de participantes del sorteo, `[36.7]`/`RaffleDetailPage.tsx`; evaluar si conviene además un widget resumen en Inicio/Donaciones) para cerrar la Etapa 41 completa.
+Después de `[44.1]`, la Etapa 44 queda completa (única sub-tarea). Elegir la siguiente etapa a criterio de la usuaria entre las listadas arriba.
 
-### Última tarea cerrada: `[40.2]` Frontend — recorrido de onboarding con foco en declarar barcos (cierra Etapa 40)
+### Última tarea cerrada: `[42.2]` Frontend — mostrar la racha actual (cierra Etapa 42)
+
+- **`types/user.ts`:** `User` ganó `rachaActual: number`, `rachaMaxima: number`, `ultimaFechaRacha: string | null`.
+- **`Sidebar.tsx`:** nuevo `<p>` "🔥 N día(s) seguido(s)" (singular/plural correcto) antes del botón "Cerrar sesión", condicionado a `user.estado === 'APROBADO' && rachaActual > 0` — reusa `useCurrentUser()` ya presente, sin query nueva.
+- **Tests:** 4 casos nuevos en `Sidebar.test.tsx` (se muestra con valor correcto; singular en 1 día; no se muestra en 0; no se muestra si no está aprobado).
+- **Mismo fix de tipo masivo que en `[40.2]`:** los 3 campos nuevos rompieron la compilación de los mismos ~11 archivos de test (más `OnboardingModal.test.tsx`) — corregidos con el mismo patrón `perl`.
+- **Verificado:** sin navegador headless disponible — suite de componente + `tsc -b --force`/`eslint`/`npm run build` limpios + frontend/backend arrancados en vivo.
+- `docker build --no-cache -f Dockerfile .` (frontend, sin cambios de backend) exitoso. Suite frontend 180/180 (176 + 4 nuevos). Suite backend sin cambios.
+- **Etapa 42 completa** (`[42.1]`+`[42.2]`).
+- Archivos tocados: `frontend/src/types/user.ts`, `frontend/src/components/Sidebar/{Sidebar.tsx,Sidebar.module.scss,Sidebar.test.tsx}`, y ~12 archivos de test ajustados solo para agregar los campos nuevos al tipo `User`.
+- **Sin commitear todavía** — ver nota de "Commit/push" al final.
+
+### Tarea cerrada anterior: `[42.1]` Backend — calcular y persistir la racha en cada `GET /auth/me`
+
+- **`schema.prisma`:** `User` ganó `rachaActual Int @default(0)`, `rachaMaxima Int @default(0)`, `ultimaFechaRacha DateTime?`. Migración a mano `20260728215531_add_user_racha`, puramente aditiva.
+- **`racha.utils.ts`** (nuevo, sin dependencias de Nest/React): `calcularNuevaRacha(estado, ahora)` compara el día calendario de `ultimaFechaRacha` contra "hoy"/"ayer" en una zona horaria fija UTC-3.
+- **`AuthService.actualizarRacha(user)`:** no toca nada si `estado !== 'APROBADO'`, ni si `calcularNuevaRacha` devuelve `null`. **`AuthController#me`** pasó de `return req.user` a `return this.authService.actualizarRacha(req.user)`.
+- **Verificado en vivo contra Postgres real:** primer ingreso → `rachaActual: 1`; mismo día repetido → sin cambios; "ayer" → incrementó; "hace 10 días" → resetió a 1 manteniendo `rachaMaxima`.
+- `docker build --no-cache -f Dockerfile .` exitoso (backend). Suite backend 323/323 (315 + 8 nuevos).
+- Archivos tocados: `backend/prisma/schema.prisma`, `backend/prisma/migrations/20260728215531_add_user_racha/migration.sql` (nuevo), `backend/src/auth/{racha.utils.ts (nuevo),racha.utils.spec.ts (nuevo),auth.service.ts,auth.service.spec.ts,auth.controller.ts}`.
+
+### Tarea cerrada anterior: `[41.2]` Frontend — mostrar el progreso hacia el próximo ticket (cierra Etapa 41)
+
+- **`types/raffle.ts`:** `ParticipanteTickets` ganó `faltanParaProximoTicket: { moneda: Moneda; monto: number }[]`.
+- **`RaffleDetailPage.tsx`:** junto a "X ticket(s)" de cada barco, si el array no está vacío se agrega "(te faltan {monto} {moneda} [o {monto} {moneda} ...] para tu próximo ticket)" — una regla por elemento, unidas con " o " para barcos que combinan varias reglas. Usa `formatMonto(...)`.
+- **Detalle de test:** matchear el texto completo concatenado de un `<li>` con texto + `<span>` anidado no fue confiable con `findByText` (string exacto) — se resolvió con un matcher regex apuntando solo a la frase dentro del `<span>`.
+- **Tests:** 3 casos nuevos en `RaffleDetailPage.test.tsx` (una regla; dos reglas combinadas oro+perlas; sin mensaje cuando el array viene vacío).
+- **Verificado:** sin navegador headless disponible — suite de componente + `tsc -b --force`/`eslint`/`npm run build` limpios + frontend/backend arrancados en vivo.
+- `docker build --no-cache -f Dockerfile .` (frontend, sin cambios de backend) exitoso. Suite frontend 176/176 (173 + 3 nuevos; un worker-crash de infraestructura del entorno en un intento anterior, no relacionado al código). Suite backend sin cambios.
+- **Etapa 41 completa** (`[41.1]`+`[41.2]`).
+- Archivos tocados: `frontend/src/types/raffle.ts`, `frontend/src/pages/RaffleDetailPage/{RaffleDetailPage.tsx,RaffleDetailPage.module.scss,RaffleDetailPage.test.tsx}`.
+- **Sin commitear todavía** — ver nota de "Commit/push" al final.
+
+### Tarea cerrada anterior: `[41.1]` Backend — exponer el progreso hacia el próximo ticket en el endpoint de participantes
+
+- **`raffles.service.ts` (`participantesTickets`):** guarda el total donado por barco **por regla** (`Map<shipId, Map<reglaId, totalDonado>>`), calcula `faltanParaProximoTicket: { moneda, monto }[]` por cada barco participante y regla aplicable, con `montoPorTicket - (totalDonado % montoPorTicket)`. No se persiste nada nuevo.
+- **Verificado en vivo contra Postgres real:** sorteo `TICKETS` de prueba, regla "150M oro = 1 ticket", donación de 200M → devolvió `tickets: 1` y `faltanParaProximoTicket: [{ moneda: 'ORO', monto: 100000000 }]`, coincide exacto con el ejemplo del plan.
+- `docker build --no-cache -f Dockerfile .` exitoso (backend). Suite backend 315/315 (312 + 3 nuevos).
+- Archivos tocados: `backend/src/raffles/{raffles.service.ts,raffles.service.spec.ts}`.
+
+### Tarea cerrada anterior: `[40.2]` Frontend — recorrido de onboarding con foco en declarar barcos (cierra Etapa 40)
 
 - **`OnboardingModal.tsx`+`OnboardingModal.utils.ts`+`OnboardingModal.module.scss`** (nuevos): modal Radix `Dialog` no cerrable con click afuera ni Escape, recorrido de pasos (`buildOnboardingSteps(isAdmin)`, un paso extra si es admin), termina con botón "Declarar mis barcos" → navega a `/barcos`. "Omitir" disponible en todo momento.
 - **Se monta una sola vez en `AppLayout.tsx`** (envuelve todas las rutas autenticadas) — `null` a menos que `user.estado === 'APROBADO' && !user.onboardingVisto`.
@@ -92,7 +129,7 @@ Después de `[41.1]`, sigue `[41.2]` (Frontend: mostrar "te faltan X para tu pr�
 - Archivos tocados: `frontend/src/components/Sidebar/{Sidebar.tsx,Sidebar.module.scss,Sidebar.test.tsx}`.
 - **Sin commitear todavía** — ver nota de "Commit/push" al final.
 
-### Resumen completo de lo agregado e implementado en esta sesión (Etapas 32-35, 43, 36 completa, 37 completa, 38 completa, 39 completa y 40 completa)
+### Resumen completo de lo agregado e implementado en esta sesión (Etapas 32-35, 43, 36 completa, 37 completa, 38 completa, 39 completa, 40 completa, 41 completa y 42 completa)
 
 - **Etapa 32** — "Donaciones, multas y retornos por cuenta declarada, no por jugador" (el bug original reportado: el selector de barcos en donaciones solo mostraba un barco por jugador). `[32.1]` `Donation`/`Retorno` migrados de `userId` a `shipId`. `[32.2]` reglas/multas/retornos evalúan y generan por barco, no por jugador; `GET /donations/me` expone el nombre del barco. `[32.3]` `RequestDonationForm.tsx` deja elegir el barco cuando el jugador tiene 2+ cuentas. Fix urgente fuera de orden: `AdminDonationForm.tsx` quedó roto tras `[32.1]`, corregido de inmediato.
 - **Etapa 33** — "Asociar retroactivamente una regla de donación obligatoria a un barco nuevo". `[33.1]` endpoint `POST /donation-rules/:id/aplicar`. `[33.2]` acción "Asociar a un barco" en `DonationRulesPage.tsx`.
@@ -113,6 +150,8 @@ Después de `[41.1]`, sigue `[41.2]` (Frontend: mostrar "te faltan X para tu pr�
 - **Etapa 38 — "Agrupar 'Donaciones' y 'Retornos' en un submenú del menú lateral" (COMPLETA):** `[38.1]` acordeón "Donaciones" en `Sidebar.tsx`, solo para admin/super admin.
 - **Etapa 39 — "Formatear todos los montos con separador de miles" (COMPLETA):** `[39.1]` componente `MontoInput` + helper `formatMonto`. `[39.2]` integrado en los 5 formularios y ~10 visualizaciones de montos del sitio.
 - **Etapa 40 — "Onboarding para un jugador recién aprobado" (COMPLETA):** `[40.1]` campo `onboardingVisto` en `User` + `PATCH /api/users/me/onboarding`. `[40.2]` `OnboardingModal.tsx`, montado en `AppLayout.tsx`.
+- **Etapa 41 — "Progreso visible hacia el próximo ticket de un sorteo" (COMPLETA):** `[41.1]` `GET /sorteos/:id/participantes` expone `faltanParaProximoTicket` por regla. `[41.2]` se muestra en `RaffleDetailPage.tsx`.
+- **Etapa 42 — "Racha de ingreso diario (streak)" (COMPLETA):** `[42.1]` `rachaActual`/`rachaMaxima`/`ultimaFechaRacha` en `User`, calculados en `GET /auth/me` con corte de día en UTC-3. `[42.2]` indicador "🔥 N días seguidos" en `Sidebar.tsx`.
 
 ### Pendientes/dudas heredadas (siguen relevantes, no bloquean nada puntual)
 
@@ -141,6 +180,13 @@ Después de `[41.1]`, sigue `[41.2]` (Frontend: mostrar "te faltan X para tu pr�
 - **Un controller con `@Roles(Role.ADMIN)` a nivel de clase puede exponer un endpoint self-service para cualquier rol** sobreescribiendo con `@Roles(Role.JUGADOR, Role.ADMIN, Role.SUPER_ADMIN)` a nivel de método — no hace falta mover el endpoint a otro controller ni quitar el `@Roles` de clase. Patrón usado en `UsersController#markOnboardingVisto` (`[40.1]`), mismo mecanismo `Reflector.getAllAndOverride` ya documentado para la Etapa 36.
 - **Agregar un campo `required` (no opcional) a una interfaz TS compartida (ej. `User`) rompe la compilación de todos los objetos literales de ese tipo ya escritos en tests** — no hay atajo, hay que tocar cada archivo. Un `perl`/`sed` que inserte la línea nueva justo después de un campo vecino predecible (ej. después de `estado: '...',`) resuelve el caso común en un solo pase; confirmar después con `tsc -b --force` que no quedó ninguno suelto con una forma distinta. Encontrado al agregar `onboardingVisto` a `User` en `[40.2]` (~11 archivos de test afectados).
 - **Un modal "obligatorio" (que el usuario no puede cerrar clickeando afuera) con Radix `Dialog` se logra con `onPointerDownOutside`/`onEscapeKeyDown` llamando `event.preventDefault()`** en `Dialog.Content`, dejando `Dialog.Root` sin `onOpenChange` (ya que no hay necesidad de manejar el cierre implícito) y renderizando el componente entero como `null` cuando la condición para mostrarlo no se cumple, en vez de controlar `open`/`onOpenChange` explícitamente. Usado en `OnboardingModal` (`[40.2]`).
+- **Al calcular un valor derivado "por regla" (no solo un total agregado), indexar mapas intermedios por el `id` real de la regla, no asumir que alcanza con la moneda/criterio** — si dos reglas del mismo sorteo usan el mismo criterio (improbable pero no imposible) o si el test-mock no incluye `id`, el cálculo se pisa entre reglas. Al escribir los tests para `[41.1]` hubo que agregar `id` a los objetos `reglasTicket` mockeados, que hasta entonces no lo necesitaban porque el código viejo no indexaba nada por regla.
+- **Un `new Map()` sin genéricos explícitos, usado como fallback de un `.get(...) ?? new Map()` tipado, puede inferir `Map<any, any>`** y disparar `@typescript-eslint/no-unsafe-argument` más adelante en la cadena — tipar explícitamente `new Map<K, V>()` en el fallback. Encontrado en `raffles.service.ts` (`[41.1]`).
+- **Cuando un texto esperado en un test se arma con texto plano seguido de un `<span>` anidado (ej. "3 ticket(s)" + un `<span>` con la frase de progreso), no confiar en reconstruir el string completo concatenado para `findByText`** — resultó frágil (falló sin un motivo evidente en la inspección del DOM impreso). Preferir un matcher regex apuntando solo a la frase contenida enteramente dentro del elemento más chico (el `<span>` en este caso), que si sí matchea de forma confiable. Encontrado en `RaffleDetailPage.test.tsx` (`[41.2]`).
+- **El worker pool de Vitest puede crashear de forma esporádica en este entorno** (mensaje "Worker exited unexpectedly" / "Worker forks emitted error"), tumbando 1 archivo de test de la corrida completa sin relación con el código — si la suite completa reporta menos tests de los esperados sin ningún test fallado explícitamente, aislar el archivo sospechoso (`npx vitest run <path>`) para confirmar que pasa solo, y simplemente reintentar la corrida completa en vez de asumir que el código está roto. Encontrado corriendo la suite completa en `[41.2]`.
+- **Para calcular "días calendario" en una zona horaria fija (no UTC), desplazar el `Date` por el offset antes de tomar el string `YYYY-MM-DD`** (`new Date(fecha.getTime() + offsetHoras * 3_600_000).toISOString().slice(0, 10)`) — mucho más simple que usar una librería de fechas para un caso de corte de día único y fijo (sin DST, sin zona configurable por usuario). Patrón usado en `racha.utils.ts` (`[42.1]`) para el corte UTC-3 del clan.
+- **Al escribir tests de "mismo día calendario" en una zona horaria con offset, no asumir que dos timestamps UTC 'parecen' el mismo día** — hay que calcular explícitamente a qué día local corresponde cada uno restando el offset, porque un timestamp UTC de madrugada puede corresponder al día anterior en la zona local (y viceversa). Un primer intento de test en `[42.1]` tenía justamente este error (dos horas UTC del "mismo día visual" que en realidad caían en días locales distintos); se corrigió recalculando a mano el día local de cada timestamp antes de armar el caso de prueba.
+- **Cuando se agrega un segundo campo `required` seguido al mismo tipo compartido (`User`) en la misma sesión (`onboardingVisto` en `[40.2]`, luego `rachaActual`/`rachaMaxima`/`ultimaFechaRacha` en `[42.2]`), el mismo lote de ~11-12 archivos de test vuelve a romperse cada vez** — el `perl` de inserción-tras-campo-vecino sigue siendo el atajo más rápido (insertar tras `onboardingVisto: (true|false),` en vez de `estado: '...',` la segunda vez), pero conviene tenerlo presente como patrón recurrente: cualquier campo nuevo agregado a `User` en esta sesión va a requerir el mismo barrido.
 - **Si la usuaria pide desplegar a producción (Railway):** las migraciones de la Etapa 23, `[31.1]` y `20260726171813_donation_retorno_by_ship` (`[32.1]`) tienen backfill pensado para datos reales pero **ninguna fue probada contra producción**, solo local. Recomendar backup antes de aplicar cualquiera en Railway.
 - **Credenciales de Cloudinary inválidas en `backend/.env`** (`CLOUDINARY_API_KEY`) — detectado en `[17.2]`, sigue sin resolver. Relevante para `[46.1]`/`[46.2]` (imagen de perfil por barco), que también reutilizará Cloudinary.
 - **Bug de build local de backend:** si `npm run build` "termina bien" pero `backend/dist/` queda desactualizado, borrar `backend/tsconfig.build.tsbuildinfo` y `backend/tsconfig.tsbuildinfo` antes de reconstruir.
@@ -157,4 +203,4 @@ Después de `[41.1]`, sigue `[41.2]` (Frontend: mostrar "te faltan X para tu pr�
 - **Trabajo en curso fuera del plan (configuración de dominio):** migración DNS de `clanes.site` a Cloudflare — sin tocar en sesiones recientes.
 - **Fixes puntuales fuera del orden del plan** (documentados en `tareas_realizadas.md`, sin ítem propio en `plan_de_trabajo.md`): ver historial completo ahí — incluye el rename del botón "Solicitar donación" → "Notificar nueva donación" en `RequestDonationForm.tsx`.
 - **Análisis de mercado (no es una tarea del plan):** `.docs/analisis_agentes/comparativa_mercado.md`.
-- **Commit/push:** al momento de escribir esto, **`[40.2]`, `[40.1]`, `[39.2]`, `[39.1]` y `[38.1]` (código + `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo) siguen sin commitear**, junto con `[37.1]`, `[36.6]`-`[36.9]` y el rename del botón de donación — todo pendiente de turnos anteriores de esta misma sesión, nunca commiteado. `[36.1]`-`[36.5]`, `[43.1]`, la regeneración de `package-lock.json` (fix de Railway) y las Etapas 36-49 agregadas al plan sí estaban commiteados y pusheados antes de este turno (verificar con `git log`/`git status` antes de asumir — este repo se commitea también por fuera de la conversación con Claude entre turnos).
+- **Commit/push:** al momento de escribir esto, **`[42.2]`, `[42.1]`, `[41.2]`, `[41.1]`, `[40.2]`, `[40.1]`, `[39.2]`, `[39.1]` y `[38.1]` (código + `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo) siguen sin commitear**, junto con `[37.1]`, `[36.6]`-`[36.9]` y el rename del botón de donación — todo pendiente de turnos anteriores de esta misma sesión, nunca commiteado. `[36.1]`-`[36.5]`, `[43.1]`, la regeneración de `package-lock.json` (fix de Railway) y las Etapas 36-49 agregadas al plan sí estaban commiteados y pusheados antes de este turno (verificar con `git log`/`git status` antes de asumir — este repo se commitea también por fuera de la conversación con Claude entre turnos).

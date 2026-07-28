@@ -80,18 +80,21 @@ enum GanadorEstado {
 }
 
 model User {
-  id              String         @id @default(cuid())
-  email           String         @unique
-  nombre          String
-  googleId        String         @unique
-  rol             Role           @default(JUGADOR)
-  estado          UserStatus     @default(PENDIENTE)
-  onboardingVisto Boolean        @default(false)
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-  ships           Ship[]
-  notifications   Notification[]
-  announcements   Announcement[]
+  id               String         @id @default(cuid())
+  email            String         @unique
+  nombre           String
+  googleId         String         @unique
+  rol              Role           @default(JUGADOR)
+  estado           UserStatus     @default(PENDIENTE)
+  onboardingVisto  Boolean        @default(false)
+  rachaActual      Int            @default(0)
+  rachaMaxima      Int            @default(0)
+  ultimaFechaRacha DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  ships            Ship[]
+  notifications    Notification[]
+  announcements    Announcement[]
 }
 
 model Ship {

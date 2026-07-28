@@ -113,8 +113,20 @@ describe('RaffleDetailPage', () => {
     const participantes: SorteoParticipantesResponse = {
       tipo: 'TICKETS',
       participantes: [
-        { shipId: 'ship-1', nombreBarco: 'chilenita', idCuenta: '3027', tickets: 3 },
-        { shipId: 'ship-2', nombreBarco: 'chilenitaa', idCuenta: '3109', tickets: 1 },
+        {
+          shipId: 'ship-1',
+          nombreBarco: 'chilenita',
+          idCuenta: '3027',
+          tickets: 3,
+          faltanParaProximoTicket: [],
+        },
+        {
+          shipId: 'ship-2',
+          nombreBarco: 'chilenitaa',
+          idCuenta: '3109',
+          tickets: 1,
+          faltanParaProximoTicket: [],
+        },
       ],
     };
     mockedFetchSorteoParticipantes.mockResolvedValue(participantes);
@@ -127,6 +139,81 @@ describe('RaffleDetailPage', () => {
     expect(
       screen.getByText('chilenitaa (3109) — 1 ticket(s)'),
     ).toBeInTheDocument();
+  });
+
+  it('muestra cuánto le falta a un barco para su próximo ticket', async () => {
+    mockedFetchSorteo.mockResolvedValue(sorteoTickets);
+    const participantes: SorteoParticipantesResponse = {
+      tipo: 'TICKETS',
+      participantes: [
+        {
+          shipId: 'ship-1',
+          nombreBarco: 'chilenita',
+          idCuenta: '3027',
+          tickets: 1,
+          faltanParaProximoTicket: [{ moneda: 'ORO', monto: 100_000_000 }],
+        },
+      ],
+    };
+    mockedFetchSorteoParticipantes.mockResolvedValue(participantes);
+
+    renderPage();
+
+    expect(
+      await screen.findByText(/te faltan 100\.000\.000 ORO para tu próximo ticket/),
+    ).toBeInTheDocument();
+  });
+
+  it('combina el progreso de varias reglas de ticket para el mismo barco', async () => {
+    mockedFetchSorteo.mockResolvedValue(sorteoTickets);
+    const participantes: SorteoParticipantesResponse = {
+      tipo: 'TICKETS',
+      participantes: [
+        {
+          shipId: 'ship-1',
+          nombreBarco: 'chilenita',
+          idCuenta: '3027',
+          tickets: 2,
+          faltanParaProximoTicket: [
+            { moneda: 'ORO', monto: 100_000_000 },
+            { moneda: 'PERLAS', monto: 50_000_000 },
+          ],
+        },
+      ],
+    };
+    mockedFetchSorteoParticipantes.mockResolvedValue(participantes);
+
+    renderPage();
+
+    expect(
+      await screen.findByText(
+        /te faltan 100\.000\.000 ORO o 50\.000\.000 PERLAS para tu próximo ticket/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('no muestra el mensaje de progreso si no hay reglas de ticket aplicables', async () => {
+    mockedFetchSorteo.mockResolvedValue(sorteoTickets);
+    const participantes: SorteoParticipantesResponse = {
+      tipo: 'TICKETS',
+      participantes: [
+        {
+          shipId: 'ship-1',
+          nombreBarco: 'chilenita',
+          idCuenta: '3027',
+          tickets: 1,
+          faltanParaProximoTicket: [],
+        },
+      ],
+    };
+    mockedFetchSorteoParticipantes.mockResolvedValue(participantes);
+
+    renderPage();
+
+    expect(
+      await screen.findByText('chilenita (3027) — 1 ticket(s)'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/te faltan/)).not.toBeInTheDocument();
   });
 
   it('muestra el listado ordenado con el valor de la métrica para RANKING', async () => {

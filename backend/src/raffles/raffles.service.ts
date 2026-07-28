@@ -498,12 +498,14 @@ export class RafflesService {
     sorteo: Awaited<ReturnType<RafflesService['loadSorteoConConfig']>>,
   ) {
     const ticketsPorBarco = new Map<string, number>();
+    // shipId -> (reglaId -> total donado en el rango de la regla)
+    const totalDonadoPorBarcoPorRegla = new Map<string, Map<string, number>>();
 
-    for (const regla of sorteo.reglasTicket) {
-      if (regla.criterio === 'ASISTENCIA_GUERRA') {
-        continue;
-      }
+    const reglasTickets = sorteo.reglasTicket.filter(
+      (regla) => regla.criterio !== 'ASISTENCIA_GUERRA',
+    );
 
+    for (const regla of reglasTickets) {
       const moneda = regla.criterio === 'DONACION_PERLAS' ? 'PERLAS' : 'ORO';
       const sumas = await this.prisma.donation.groupBy({
         by: ['shipId'],
@@ -526,6 +528,12 @@ export class RafflesService {
             (ticketsPorBarco.get(suma.shipId) ?? 0) + ticketsGanados,
           );
         }
+
+        const porRegla =
+          totalDonadoPorBarcoPorRegla.get(suma.shipId) ??
+          new Map<string, number>();
+        porRegla.set(regla.id, totalDonado);
+        totalDonadoPorBarcoPorRegla.set(suma.shipId, porRegla);
       }
     }
 
@@ -533,12 +541,24 @@ export class RafflesService {
 
     return ships
       .filter((ship) => (ticketsPorBarco.get(ship.id) ?? 0) > 0)
-      .map((ship) => ({
-        shipId: ship.id,
-        nombreBarco: ship.nombre,
-        idCuenta: ship.idCuenta,
-        tickets: ticketsPorBarco.get(ship.id) ?? 0,
-      }))
+      .map((ship) => {
+        const totalDonadoPorRegla = totalDonadoPorBarcoPorRegla.get(ship.id);
+        return {
+          shipId: ship.id,
+          nombreBarco: ship.nombre,
+          idCuenta: ship.idCuenta,
+          tickets: ticketsPorBarco.get(ship.id) ?? 0,
+          faltanParaProximoTicket: reglasTickets.map((regla) => {
+            const moneda =
+              regla.criterio === 'DONACION_PERLAS' ? 'PERLAS' : 'ORO';
+            const montoPorTicket = Number(regla.montoPorTicket);
+            const totalDonado = totalDonadoPorRegla?.get(regla.id) ?? 0;
+            const resto = totalDonado % montoPorTicket;
+            const monto = resto === 0 ? montoPorTicket : montoPorTicket - resto;
+            return { moneda, monto };
+          }),
+        };
+      })
       .sort((a, b) => b.tickets - a.tickets);
   }
 

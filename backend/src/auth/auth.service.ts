@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { User } from '../generated/prisma/client';
+import { calcularNuevaRacha } from './racha.utils';
 
 export interface GoogleProfile {
   googleId: string;
@@ -30,6 +31,27 @@ export class AuthService {
         email: profile.email,
         nombre: profile.nombre,
       },
+    });
+  }
+
+  /**
+   * Actualiza la racha de ingreso diario del usuario, si corresponde. Solo
+   * cuenta actividad de jugadores `APROBADO` — nunca reactiva ni cuenta
+   * para `PENDIENTE`/`RECHAZADO`/`DESACTIVADO`.
+   */
+  async actualizarRacha(user: User): Promise<User> {
+    if (user.estado !== 'APROBADO') {
+      return user;
+    }
+
+    const nuevaRacha = calcularNuevaRacha(user, new Date());
+    if (!nuevaRacha) {
+      return user;
+    }
+
+    return this.prisma.user.update({
+      where: { id: user.id },
+      data: nuevaRacha,
     });
   }
 

@@ -434,12 +434,14 @@ describe('RafflesService', () => {
         participantes: [],
         reglasTicket: [
           {
+            id: 'regla-oro',
             criterio: 'DONACION_ORO',
             montoPorTicket: 150_000_000,
             fechaDesde: new Date('2026-07-01'),
             fechaHasta: new Date('2026-07-31'),
           },
           {
+            id: 'regla-perlas',
             criterio: 'DONACION_PERLAS',
             montoPorTicket: 50_000_000,
             fechaDesde: new Date('2026-07-01'),
@@ -471,9 +473,129 @@ describe('RafflesService', () => {
             nombreBarco: 'Barco Uno',
             idCuenta: 'C1',
             tickets: 3,
+            faltanParaProximoTicket: [
+              { moneda: 'ORO', monto: 150_000_000 },
+              { moneda: 'PERLAS', monto: 50_000_000 },
+            ],
           },
         ],
       });
+    });
+
+    it('TICKETS: calcula "faltan para el próximo ticket" con donación intermedia (caso del ejemplo del plan)', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        tipo: 'TICKETS',
+        incluirTodosLosBarcos: false,
+        participantes: [],
+        reglasTicket: [
+          {
+            id: 'regla-oro',
+            criterio: 'DONACION_ORO',
+            montoPorTicket: 150_000_000,
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+        ],
+        criteriosRanking: [],
+      });
+      prisma.donation.groupBy.mockResolvedValueOnce([
+        { shipId: 'ship-1', _sum: { monto: 200_000_000 } }, // 1 ticket, sobran 50M
+      ]);
+      prisma.ship.findMany.mockResolvedValueOnce([
+        { id: 'ship-1', nombre: 'Barco Uno', idCuenta: 'C1' },
+      ]);
+
+      const result = await service.getParticipantes('sorteo-1');
+
+      expect(result).toEqual({
+        tipo: 'TICKETS',
+        participantes: [
+          {
+            shipId: 'ship-1',
+            nombreBarco: 'Barco Uno',
+            idCuenta: 'C1',
+            tickets: 1,
+            faltanParaProximoTicket: [{ moneda: 'ORO', monto: 100_000_000 }],
+          },
+        ],
+      });
+    });
+
+    it('TICKETS: cuando el total donado es un múltiplo exacto, faltan el monto completo del próximo ticket', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        tipo: 'TICKETS',
+        incluirTodosLosBarcos: false,
+        participantes: [],
+        reglasTicket: [
+          {
+            id: 'regla-oro',
+            criterio: 'DONACION_ORO',
+            montoPorTicket: 150_000_000,
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+        ],
+        criteriosRanking: [],
+      });
+      prisma.donation.groupBy.mockResolvedValueOnce([
+        { shipId: 'ship-1', _sum: { monto: 300_000_000 } }, // exacto, 2 tickets
+      ]);
+      prisma.ship.findMany.mockResolvedValueOnce([
+        { id: 'ship-1', nombre: 'Barco Uno', idCuenta: 'C1' },
+      ]);
+
+      const result = await service.getParticipantes('sorteo-1');
+
+      expect(
+        (result.participantes[0] as { faltanParaProximoTicket: unknown[] })
+          .faltanParaProximoTicket,
+      ).toEqual([{ moneda: 'ORO', monto: 150_000_000 }]);
+    });
+
+    it('TICKETS: un barco recién empezando (sin donaciones para una de las reglas combinadas) ve el monto completo pendiente en esa regla', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        tipo: 'TICKETS',
+        incluirTodosLosBarcos: false,
+        participantes: [],
+        reglasTicket: [
+          {
+            id: 'regla-oro',
+            criterio: 'DONACION_ORO',
+            montoPorTicket: 150_000_000,
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+          {
+            id: 'regla-perlas',
+            criterio: 'DONACION_PERLAS',
+            montoPorTicket: 50_000_000,
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+        ],
+        criteriosRanking: [],
+      });
+      prisma.donation.groupBy
+        .mockResolvedValueOnce([
+          { shipId: 'ship-1', _sum: { monto: 150_000_000 } }, // 1 ticket de oro exacto
+        ])
+        .mockResolvedValueOnce([]); // nada donado en perlas todavía
+      prisma.ship.findMany.mockResolvedValueOnce([
+        { id: 'ship-1', nombre: 'Barco Uno', idCuenta: 'C1' },
+      ]);
+
+      const result = await service.getParticipantes('sorteo-1');
+
+      expect(
+        (result.participantes[0] as { faltanParaProximoTicket: unknown[] })
+          .faltanParaProximoTicket,
+      ).toEqual([
+        { moneda: 'ORO', monto: 150_000_000 },
+        { moneda: 'PERLAS', monto: 50_000_000 },
+      ]);
     });
 
     it('RANKING ordena por cantidad de donaciones de oro descendente', async () => {

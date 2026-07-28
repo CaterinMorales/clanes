@@ -1051,7 +1051,7 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 
 ---
 
-## Etapa 41 — Progreso visible hacia el próximo ticket de un sorteo
+## Etapa 41 — Progreso visible hacia el próximo ticket de un sorteo (COMPLETA)
 
 **Origen:** propuesta de mejora de enganche/retención (a pedido de la usuaria, tras una pregunta exploratoria sobre qué agregar para que los jugadores quieran interactuar seguido con la app). Mostrar solo el total donado es un dato frío; mostrar "te faltan 12.000.000 de oro para tu próximo ticket" convierte ese número en una meta cercana y concreta — efecto de "progreso dotado" (endowed progress), uno de los gatillos de enganche más simples de implementar sobre algo que ya existe.
 
@@ -1064,13 +1064,13 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **No se guarda nada nuevo en base de datos** — es un cálculo derivado en el mismo momento de responder el endpoint de participantes, no un valor persistido.
 
 #### [41.1] Backend: exponer el progreso hacia el próximo ticket en el endpoint de participantes
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** extender la respuesta de `GET /sorteos/:id/participantes` (de `[36.2]`) para sorteos `TICKETS`: por cada barco, además del total de tickets, incluir `faltanParaProximoTicket` por cada regla aplicable (moneda + monto restante).
 - **Verificación:** con un sorteo de regla "150M oro = 1 ticket" y un barco que donó 200M, confirmar que el endpoint devuelve 1 ticket y "faltan 100M" para el segundo.
 - **Prueba unitaria:** casos de cálculo del resto (exacto en el límite, recién empezando, con varias reglas combinadas).
 
 #### [41.2] Frontend: mostrar el progreso hacia el próximo ticket
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** en la pantalla de participantes del sorteo (`[36.7]`), agregar el dato "te faltan X para tu próximo ticket" junto a la cantidad de tickets del barco del jugador. Evaluar en la implementación si conviene además un widget resumen en Inicio/Donaciones.
 - **Verificación:** como jugador con donaciones parciales hacia un ticket, ver el mensaje con el monto exacto restante.
 - **Prueba unitaria:** test de componente para el mensaje de progreso, con distintos casos de monto restante.
@@ -1079,7 +1079,7 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 
 ---
 
-## Etapa 42 — Racha de ingreso diario (streak)
+## Etapa 42 — Racha de ingreso diario (streak) (COMPLETA)
 
 **Origen:** propuesta de mejora de enganche/retención (misma conversación exploratoria que la Etapa 41). Un contador de días consecutivos que se rompe si el jugador no entra genera aversión a la pérdida (no querer "cortar la racha"), un gatillo de retención más fuerte que la expectativa de ganar algo nuevo.
 
@@ -1092,13 +1092,13 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **No aplica a jugadores `PENDIENTE`/`RECHAZADO`** — la racha solo tiene sentido para quien ya puede usar el sistema (`APROBADO`); no se cuenta actividad de alguien esperando aprobación.
 
 #### [42.1] Backend: calcular y persistir la racha en cada `GET /auth/me`
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** agregar `rachaActual`, `rachaMaxima`, `ultimaFechaRacha` a `User` en `schema.prisma` (migración puramente aditiva). En `AuthController#me` (o un servicio nuevo llamado desde ahí), antes de devolver el usuario, actualizar la racha según la lógica de arriba, solo si `estado === 'APROBADO'`.
 - **Verificación:** simular días distintos (ajustando `ultimaFechaRacha` directo en la base) y confirmar que `GET /auth/me` incrementa, mantiene o resetea la racha según corresponda.
 - **Prueba unitaria:** casos de racha (primer ingreso, día consecutivo, mismo día repetido, salto de más de un día, jugador no aprobado no cuenta).
 
 #### [42.2] Frontend: mostrar la racha actual
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** indicador de racha (ej. en `Sidebar.tsx`, cerca del nombre de usuario o del botón de cerrar sesión) usando `rachaActual` del `useCurrentUser` ya existente (no requiere una query nueva, el dato ya viaja en `/auth/me`).
 - **Verificación:** como jugador aprobado, confirmar que el número de racha se ve y coincide con lo que devuelve el backend.
 - **Prueba unitaria:** test de componente para el indicador de racha (se muestra con el valor correcto, no se muestra si es 0 o si el usuario no está aprobado).
