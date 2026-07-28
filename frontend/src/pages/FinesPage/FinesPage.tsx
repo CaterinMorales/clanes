@@ -18,11 +18,11 @@ const fineSchema = z
     motivo: z.string().trim().min(1, 'Ingresá el motivo.'),
     fechaLimite: z.string().min(1, 'Ingresá la fecha límite.'),
     paraTodos: z.boolean(),
-    userIds: z.array(z.string()),
+    shipIds: z.array(z.string()),
   })
-  .refine((data) => data.paraTodos || data.userIds.length > 0, {
-    message: 'Seleccioná al menos un jugador, o marcá "aplicar a todos".',
-    path: ['userIds'],
+  .refine((data) => data.paraTodos || data.shipIds.length > 0, {
+    message: 'Seleccioná al menos un barco, o marcá "aplicar a todos".',
+    path: ['shipIds'],
   });
 
 type FormValues = z.infer<typeof fineSchema>;
@@ -51,7 +51,7 @@ export function FinesPage() {
       motivo: '',
       fechaLimite: '',
       paraTodos: false,
-      userIds: [],
+      shipIds: [],
     },
   });
 
@@ -65,7 +65,7 @@ export function FinesPage() {
         motivo: values.motivo,
         fechaLimite: new Date(`${values.fechaLimite}T23:59:59`).toISOString(),
         paraTodos: values.paraTodos,
-        userIds: values.paraTodos ? undefined : values.userIds,
+        shipIds: values.paraTodos ? undefined : values.shipIds,
       }),
   });
 
@@ -87,14 +87,7 @@ export function FinesPage() {
     );
   }
 
-  const jugadoresUnicos = Array.from(
-    new Map(
-      (playersQuery.data ?? []).map((player) => [
-        player.userId,
-        player.nombreBarco,
-      ]),
-    ),
-  );
+  const barcos = playersQuery.data ?? [];
 
   return (
     <div className={styles.wrapper}>
@@ -110,7 +103,7 @@ export function FinesPage() {
       <form
         onSubmit={handleSubmit((values) => {
           mutation.mutate(values, {
-            onSuccess: () => reset({ ...values, userIds: [], paraTodos: false }),
+            onSuccess: () => reset({ ...values, shipIds: [], paraTodos: false }),
           });
         })}
         className={styles.form}
@@ -165,31 +158,31 @@ export function FinesPage() {
         {!paraTodos && (
           <Controller
             control={control}
-            name="userIds"
+            name="shipIds"
             render={({ field }) => (
               <div className={styles.playersList}>
-                {jugadoresUnicos.map(([userId, nombre]) => (
-                  <label key={userId} className={styles.checkboxLabel}>
+                {barcos.map((barco) => (
+                  <label key={barco.id} className={styles.checkboxLabel}>
                     <input
                       type="checkbox"
-                      checked={field.value.includes(userId)}
+                      checked={field.value.includes(barco.id)}
                       onChange={(event) => {
                         field.onChange(
                           event.target.checked
-                            ? [...field.value, userId]
-                            : field.value.filter((id) => id !== userId),
+                            ? [...field.value, barco.id]
+                            : field.value.filter((id) => id !== barco.id),
                         );
                       }}
                     />
-                    {nombre}
+                    {barco.nombreBarco} ({barco.idCuenta})
                   </label>
                 ))}
               </div>
             )}
           />
         )}
-        {errors.userIds && (
-          <span className={styles.error}>{errors.userIds.message}</span>
+        {errors.shipIds && (
+          <span className={styles.error}>{errors.shipIds.message}</span>
         )}
 
         <button

@@ -2,6 +2,7 @@ import { apiFetch } from '../../lib/api';
 import type { Moneda } from '../../types/donation';
 
 export interface ReturnSummaryRow {
+  shipId: string;
   userId: string;
   barco: string;
   donadoOro: string;
@@ -13,7 +14,7 @@ export interface ReturnSummaryRow {
 }
 
 export interface CreateReturnInput {
-  userId: string;
+  shipId: string;
   monto: number;
   moneda: Moneda;
 }

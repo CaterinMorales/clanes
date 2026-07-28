@@ -8,7 +8,6 @@ import { NotificationsService } from '../notifications/notifications.service';
 describe('FinesService', () => {
   let service: FinesService;
   let prisma: {
-    user: { findMany: jest.Mock };
     ship: { findMany: jest.Mock };
     $transaction: jest.Mock;
   };
@@ -26,7 +25,7 @@ describe('FinesService', () => {
     motivo: 'Incumplimiento de norma del clan',
     fechaLimite: fechaFutura,
     paraTodos: false,
-    userIds: ['jugador-1', 'jugador-2'],
+    shipIds: ['ship-1', 'ship-2'],
   };
 
   beforeEach(async () => {
@@ -35,14 +34,7 @@ describe('FinesService', () => {
     };
 
     prisma = {
-      user: { findMany: jest.fn() },
-      ship: {
-        findMany: jest.fn().mockResolvedValue([
-          { id: 'ship-1', userId: 'jugador-1' },
-          { id: 'ship-2', userId: 'jugador-2' },
-          { id: 'ship-3', userId: 'jugador-3' },
-        ]),
-      },
+      ship: { findMany: jest.fn() },
       $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
         callback(tx),
       ),
@@ -61,10 +53,10 @@ describe('FinesService', () => {
   });
 
   describe('destinatarios específicos', () => {
-    it('genera exactamente una Donation MULTA por cada destinatario indicado', async () => {
-      prisma.user.findMany.mockResolvedValue([
-        { id: 'jugador-1' },
-        { id: 'jugador-2' },
+    it('genera exactamente una Donation MULTA por cada barco indicado', async () => {
+      prisma.ship.findMany.mockResolvedValue([
+        { id: 'ship-1', userId: 'jugador-1' },
+        { id: 'ship-2', userId: 'jugador-2' },
       ]);
 
       const result = await service.create(validInput);
@@ -86,29 +78,31 @@ describe('FinesService', () => {
       expect(result.multasGeneradas).toBe(2);
     });
 
-    it('no genera nada para jugadores fuera de la selección', async () => {
-      prisma.user.findMany.mockResolvedValue([
-        { id: 'jugador-1' },
-        { id: 'jugador-2' },
+    it('no genera nada para barcos fuera de la selección', async () => {
+      prisma.ship.findMany.mockResolvedValue([
+        { id: 'ship-1', userId: 'jugador-1' },
+        { id: 'ship-2', userId: 'jugador-2' },
       ]);
 
       await service.create(validInput);
 
-      expect(prisma.user.findMany).toHaveBeenCalledWith({
-        where: { id: { in: ['jugador-1', 'jugador-2'] }, estado: 'APROBADO' },
-        select: { id: true },
+      expect(prisma.ship.findMany).toHaveBeenCalledWith({
+        where: { id: { in: ['ship-1', 'ship-2'] }, user: { estado: 'APROBADO' } },
+        select: { id: true, userId: true },
       });
     });
 
     it('rechaza si la lista de destinatarios está vacía', async () => {
       await expect(
-        service.create({ ...validInput, userIds: [] }),
+        service.create({ ...validInput, shipIds: [] }),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    it('rechaza si algún destinatario no existe o no está aprobado', async () => {
-      prisma.user.findMany.mockResolvedValue([{ id: 'jugador-1' }]);
+    it('rechaza si algún barco destinatario no existe o no está aprobado', async () => {
+      prisma.ship.findMany.mockResolvedValue([
+        { id: 'ship-1', userId: 'jugador-1' },
+      ]);
 
       await expect(service.create(validInput)).rejects.toThrow(
         BadRequestException,
@@ -118,32 +112,50 @@ describe('FinesService', () => {
   });
 
   describe('multa a todos', () => {
-    it('genera una Donation MULTA por cada jugador APROBADO', async () => {
-      prisma.user.findMany.mockResolvedValue([
-        { id: 'jugador-1' },
-        { id: 'jugador-2' },
-        { id: 'jugador-3' },
+    it('genera una Donation MULTA por cada barco de un jugador APROBADO', async () => {
+      prisma.ship.findMany.mockResolvedValue([
+        { id: 'ship-1', userId: 'jugador-1' },
+        { id: 'ship-2', userId: 'jugador-2' },
+        { id: 'ship-3', userId: 'jugador-3' },
       ]);
 
       const result = await service.create({
         ...validInput,
         paraTodos: true,
-        userIds: undefined,
+        shipIds: undefined,
       });
 
-      expect(prisma.user.findMany).toHaveBeenCalledWith({
-        where: { estado: 'APROBADO' },
-        select: { id: true },
+      expect(prisma.ship.findMany).toHaveBeenCalledWith({
+        where: { user: { estado: 'APROBADO' } },
+        select: { id: true, userId: true },
       });
       expect(result.multasGeneradas).toBe(3);
+    });
+
+    it('genera 2 multas para un jugador con 2 barcos, una por cada uno', async () => {
+      prisma.ship.findMany.mockResolvedValue([
+        { id: 'ship-1a', userId: 'jugador-1' },
+        { id: 'ship-1b', userId: 'jugador-1' },
+      ]);
+
+      await service.create({
+        ...validInput,
+        paraTodos: true,
+        shipIds: undefined,
+      });
+
+      const shipIdsGenerados = (
+        tx.donation.createMany.mock.calls[0][0].data as { shipId: string }[]
+      ).map((donation) => donation.shipId);
+      expect(shipIdsGenerados).toEqual(['ship-1a', 'ship-1b']);
     });
   });
 
   describe('notificaciones', () => {
-    it('crea una notificación OBLIGACION_GENERADA para cada destinatario', async () => {
-      prisma.user.findMany.mockResolvedValue([
-        { id: 'jugador-1' },
-        { id: 'jugador-2' },
+    it('crea una notificación OBLIGACION_GENERADA para el dueño de cada barco destinatario', async () => {
+      prisma.ship.findMany.mockResolvedValue([
+        { id: 'ship-1', userId: 'jugador-1' },
+        { id: 'ship-2', userId: 'jugador-2' },
       ]);
 
       await service.create(validInput);

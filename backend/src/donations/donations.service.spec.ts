@@ -433,15 +433,62 @@ describe('DonationsService', () => {
   });
 
   describe('findMe', () => {
-    it('filtra por los barcos del userId indicado', async () => {
+    it('filtra por los barcos del userId indicado, incluyendo el nombre del barco', async () => {
       prisma.donation.findMany.mockResolvedValue([]);
 
       await service.findMe('user-1');
 
       expect(prisma.donation.findMany).toHaveBeenCalledWith({
         where: { ship: { userId: 'user-1' } },
+        include: { ship: { select: { nombre: true, idCuenta: true } } },
         orderBy: { fecha: 'desc' },
       });
+    });
+
+    it('expone el nombre del barco de cada donación, para distinguir cuentas de un mismo jugador', async () => {
+      prisma.donation.findMany.mockResolvedValue([
+        {
+          id: 'donation-1',
+          monto: 100,
+          moneda: 'ORO',
+          fecha: new Date('2026-01-01'),
+          motivo: 'Aporte',
+          tipo: 'OBLIGATORIA',
+          estado: 'PENDIENTE',
+          evidenciaUrl: null,
+          comentarioAdmin: null,
+          motivoRechazo: null,
+          ship: { nombre: 'chilenita', idCuenta: '3027' },
+        },
+        {
+          id: 'donation-2',
+          monto: 100,
+          moneda: 'ORO',
+          fecha: new Date('2026-01-01'),
+          motivo: 'Aporte',
+          tipo: 'OBLIGATORIA',
+          estado: 'PENDIENTE',
+          evidenciaUrl: null,
+          comentarioAdmin: null,
+          motivoRechazo: null,
+          ship: { nombre: 'chilenitaa', idCuenta: '3109' },
+        },
+      ]);
+
+      const result = await service.findMe('user-1');
+
+      expect(result).toEqual([
+        expect.objectContaining({
+          id: 'donation-1',
+          barco: 'chilenita',
+          idCuenta: '3027',
+        }),
+        expect.objectContaining({
+          id: 'donation-2',
+          barco: 'chilenitaa',
+          idCuenta: '3109',
+        }),
+      ]);
     });
 
     it('incluye donaciones en los tres estados y expone motivoRechazo/comentarioAdmin', async () => {
@@ -457,6 +504,7 @@ describe('DonationsService', () => {
           evidenciaUrl: null,
           comentarioAdmin: null,
           motivoRechazo: null,
+          ship: { nombre: 'El Halcón', idCuenta: '1000' },
         },
         {
           id: 'donation-2',
@@ -469,6 +517,7 @@ describe('DonationsService', () => {
           evidenciaUrl: 'https://res.cloudinary.com/demo/image/upload/x.jpg',
           comentarioAdmin: null,
           motivoRechazo: null,
+          ship: { nombre: 'El Halcón', idCuenta: '1000' },
         },
         {
           id: 'donation-3',
@@ -481,6 +530,7 @@ describe('DonationsService', () => {
           evidenciaUrl: null,
           comentarioAdmin: 'Ver comentario del admin',
           motivoRechazo: 'Evidencia poco clara',
+          ship: { nombre: 'El Halcón', idCuenta: '1000' },
         },
       ]);
 

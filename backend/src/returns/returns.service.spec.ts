@@ -7,16 +7,14 @@ import { PrismaService } from '../prisma/prisma.service';
 describe('ReturnsService', () => {
   let service: ReturnsService;
   let prisma: {
-    user: { findUnique: jest.Mock; findMany: jest.Mock };
-    ship: { findUnique: jest.Mock };
+    ship: { findUnique: jest.Mock; findMany: jest.Mock };
     retorno: { create: jest.Mock; groupBy: jest.Mock };
     donation: { groupBy: jest.Mock };
   };
 
   beforeEach(async () => {
     prisma = {
-      user: { findUnique: jest.fn(), findMany: jest.fn() },
-      ship: { findUnique: jest.fn() },
+      ship: { findUnique: jest.fn(), findMany: jest.fn() },
       retorno: { create: jest.fn(), groupBy: jest.fn() },
       donation: { groupBy: jest.fn() },
     };
@@ -84,8 +82,8 @@ describe('ReturnsService', () => {
   });
 
   describe('findSummary', () => {
-    it('devuelve lista vacía si no hay jugadores con barcos declarados', async () => {
-      prisma.user.findMany.mockResolvedValue([]);
+    it('devuelve lista vacía si no hay barcos declarados', async () => {
+      prisma.ship.findMany.mockResolvedValue([]);
       prisma.donation.groupBy.mockResolvedValue([]);
       prisma.retorno.groupBy.mockResolvedValue([]);
 
@@ -94,10 +92,10 @@ describe('ReturnsService', () => {
       expect(result).toEqual([]);
     });
 
-    it('calcula donado/retornado por moneda para cada jugador, sumando todos sus barcos', async () => {
-      prisma.user.findMany.mockResolvedValue([
-        { id: 'user-1', ships: [{ id: 'ship-1', nombre: 'El Halcón' }] },
-        { id: 'user-2', ships: [{ id: 'ship-2', nombre: 'La Perla Negra' }] },
+    it('calcula donado/retornado por moneda para cada barco', async () => {
+      prisma.ship.findMany.mockResolvedValue([
+        { id: 'ship-1', nombre: 'El Halcón', userId: 'user-1' },
+        { id: 'ship-2', nombre: 'La Perla Negra', userId: 'user-2' },
       ]);
       prisma.donation.groupBy.mockResolvedValue([
         { shipId: 'ship-1', moneda: 'ORO', _sum: { monto: 80 } },
@@ -120,6 +118,7 @@ describe('ReturnsService', () => {
       });
       expect(result).toEqual([
         {
+          shipId: 'ship-1',
           userId: 'user-1',
           barco: 'El Halcón',
           donadoOro: 80,
@@ -130,6 +129,7 @@ describe('ReturnsService', () => {
           restantePerlas: 20,
         },
         {
+          shipId: 'ship-2',
           userId: 'user-2',
           barco: 'La Perla Negra',
           donadoOro: 0,
@@ -143,8 +143,8 @@ describe('ReturnsService', () => {
     });
 
     it('calcula el restante como donado menos retornado, por moneda', async () => {
-      prisma.user.findMany.mockResolvedValue([
-        { id: 'user-1', ships: [{ id: 'ship-1', nombre: 'El Halcón' }] },
+      prisma.ship.findMany.mockResolvedValue([
+        { id: 'ship-1', nombre: 'El Halcón', userId: 'user-1' },
       ]);
       prisma.donation.groupBy.mockResolvedValue([
         { shipId: 'ship-1', moneda: 'ORO', _sum: { monto: 100 } },
@@ -159,15 +159,10 @@ describe('ReturnsService', () => {
       expect(result[0].restantePerlas).toBe(0);
     });
 
-    it('suma el donado/retornado de dos barcos distintos del mismo jugador en un solo total', async () => {
-      prisma.user.findMany.mockResolvedValue([
-        {
-          id: 'user-1',
-          ships: [
-            { id: 'ship-1', nombre: 'El Halcón' },
-            { id: 'ship-2', nombre: 'La Perla Negra' },
-          ],
-        },
+    it('un jugador con 2 barcos distintos aparece como 2 filas separadas, cada una con su propio restante', async () => {
+      prisma.ship.findMany.mockResolvedValue([
+        { id: 'ship-1', nombre: 'El Halcón', userId: 'user-1' },
+        { id: 'ship-2', nombre: 'La Perla Negra', userId: 'user-1' },
       ]);
       prisma.donation.groupBy.mockResolvedValue([
         { shipId: 'ship-1', moneda: 'ORO', _sum: { monto: 50 } },
@@ -181,11 +176,18 @@ describe('ReturnsService', () => {
 
       expect(result).toEqual([
         expect.objectContaining({
-          userId: 'user-1',
+          shipId: 'ship-1',
           barco: 'El Halcón',
-          donadoOro: 80,
+          donadoOro: 50,
+          retornadoOro: 0,
+          restanteOro: 50,
+        }),
+        expect.objectContaining({
+          shipId: 'ship-2',
+          barco: 'La Perla Negra',
+          donadoOro: 30,
           retornadoOro: 10,
-          restanteOro: 70,
+          restanteOro: 20,
         }),
       ]);
     });

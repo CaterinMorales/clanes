@@ -189,11 +189,14 @@ export class DonationsService {
   async findMe(userId: string) {
     const donations = await this.prisma.donation.findMany({
       where: { ship: { userId } },
+      include: { ship: { select: { nombre: true, idCuenta: true } } },
       orderBy: { fecha: 'desc' },
     });
 
     return donations.map((donation) => ({
       id: donation.id,
+      barco: donation.ship.nombre,
+      idCuenta: donation.ship.idCuenta,
       monto: donation.monto,
       moneda: donation.moneda,
       fecha: donation.fecha,

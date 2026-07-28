@@ -24,12 +24,9 @@ export class DonationRulesService {
   async create(input: CreateDonationRuleInput) {
     this.validate(input);
 
-    const jugadoresQueCumplen = await this.findJugadoresQueCumplen(
+    const barcosQueCumplen = await this.findBarcosQueCumplen(
       input.condicion,
       input.nivel,
-    );
-    const shipIdPorUsuario = await this.resolveShipIdsPorUsuario(
-      jugadoresQueCumplen,
     );
 
     const result = await this.prisma.$transaction(async (tx) => {
@@ -43,13 +40,9 @@ export class DonationRulesService {
         },
       });
 
-      const shipIds = jugadoresQueCumplen
-        .map((userId) => shipIdPorUsuario.get(userId))
-        .filter((shipId): shipId is string => !!shipId);
-
-      if (shipIds.length > 0) {
+      if (barcosQueCumplen.length > 0) {
         await tx.donation.createMany({
-          data: shipIds.map((shipId) => ({
+          data: barcosQueCumplen.map(({ shipId }) => ({
             shipId,
             monto: input.monto,
             moneda: input.moneda,
@@ -61,12 +54,12 @@ export class DonationRulesService {
         });
       }
 
-      return { rule, donacionesGeneradas: shipIds.length };
+      return { rule, donacionesGeneradas: barcosQueCumplen.length };
     });
 
-    if (jugadoresQueCumplen.length > 0) {
+    if (barcosQueCumplen.length > 0) {
       await this.notifyObligacionGenerada(
-        jugadoresQueCumplen,
+        barcosQueCumplen.map(({ userId }) => userId),
         input.motivo.trim(),
       );
     }
@@ -124,72 +117,35 @@ export class DonationRulesService {
   }
 
   /**
-   * Resuelve el barco al que se le imputa la donación obligatoria generada
-   * para cada jugador: hoy (pendiente [32.2]) se sigue generando **una sola**
-   * donación por jugador, no una por barco calificado — se le asigna a su
-   * barco más antiguo declarado. El día que se evalúe/genere por barco
-   * (Etapa 32, sub-tarea 32.2), este método deja de ser necesario.
+   * Cada barco declarado se evalúa de forma independiente contra su propio
+   * nivelMapa — un jugador con 2 barcos que califican genera 2 donaciones
+   * (una por barco), no una sola imputada arbitrariamente a uno de ellos.
    */
-  private async resolveShipIdsPorUsuario(
-    userIds: string[],
-  ): Promise<Map<string, string>> {
-    if (userIds.length === 0) {
-      return new Map();
-    }
-
-    const ships = await this.prisma.ship.findMany({
-      where: { userId: { in: userIds } },
-      orderBy: { createdAt: 'asc' },
-      select: { id: true, userId: true },
-    });
-
-    const shipIdPorUsuario = new Map<string, string>();
-    for (const ship of ships) {
-      if (!shipIdPorUsuario.has(ship.userId)) {
-        shipIdPorUsuario.set(ship.userId, ship.id);
-      }
-    }
-    return shipIdPorUsuario;
-  }
-
-  /**
-   * Un jugador puede tener más de un barco: se lo evalúa por el nivel más
-   * alto entre todos sus barcos (si califica por su barco principal, la
-   * obligación aplica aunque haya declarado otro barco de nivel menor).
-   */
-  private async findJugadoresQueCumplen(
+  private async findBarcosQueCumplen(
     condicion: NivelCondicion,
     nivel: number,
-  ): Promise<string[]> {
+  ): Promise<{ shipId: string; userId: string }[]> {
     const ships = await this.prisma.ship.findMany({
       where: { user: { estado: 'APROBADO' } },
-      select: { userId: true, nivelMapa: true },
+      select: { id: true, userId: true, nivelMapa: true },
     });
 
-    const maxPorUsuario = new Map<string, number>();
-    for (const ship of ships) {
-      const actual = maxPorUsuario.get(ship.userId) ?? -Infinity;
-      if (ship.nivelMapa > actual) {
-        maxPorUsuario.set(ship.userId, ship.nivelMapa);
-      }
-    }
-
-    const cumple = (nivelJugador: number) => {
+    const cumple = (nivelBarco: number) => {
       switch (condicion) {
         case 'IGUAL':
-          return nivelJugador === nivel;
+          return nivelBarco === nivel;
         case 'MAYOR_IGUAL':
-          return nivelJugador >= nivel;
+          return nivelBarco >= nivel;
         case 'MENOR_IGUAL':
-          return nivelJugador <= nivel;
+          return nivelBarco <= nivel;
         default:
           return false;
       }
     };
 
-    return Array.from(maxPorUsuario.entries())
-      .filter(([, nivelJugador]) => cumple(nivelJugador))
-      .map(([userId]) => userId);
+    return ships
+      .filter((ship) => cumple(ship.nivelMapa))
+      .map((ship) => ({ shipId: ship.id, userId: ship.userId }));
   }
 
   private validate(input: CreateDonationRuleInput) {

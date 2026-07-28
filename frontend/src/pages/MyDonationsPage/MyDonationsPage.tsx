@@ -13,6 +13,12 @@ import { clearToken } from '../../lib/session';
 import styles from './MyDonationsPage.module.scss';
 
 const baseColumns: ColumnDef<MyDonationRow, unknown>[] = [
+  {
+    id: 'barco',
+    header: 'Barco',
+    cell: ({ row }) =>
+      `${row.original.barco} (${row.original.idCuenta})`,
+  },
   { accessorKey: 'monto', header: 'Monto' },
   { accessorKey: 'moneda', header: 'Moneda' },
   {

@@ -38,21 +38,14 @@ export class ReturnsService {
   }
 
   /**
-   * Resumen por jugador (no todavía por barco individual — eso es [32.2]):
-   * suma el donado/retornado de todos los barcos de cada jugador, mostrando
-   * el nombre de su barco más antiguo como etiqueta.
+   * Un jugador con 2+ barcos aparece con una fila por cada uno: donaciones y
+   * retornos ya no se mezclan entre cuentas del mismo jugador (Etapa 32).
    */
   async findSummary() {
-    const users = await this.prisma.user.findMany({
-      where: { estado: 'APROBADO', ships: { some: {} } },
+    const ships = await this.prisma.ship.findMany({
+      where: { user: { estado: 'APROBADO' } },
       orderBy: { createdAt: 'asc' },
-      select: {
-        id: true,
-        ships: {
-          orderBy: { createdAt: 'asc' },
-          select: { id: true, nombre: true },
-        },
-      },
+      select: { id: true, nombre: true, userId: true },
     });
 
     const [donaciones, retornos] = await Promise.all([
@@ -69,29 +62,28 @@ export class ReturnsService {
 
     const sumaPara = (
       rows: { shipId: string; moneda: Moneda; _sum: { monto: unknown } }[],
-      shipIds: string[],
+      shipId: string,
       moneda: Moneda,
     ) =>
-      rows
-        .filter((row) => shipIds.includes(row.shipId) && row.moneda === moneda)
-        .reduce((total, row) => total + Number(row._sum.monto ?? 0), 0);
+      rows.find((row) => row.shipId === shipId && row.moneda === moneda)
+        ?._sum.monto ?? 0;
 
-    return users.map((user) => {
-      const shipIds = user.ships.map((ship) => ship.id);
-      const donadoOro = sumaPara(donaciones, shipIds, 'ORO');
-      const donadoPerlas = sumaPara(donaciones, shipIds, 'PERLAS');
-      const retornadoOro = sumaPara(retornos, shipIds, 'ORO');
-      const retornadoPerlas = sumaPara(retornos, shipIds, 'PERLAS');
+    return ships.map((ship) => {
+      const donadoOro = sumaPara(donaciones, ship.id, 'ORO');
+      const donadoPerlas = sumaPara(donaciones, ship.id, 'PERLAS');
+      const retornadoOro = sumaPara(retornos, ship.id, 'ORO');
+      const retornadoPerlas = sumaPara(retornos, ship.id, 'PERLAS');
 
       return {
-        userId: user.id,
-        barco: user.ships[0]?.nombre ?? '—',
+        shipId: ship.id,
+        userId: ship.userId,
+        barco: ship.nombre,
         donadoOro,
         donadoPerlas,
         retornadoOro,
         retornadoPerlas,
-        restanteOro: donadoOro - retornadoOro,
-        restantePerlas: donadoPerlas - retornadoPerlas,
+        restanteOro: Number(donadoOro) - Number(retornadoOro),
+        restantePerlas: Number(donadoPerlas) - Number(retornadoPerlas),
       };
     });
   }
