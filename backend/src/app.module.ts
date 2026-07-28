@@ -21,6 +21,7 @@ import { AnnouncementsModule } from './announcements/announcements.module';
 import { ClanSettingsModule } from './clan-settings/clan-settings.module';
 import { ReturnsModule } from './returns/returns.module';
 import { PermissionsModule } from './permissions/permissions.module';
+import { RafflesModule } from './raffles/raffles.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { PermissionsModule } from './permissions/permissions.module';
     ClanSettingsModule,
     ReturnsModule,
     PermissionsModule,
+    RafflesModule,
   ],
   controllers: [AppController],
   providers: [
