@@ -3,9 +3,13 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { RafflesService } from './raffles.service';
 import type { CreateSorteoInput } from './raffles.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { AnnouncementsService } from '../announcements/announcements.service';
 
 describe('RafflesService', () => {
   let service: RafflesService;
+  let notificationsService: { create: jest.Mock; createMany: jest.Mock };
+  let announcementsService: { create: jest.Mock };
   let prisma: {
     sorteo: {
       create: jest.Mock;
@@ -15,6 +19,8 @@ describe('RafflesService', () => {
     };
     sorteoPremio: { findUnique: jest.Mock };
     sorteoGanador: { findFirst: jest.Mock; findMany: jest.Mock };
+    sorteoParticipante: { findMany: jest.Mock };
+    user: { findMany: jest.Mock };
     ship: { findMany: jest.Mock };
     donation: { groupBy: jest.Mock };
     $transaction: jest.Mock;
@@ -118,6 +124,8 @@ describe('RafflesService', () => {
         findFirst: jest.fn().mockResolvedValue(null),
         findMany: jest.fn().mockResolvedValue([]),
       },
+      sorteoParticipante: { findMany: jest.fn().mockResolvedValue([]) },
+      user: { findMany: jest.fn().mockResolvedValue([]) },
       ship: { findMany: jest.fn().mockResolvedValue([]) },
       donation: { groupBy: jest.fn().mockResolvedValue([]) },
       $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
@@ -125,10 +133,20 @@ describe('RafflesService', () => {
       ),
     };
 
+    notificationsService = {
+      create: jest.fn(),
+      createMany: jest.fn().mockResolvedValue({ count: 0 }),
+    };
+    announcementsService = {
+      create: jest.fn().mockResolvedValue({ id: 'anuncio-1' }),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RafflesService,
         { provide: PrismaService, useValue: prisma },
+        { provide: NotificationsService, useValue: notificationsService },
+        { provide: AnnouncementsService, useValue: announcementsService },
       ],
     }).compile();
 
@@ -962,6 +980,127 @@ describe('RafflesService', () => {
       await expect(
         service.asignarPorRanking('sorteo-1', 'premio-1'),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('publicar', () => {
+    it('lanza NotFoundException si el sorteo no existe', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce(null);
+
+      await expect(service.publicar('sorteo-x', 'admin-1')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('rechaza publicar un sorteo que no está en borrador', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        titulo: 'Sorteo de prueba',
+        tipo: 'AZAR',
+        estado: 'PUBLICADO',
+        incluirTodosLosBarcos: true,
+      });
+
+      await expect(service.publicar('sorteo-1', 'admin-1')).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.sorteo.update).not.toHaveBeenCalled();
+      expect(announcementsService.create).not.toHaveBeenCalled();
+    });
+
+    it('AZAR con incluirTodosLosBarcos notifica a todos los jugadores aprobados', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        titulo: 'Sorteo de prueba',
+        tipo: 'AZAR',
+        estado: 'BORRADOR',
+        incluirTodosLosBarcos: true,
+      });
+      prisma.user.findMany.mockResolvedValueOnce([
+        { id: 'user-1' },
+        { id: 'user-2' },
+      ]);
+
+      await service.publicar('sorteo-1', 'admin-1');
+
+      expect(notificationsService.createMany).toHaveBeenCalledWith([
+        expect.objectContaining({
+          userId: 'user-1',
+          tipo: 'SORTEO_PUBLICADO',
+          referenciaId: 'sorteo-1',
+        }),
+        expect.objectContaining({
+          userId: 'user-2',
+          tipo: 'SORTEO_PUBLICADO',
+          referenciaId: 'sorteo-1',
+        }),
+      ]);
+      expect(prisma.sorteo.update).toHaveBeenCalledWith({
+        where: { id: 'sorteo-1' },
+        data: { estado: 'PUBLICADO' },
+      });
+      expect(announcementsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          titulo: expect.stringContaining('Sorteo de prueba'),
+          autorId: 'admin-1',
+        }),
+      );
+    });
+
+    it('AZAR con participantes explícitos solo notifica a los dueños de esos barcos, sin duplicar', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        titulo: 'Sorteo de prueba',
+        tipo: 'AZAR',
+        estado: 'BORRADOR',
+        incluirTodosLosBarcos: false,
+      });
+      prisma.sorteoParticipante.findMany.mockResolvedValueOnce([
+        { ship: { userId: 'user-1' } },
+        { ship: { userId: 'user-1' } }, // mismo dueño, 2 barcos participantes
+        { ship: { userId: 'user-2' } },
+      ]);
+
+      await service.publicar('sorteo-1', 'admin-1');
+
+      expect(prisma.user.findMany).not.toHaveBeenCalled();
+      expect(notificationsService.createMany).toHaveBeenCalledWith([
+        expect.objectContaining({ userId: 'user-1' }),
+        expect.objectContaining({ userId: 'user-2' }),
+      ]);
+    });
+
+    it('TICKETS notifica a todos los jugadores aprobados (cualquiera puede calificar)', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        titulo: 'Sorteo por tickets',
+        tipo: 'TICKETS',
+        estado: 'BORRADOR',
+        incluirTodosLosBarcos: false,
+      });
+      prisma.user.findMany.mockResolvedValueOnce([{ id: 'user-1' }]);
+
+      await service.publicar('sorteo-1', 'admin-1');
+
+      expect(notificationsService.createMany).toHaveBeenCalledWith([
+        expect.objectContaining({ userId: 'user-1' }),
+      ]);
+    });
+
+    it('no llama a createMany si no hay destinatarios, pero igual publica el anuncio', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        titulo: 'Sorteo de prueba',
+        tipo: 'AZAR',
+        estado: 'BORRADOR',
+        incluirTodosLosBarcos: true,
+      });
+      prisma.user.findMany.mockResolvedValueOnce([]);
+
+      await service.publicar('sorteo-1', 'admin-1');
+
+      expect(notificationsService.createMany).not.toHaveBeenCalled();
+      expect(announcementsService.create).toHaveBeenCalled();
     });
   });
 });

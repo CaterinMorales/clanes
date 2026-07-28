@@ -259,6 +259,7 @@ enum NotificationType {
   DONACION_RECHAZADA
   OBLIGACION_GENERADA
   DISENO_DISPONIBLE
+  SORTEO_PUBLICADO
 }
 
 model Notification {

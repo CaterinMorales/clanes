@@ -1,7 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { Prisma } from '../generated/prisma/client';
+import { Prisma, Sorteo } from '../generated/prisma/client';
 import { SorteoTipo, TicketCriterio, RankingCriterio } from '../generated/prisma/enums';
+import { NotificationsService } from '../notifications/notifications.service';
+import { AnnouncementsService } from '../announcements/announcements.service';
 
 export interface CreateSorteoPremioInput {
   nombre: string;
@@ -51,7 +53,11 @@ const SORTEO_INCLUDE = {
 
 @Injectable()
 export class RafflesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
+    private readonly announcementsService: AnnouncementsService,
+  ) {}
 
   async create(input: CreateSorteoInput) {
     this.validate(input);
@@ -112,6 +118,73 @@ export class RafflesService {
       orderBy: { createdAt: 'desc' },
       include: SORTEO_INCLUDE,
     });
+  }
+
+  /**
+   * Pasa un sorteo de BORRADOR a PUBLICADO: notifica a los jugadores
+   * habilitados a participar según el tipo, y publica un anuncio automático.
+   */
+  async publicar(sorteoId: string, autorId: string) {
+    const sorteo = await this.prisma.sorteo.findUnique({
+      where: { id: sorteoId },
+    });
+    if (!sorteo) {
+      throw new NotFoundException('Sorteo no encontrado.');
+    }
+    if (sorteo.estado !== 'BORRADOR') {
+      throw new BadRequestException(
+        'Solo se puede publicar un sorteo que esté en borrador.',
+      );
+    }
+
+    const destinatarios = await this.obtenerDestinatariosPublicacion(sorteo);
+
+    await this.prisma.sorteo.update({
+      where: { id: sorteoId },
+      data: { estado: 'PUBLICADO' },
+    });
+
+    if (destinatarios.length > 0) {
+      await this.notificationsService.createMany(
+        destinatarios.map((userId) => ({
+          userId,
+          tipo: 'SORTEO_PUBLICADO' as const,
+          mensaje: `Nuevo sorteo publicado: ${sorteo.titulo}.`,
+          referenciaId: sorteoId,
+        })),
+      );
+    }
+
+    await this.announcementsService.create({
+      titulo: `Nuevo sorteo: ${sorteo.titulo}`,
+      contenido: `Se publicó el sorteo "${sorteo.titulo}". Consultá el listado de participantes y los premios en la sección de Sorteos.`,
+      autorId,
+    });
+
+    return this.findOne(sorteoId);
+  }
+
+  /**
+   * AZAR con `incluirTodosLosBarcos` y TICKETS/RANKING avisan a todos los
+   * jugadores aprobados (cualquiera puede llegar a calificar); AZAR con
+   * participantes explícitos solo avisa a los dueños de esos barcos.
+   */
+  private async obtenerDestinatariosPublicacion(sorteo: Sorteo) {
+    if (sorteo.tipo === 'AZAR' && !sorteo.incluirTodosLosBarcos) {
+      const participantes = await this.prisma.sorteoParticipante.findMany({
+        where: { sorteoId: sorteo.id },
+        include: { ship: true },
+      });
+      return [
+        ...new Set(participantes.map((participante) => participante.ship.userId)),
+      ];
+    }
+
+    const usuariosAprobados = await this.prisma.user.findMany({
+      where: { estado: 'APROBADO' },
+      select: { id: true },
+    });
+    return usuariosAprobados.map((usuario) => usuario.id);
   }
 
   /**

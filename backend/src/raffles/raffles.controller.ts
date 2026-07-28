@@ -1,11 +1,16 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import type { Request } from 'express';
 import { RafflesService } from './raffles.service';
 import type { CreateSorteoInput, UpdateSorteoInput } from './raffles.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApprovedGuard } from '../auth/guards/approved.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { Role } from '../generated/prisma/client';
+import { Role, User } from '../generated/prisma/client';
+
+interface RequestWithUser extends Request {
+  user: User;
+}
 
 @Controller('sorteos')
 @UseGuards(JwtAuthGuard, ApprovedGuard, RolesGuard)
@@ -37,6 +42,11 @@ export class RafflesController {
   @Patch(':id')
   update(@Param('id') id: string, @Body() body: UpdateSorteoInput) {
     return this.rafflesService.update(id, body);
+  }
+
+  @Post(':id/publicar')
+  publicar(@Param('id') id: string, @Req() req: RequestWithUser) {
+    return this.rafflesService.publicar(id, req.user.id);
   }
 
   @Post(':id/premios/:premioId/sortear')
