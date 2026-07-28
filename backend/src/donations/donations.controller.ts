@@ -13,6 +13,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import { memoryStorage } from 'multer';
 import type { Request } from 'express';
 import { DonationsService } from './donations.service';
@@ -90,6 +91,7 @@ export class DonationsController {
   }
 
   @Post('request')
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @UseInterceptors(FileInterceptor('evidencia', { storage: memoryStorage() }))
   async createRequest(
     @Req() req: RequestWithUser,
@@ -113,6 +115,7 @@ export class DonationsController {
   }
 
   @Patch(':id/evidencia')
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   @UseInterceptors(FileInterceptor('evidencia', { storage: memoryStorage() }))
   async attachEvidence(
     @Req() req: RequestWithUser,

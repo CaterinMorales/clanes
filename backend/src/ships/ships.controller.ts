@@ -10,6 +10,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { ShipsService } from './ships.service';
 import type {
@@ -37,6 +38,7 @@ export class ShipsController {
   constructor(private readonly shipsService: ShipsService) {}
 
   @Post()
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
   create(@Req() req: RequestWithUser, @Body() body: CreateShipsBody) {
     return this.shipsService.createMany(req.user.id, body?.ships ?? []);
   }
