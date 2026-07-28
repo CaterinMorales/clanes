@@ -810,7 +810,7 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **Prueba unitaria:** casos nuevos en `donation-rules.service.spec.ts` (genera la donación si el barco califica; rechaza duplicados; rechaza si no califica; notifica al dueño del barco).
 
 #### [33.2] Frontend: acción "Asociar a un barco" en la pantalla de reglas de donación
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** en `DonationRulesPage.tsx`, cada fila de la tabla de reglas gana una acción (ej. botón "Asociar a un barco") que abre un selector de barcos (reutilizando `GET /players`, filtrando client-side los que ya tienen una donación de esa regla si el backend expone esa info, o dejando que el backend rechace el duplicado y mostrando el error tal cual) y llama a `POST /donation-rules/:id/aplicar`. Confirmación previa vía `ConfirmDialog` (genera una obligación de pago real).
 - **Verificación:** como admin, declarar un barco nuevo, ir a Reglas de donación, asociarle una regla existente que califica, y confirmar que aparece la donación pendiente en "Donaciones". Intentar asociar una regla ya aplicada al mismo barco y confirmar que se ve el error del backend.
 - **Prueba unitaria:** test nuevo en `DonationRulesPage.test.tsx` (la acción llama al endpoint con el `shipId` elegido; muestra el error del backend si el barco no califica o ya tiene la regla aplicada).

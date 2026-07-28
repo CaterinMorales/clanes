@@ -1,3 +1,13 @@
+## [2026-07-27] [33.2] Acción "Asociar a un barco" en la pantalla de reglas de donación — cierra Etapa 33
+
+- **Pedido de la usuaria:** última sub-tarea de la Etapa 33, tras aclarar que `[33.1]` (turno anterior) fue solo backend, sin ninguna pantalla — la usuaria preguntó dónde podía usarlo visualmente.
+- **`features/donationRules/api.ts#aplicarDonationRule(id, shipId)`:** `POST /donation-rules/:id/aplicar`.
+- **`DonationRulesPage.tsx`:** cada fila de la tabla de reglas gana una columna "Asociar a un barco" con un componente `AplicarReglaCell` (select de barcos, reutilizando `GET /players` ya cargado en la página) + botón "Asociar" envuelto en `ConfirmDialog` (deshabilitado hasta elegir un barco). Al confirmar, llama al endpoint; éxito invalida `['donation-rules']` (refleja el contador "Generadas" actualizado) y muestra un `Alert` de éxito; error muestra el mensaje del backend tal cual (duplicado o no calificado) en un `Alert`.
+- **Tests nuevos** en `DonationRulesPage.test.tsx`: la acción llama al endpoint con el `shipId` elegido; muestra el error del backend si el barco no califica o ya tiene la regla aplicada. Los 2 tests existentes se ajustaron para mockear `fetchPlayers` (dependencia nueva de la página).
+- Suite frontend 84/84 (82 + 4, ya contando los 2 nuevos + los 2 existentes ajustados). `tsc -b --force` y `npm run build` limpios. Sin cambios de backend en esta sub-tarea (el endpoint ya se había verificado en vivo en `[33.1]`), no aplicó el gate de Docker.
+- **Etapa 33 completa** (`[33.1]` + `[33.2]`): un admin puede aplicar retroactivamente una regla de donación obligatoria ya existente a un barco declarado después de que la regla fue creada, desde la pantalla de Reglas de donación.
+- Archivos tocados: `frontend/src/features/donationRules/api.ts`, `frontend/src/pages/DonationRulesPage/{DonationRulesPage.tsx,DonationRulesPage.module.scss,DonationRulesPage.test.tsx}`.
+
 ## [2026-07-27] [33.1] Endpoint para aplicar retroactivamente una regla de donación a un barco puntual
 
 - **Pedido de la usuaria:** primera sub-tarea de la Etapa 33. Hoy una regla de donación obligatoria solo evalúa/genera contra los barcos que existen en el momento de crearla; un barco declarado después nunca queda "al día" con las reglas vigentes.

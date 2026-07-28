@@ -24,3 +24,10 @@ export function createDonationRule(data: CreateDonationRuleInput) {
     body: JSON.stringify(data),
   });
 }
+
+export function aplicarDonationRule(id: string, shipId: string) {
+  return apiFetch(`/donation-rules/${id}/aplicar`, {
+    method: 'POST',
+    body: JSON.stringify({ shipId }),
+  });
+}
