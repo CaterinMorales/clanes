@@ -1195,3 +1195,92 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 **Definición de hecho de la etapa:** cada jugador puede subir una imagen para cada uno de sus barcos, y esa imagen aparece junto al barco correspondiente en el listado de "Jugadores", visible para todo el clan.
 
 ---
+
+## Etapa 47 — Dashboard / estadísticas del clan
+
+**Origen:** pregunta exploratoria de la usuaria sobre qué otras funcionalidades sumar; pidió agregar esta idea al plan.
+
+**Nota de alcance (multi-clan a futuro):** la usuaria planea, a largo plazo, ofrecer este sistema a varios clanes con datos separados entre sí. Hoy el sistema es de un solo clan (no existe ningún modelo `Clan`/tenant en el schema; `ClanSettings` es una fila única con `id: "singleton"`). Migrar a multi-clan de verdad (tenant en cada tabla, aislamiento de cada consulta) es un cambio grande que toca todo el sistema — **no es alcance de esta etapa ni de esta sesión**, queda documentado como decisión futura en `.docs/desiciones.md`. Esta etapa se diseña sin asumir explícitamente "un solo clan" donde sea razonable y barato (ej. no hardcodear textos como si solo pudiera existir un clan), pero sin construir ningún aislamiento multi-tenant todavía.
+
+**Diseño propuesto:**
+
+- **Pantalla nueva "Dashboard"** (o ampliar el "Inicio" existente si ya cumple ese rol — revisar la pantalla de inicio actual antes de decidir si es una pantalla nueva o una sección agregada), visible para todos los roles con contenido ajustado: los jugadores ven su propio resumen + agregados del clan; admin/super admin ven además el detalle por barco.
+- **Métricas iniciales** (todas calculables con datos que ya existen, sin modelos nuevos):
+  - Total donado por período (oro/perlas), con selector de rango de fechas.
+  - Ranking de aportantes (por barco), ordenado por monto donado en el período.
+  - Actividad reciente: últimas N donaciones/retornos/multas aprobadas.
+  - Resumen de solicitudes pendientes (reutiliza el mismo conteo que la Etapa 37, si ya está implementada para entonces).
+- **Cálculo en backend, no en el frontend**: nuevo endpoint (ej. `GET /dashboard/resumen`) que agrega con Prisma (`groupBy`/`aggregate`) en vez de traer todas las donaciones al cliente y sumar ahí — evita transferir datos innecesarios a medida que crece el historial.
+- **Reutiliza `DataTable`** para el ranking/actividad reciente, consistente con el resto del sistema.
+
+#### [47.1] Backend: endpoint de resumen/estadísticas del clan
+- **Estado:** [ ] Pendiente
+- **Descripción:** nuevo módulo `dashboard` (o extender uno existente si hay un candidato más natural — revisar `clan-settings` antes de crear uno nuevo). Endpoint `GET /dashboard/resumen?desde=&hasta=` que devuelve: total donado por moneda en el rango, ranking de barcos por monto donado (top N configurable), últimos N movimientos aprobados. Todo vía `groupBy`/`aggregate`/`findMany` con `orderBy`+`take`, sin traer registros de más.
+- **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, pedir el resumen vía `curl` con datos reales de prueba y confirmar que los totales/ranking coinciden con lo esperado calculado a mano.
+- **Prueba unitaria:** `dashboard.service.spec.ts` — totales correctos por moneda, ranking ordenado correctamente, respeta el rango de fechas.
+
+#### [47.2] Frontend: pantalla/sección de Dashboard
+- **Estado:** [ ] Pendiente
+- **Descripción:** nueva pantalla (o sección de "Inicio") que consume `GET /dashboard/resumen`, con selector de rango de fechas, tarjetas de totales, tabla de ranking (`DataTable`) y lista de actividad reciente. Contenido ajustado por rol (jugador ve agregados generales, admin ve el detalle completo).
+- **Verificación:** revisar visualmente con datos reales de prueba que los números coinciden con el backend.
+- **Prueba unitaria:** test de componente — renderiza totales/ranking/actividad a partir de datos mockeados; selector de fechas dispara un nuevo fetch con los parámetros correctos.
+
+**Definición de hecho de la etapa:** cualquier usuario del clan puede ver, sin pedírselo al admin, cuánto se donó en un período, quién aportó más y qué movimientos ocurrieron recientemente.
+
+---
+
+## Etapa 48 — Notificaciones del clan vía Discord (webhook)
+
+**Origen:** pregunta exploratoria de la usuaria sobre qué otras funcionalidades sumar; pidió agregar esta idea al plan, señalando que para un clan chico suele ser más efectivo notificar donde la gente ya está activa (Discord) que depender de que abran la app.
+
+**Nota de alcance (multi-clan a futuro):** mismo criterio que la Etapa 47 — si en el futuro el sistema sirve a varios clanes, cada uno necesitará configurar su propia URL de webhook. Por eso el webhook se guarda como **configuración editable por el clan** (`ClanSettings`, no una variable de entorno fija), aunque hoy solo exista una fila `ClanSettings`. Esto no es "implementar multi-clan", es simplemente no tomar una decisión que sea más cara de deshacer después.
+
+**Diseño propuesto:**
+
+- **Dos webhooks configurables por separado, dos canales distintos posibles:**
+  - **`discordWebhookUrl`** (general): eventos informativos, no necesariamente accionables — nueva donación obligatoria/multa generada (avisa al jugador afectado), sorteo publicado/finalizado si la Etapa 36 ya está implementada para ese momento.
+  - **`discordWebhookAccionesUrl`** (canal de "requiere acción del administrador", pedido explícito de la usuaria): todo lo que hoy vive en una cola de revisión pendiente para un admin — **donaciones pendientes de aprobar/rechazar** (`GET /donations/pending`, las que ya tienen evidencia adjunta y esperan revisión) y **solicitudes de ingreso pendientes** (`GET /users/pending`, la pantalla "Solicitudes pendientes"). Si se agregan futuras colas de revisión admin (ej. reclamos de diseño pendientes), notifican por este mismo canal.
+  - Ambos campos son opcionales e independientes: si solo se configura `discordWebhookAccionesUrl`, únicamente llegan los avisos de acción pendiente; si no se configura ninguno, no se envía nada (no es error, simplemente no hay canal de salida). No hay fallback automático de uno a otro — cada evento va únicamente a su canal correspondiente, para que el admin pueda separar "ruido informativo" de "esto necesita que yo haga algo".
+  - Distintos ambos del `discordUrl` existente (que es el link de invitación al servidor, no un webhook de envío). Los tres campos se configuran en la misma pantalla donde ya se edita `ClanSettings`.
+- **Eventos que disparan un mensaje a Discord** (reutilizando los mismos puntos donde hoy se crea una `Notification` interna o se lista una cola de pendientes — no duplicar la lógica de "cuándo", solo agregar un canal de salida más):
+  - Canal general: nueva donación obligatoria/multa generada (mensaje genérico con el nombre del barco); sorteo publicado/finalizado (si corresponde para ese momento).
+  - Canal de acciones: donación pendiente de aprobar/rechazar (al adjuntarse evidencia); solicitud de ingreso nueva.
+- **Envío best-effort, no bloqueante**: si Discord no responde o el webhook correspondiente no está configurado, la acción principal (crear la donación, adjuntar evidencia, registrar la solicitud, etc.) igual se completa — el envío al webhook se hace de forma que un error ahí nunca tira abajo la operación real (try/catch alrededor de la llamada HTTP, sin relanzar).
+- **No reemplaza las notificaciones internas (`Notification`)** — es un canal adicional en paralelo, mismo criterio que Etapa 43 ("capa adicional, no sustituto").
+
+#### [48.1] Backend: servicio de envío a Discord + configuración de los dos webhooks
+- **Estado:** [ ] Pendiente
+- **Descripción:** migración que agrega `discordWebhookUrl String?` y `discordWebhookAccionesUrl String?` a `ClanSettings`. Nuevo `DiscordNotifierService` con métodos `enviarGeneral(mensaje: string)` y `enviarAccionAdmin(mensaje: string)`, cada uno hace `POST` al webhook correspondiente (si está configurado) usando `fetch`/`axios`, envueltos en try/catch que solo loguea el error sin relanzar. Se invoca `enviarGeneral` desde los mismos puntos donde ya se crea una `Notification` interna para donaciones/multas/sorteos; se invoca `enviarAccionAdmin` desde `donations.service.ts#attachEvidence` (o donde quede la evidencia lista para revisión) y desde el flujo de registro de un usuario nuevo (`users.service.ts`, alta en estado pendiente de aprobación) — revisar ambos servicios antes de decidir el mejor punto de inyección, evitar duplicar la lista de "cuándo notificar" en dos lugares distintos.
+- **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, configurar ambos webhooks reales apuntando a dos canales de prueba distintos (ej. un servidor de Discord propio), disparar una donación pendiente de revisión y una solicitud de ingreso nueva, confirmar que cada una llega al canal correcto y no al otro. Confirmar que sin ningún webhook configurado el flujo normal sigue funcionando sin error.
+- **Prueba unitaria:** `discord-notifier.service.spec.ts` — construye el mensaje esperado por tipo de evento; cada método llama solo a su webhook correspondiente; no lanza si el `POST` falla; no intenta enviar si el webhook correspondiente no está configurado.
+
+#### [48.2] Frontend: campos para configurar los dos webhooks en "Configuración del clan"
+- **Estado:** [ ] Pendiente
+- **Descripción:** en la pantalla donde ya se edita `ClanSettings` (`teamspeakUrl`/`discordUrl`/etc.), agregar los campos `discordWebhookUrl` ("Webhook de Discord — avisos generales") y `discordWebhookAccionesUrl` ("Webhook de Discord — requiere tu acción"), con texto de ayuda que aclare la diferencia entre ambos. Admin/super admin only (mismo guard que el resto de esa pantalla).
+- **Verificación:** configurar ambos webhooks desde la pantalla, confirmar que persisten por separado y que cada evento posterior llega al canal correcto.
+- **Prueba unitaria:** test de componente — ambos campos nuevos se envían correctamente al guardar, de forma independiente.
+
+**Definición de hecho de la etapa:** un admin puede configurar dos webhooks de Discord para el clan — uno general y uno específico para lo que requiere su acción —, y a partir de ahí las donaciones pendientes de revisión y las solicitudes de ingreso llegan al canal de "acción del administrador", mientras que avisos más generales (donaciones/multas nuevas, sorteos) llegan al canal general, sin depender de que alguien abra la app.
+
+---
+
+## Etapa 49 — Aviso al jugador recién logueado de que su acceso está pendiente de aprobación
+
+**Origen:** pedido de la usuaria. Hoy, un jugador nuevo que se loguea con Google por primera vez queda en estado `PENDIENTE` (`User.estado`, default en `schema.prisma`) y el backend ya bloquea la mayoría de acciones vía `ApprovedGuard` (`Tu ingreso al clan todavía no fue aprobado por un administrador.`) — pero el frontend no distingue este caso: `RoleRedirect.tsx` redirige a `/inicio` sin mirar `estado`, y `GET /auth/me` (`AuthController#me`) no tiene `ApprovedGuard`, así que responde igual para un usuario pendiente. El jugador termina en una pantalla de inicio que no le explica nada, sin saber que tiene que avisarle a alguien.
+
+**Diseño propuesto:**
+
+- **`RoleRedirect.tsx` distingue `data.estado`:** si es `PENDIENTE`, en vez de navegar a `/inicio`, muestra la ventana de aviso (no navega a ninguna pantalla funcional del sistema, para no exponer secciones que de todos modos van a fallar contra el backend).
+- **Ventana/modal informativo**, no descartable con una acción trivial (sin botón "cerrar" que lleve a una pantalla rota) — el único camino hacia adelante es cerrar sesión y volver a entrar una vez aprobado. Mensaje: algo como *"Tu cuenta fue creada, pero todavía no tiene acceso aprobado. Avisale a un administrador del clan para que apruebe tu ingreso."* Incluye un botón "Cerrar sesión".
+- **Reutiliza el componente de diálogo existente** (Radix, mismo usado en `ConfirmDialog`) en vez de crear un sistema de modales nuevo, o una pantalla dedicada de layout simple si el patrón de `ConfirmDialog` no encaja bien para un caso "siempre abierto, sin trigger" — evaluar cuál encaja mejor al implementar.
+- **No es una tarea de backend**: el bloqueo real ya existe (`ApprovedGuard`); esto es puramente UX para que el jugador entienda por qué no puede hacer nada todavía, en vez de ver una pantalla vacía o errores sueltos.
+
+#### [49.1] Frontend: pantalla/ventana de "acceso pendiente de aprobación"
+- **Estado:** [ ] Pendiente
+- **Descripción:** `UserStatus` tiene cuatro valores (`PENDIENTE`, `APROBADO`, `RECHAZADO`, `DESACTIVADO`) — esta etapa solo cubre `PENDIENTE` (recién registrado, esperando revisión); `RECHAZADO`/`DESACTIVADO` quedan fuera de alcance (podrían necesitar su propio mensaje en una tarea aparte, no asumir el mismo texto). `RoleRedirect.tsx` verifica `data.estado === 'PENDIENTE'` y en ese caso renderiza el aviso en vez de navegar a `/inicio`. Componente nuevo (ej. `PendingApprovalNotice.tsx`) con el mensaje y un botón "Cerrar sesión" que llama a `clearToken()` y navega a `/`.
+- **Verificación:** con un usuario de prueba recién creado (estado `PENDIENTE` real en la base local), loguearse con un JWT válido y confirmar que aparece el aviso en vez del inicio; confirmar que tras aprobar al usuario (`PATCH /users/:id/approve`) y volver a entrar, ya accede normalmente a `/inicio`.
+- **Prueba unitaria:** `RoleRedirect.test.tsx` — con `estado: 'PENDIENTE'` muestra el aviso y no navega a `/inicio`; con `estado: 'APROBADO'` navega a `/inicio` como hoy. Test de componente para `PendingApprovalNotice` (el botón cierra sesión y redirige a `/`).
+
+**Definición de hecho de la etapa:** un jugador que se loguea con Google por primera vez, y todavía no fue aprobado por un administrador, ve de inmediato un aviso claro pidiéndole que le avise a su administrador para que apruebe su acceso — no llega a una pantalla de inicio vacía o rota.
+
+---
