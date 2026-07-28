@@ -23,6 +23,12 @@ export class RafflesController {
     return this.rafflesService.findOne(id);
   }
 
+  @Get(':id/participantes')
+  @Roles(Role.JUGADOR, Role.ADMIN)
+  findParticipantes(@Param('id') id: string) {
+    return this.rafflesService.getParticipantes(id);
+  }
+
   @Post()
   create(@Body() body: CreateSorteoInput) {
     return this.rafflesService.create(body);

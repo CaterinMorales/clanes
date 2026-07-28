@@ -1,3 +1,18 @@
+## [2026-07-28] [36.2] Motor de cálculo de tickets y ranking (transparencia)
+
+- **Pedido de la usuaria:** segunda sub-tarea de la Etapa 36 (Sorteos del clan) — el punto 5 del pedido original ("los sorteos deben ser transparentes en su avance para todos, con un listado ordenado por barco").
+- **`RafflesService#getParticipantes(sorteoId)`:** calcula el listado ordenado de participantes según el tipo de sorteo:
+  - `AZAR`: barcos habilitados — todos los de usuarios `APROBADO` si `incluirTodosLosBarcos`, o los de `SorteoParticipante` si no.
+  - `TICKETS`: por barco, suma los tickets de todas sus `SorteoReglaTicket` aplicables (`Math.floor(totalDonadoAprobado / montoPorTicket)` por regla, sumado al mismo pozo — consistente con la decisión de diseño ya cerrada de que un sorteo por tickets puede combinar oro + perlas). Solo aparecen barcos con al menos 1 ticket, ordenados de mayor a menor.
+  - `RANKING`: cuenta la cantidad de donaciones `APROBADA` de la moneda del criterio elegido, en el rango de fechas configurado, ordenado de mayor a menor. Solo barcos con valor > 0.
+  - Los criterios bloqueados (`ASISTENCIA_GUERRA`/`CANTIDAD_GUERRAS`) se ignoran en el cálculo como defensa en profundidad adicional (ya rechazados al crear el sorteo en `[36.1]`).
+- **Endpoint nuevo `GET /sorteos/:id/participantes`:** a diferencia del resto de `RafflesController` (admin-only por `@Roles(Role.ADMIN)` a nivel de clase), este método sobreescribe con `@Roles(Role.JUGADOR, Role.ADMIN)` — visible para cualquier usuario aprobado, es la transparencia pedida. Mismo patrón de override de metadata (`Reflector.getAllAndOverride` prioriza el método) usado en `[31.2]`/`[31.4]`.
+- **Tests nuevos:** `raffles.service.spec.ts` gana 6 casos (21 en total) — `NotFoundException` si el sorteo no existe; `AZAR` con y sin `incluirTodosLosBarcos`; `TICKETS` suma correctamente reglas combinadas y descarta barcos sin tickets suficientes; `RANKING` ordena descendente por cantidad de donaciones; `RANKING` sin criterio configurado devuelve lista vacía en vez de romper.
+- **Verificado en vivo contra la base local real:** insertadas 2 donaciones `APROBADA` reales (300M oro, 50M perlas) para un barco de prueba; creado un sorteo `TICKETS` real con 2 reglas (150M oro = 1 ticket, 50M perlas = 1 ticket) vía `curl` con JWT de super admin; `GET /sorteos/:id/participantes` devolvió el barco con `tickets: 3` (2 de oro + 1 de perlas), confirmando la suma combinada. Confirmado `200` en ese mismo endpoint con un JWT de un jugador real (no admin), y `403` en `GET /sorteos` (sigue admin-only) con el mismo jugador. Datos de prueba (donaciones y sorteo) borrados al finalizar.
+- **`docker build --no-cache -f Dockerfile .` desde la raíz exitoso.** Suite backend 278/278 (272 + 6 nuevos). `tsc -b --force`/`npm run build` limpios.
+- **No implementado todavía:** `[36.3]` (iniciar sorteo por azar/tickets con ruleta ponderada + "tirar al agua") es el siguiente paso. Tampoco hay frontend (`[36.6]`-`[36.9]`).
+- Archivos tocados: `backend/src/raffles/{raffles.service.ts,raffles.controller.ts,raffles.service.spec.ts}`.
+
 ## [2026-07-28] [36.1] Modelo de datos y CRUD de sorteos en estado borrador
 
 - **Pedido de la usuaria:** primera sub-tarea de la Etapa 36 (Sorteos del clan), la gran funcionalidad diseñada en un turno anterior con 9 sub-tareas. Esta arranca el modelo de datos y el CRUD administrativo, sin tocar todavía cálculo de tickets/ranking, ruleta, publicación ni integración con Inicio/Anuncios (sub-tareas siguientes).

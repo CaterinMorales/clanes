@@ -13,6 +13,8 @@ describe('RafflesService', () => {
       findUnique: jest.Mock;
       findMany: jest.Mock;
     };
+    ship: { findMany: jest.Mock };
+    donation: { groupBy: jest.Mock };
     $transaction: jest.Mock;
   };
   let tx: {
@@ -96,6 +98,8 @@ describe('RafflesService', () => {
           .mockResolvedValue({ id: 'sorteo-1', estado: 'BORRADOR' }),
         findMany: jest.fn().mockResolvedValue([]),
       },
+      ship: { findMany: jest.fn().mockResolvedValue([]) },
+      donation: { groupBy: jest.fn().mockResolvedValue([]) },
       $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
         callback(tx),
       ),
@@ -324,6 +328,164 @@ describe('RafflesService', () => {
         where: { sorteoId: 'sorteo-1' },
       });
       expect(tx.sorteoReglaTicket.createMany).toHaveBeenCalled();
+    });
+  });
+
+  describe('getParticipantes', () => {
+    it('lanza NotFoundException si el sorteo no existe', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce(null);
+
+      await expect(service.getParticipantes('sorteo-x')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('AZAR con incluirTodosLosBarcos devuelve todos los barcos de usuarios aprobados', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        tipo: 'AZAR',
+        incluirTodosLosBarcos: true,
+        participantes: [],
+        reglasTicket: [],
+        criteriosRanking: [],
+      });
+      prisma.ship.findMany.mockResolvedValueOnce([
+        { id: 'ship-1', nombre: 'Barco Uno', idCuenta: 'C1' },
+        { id: 'ship-2', nombre: 'Barco Dos', idCuenta: 'C2' },
+      ]);
+
+      const result = await service.getParticipantes('sorteo-1');
+
+      expect(result).toEqual({
+        tipo: 'AZAR',
+        participantes: [
+          { shipId: 'ship-1', nombreBarco: 'Barco Uno', idCuenta: 'C1' },
+          { shipId: 'ship-2', nombreBarco: 'Barco Dos', idCuenta: 'C2' },
+        ],
+      });
+    });
+
+    it('AZAR sin incluirTodosLosBarcos devuelve solo los participantes explícitos', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        tipo: 'AZAR',
+        incluirTodosLosBarcos: false,
+        participantes: [
+          { ship: { id: 'ship-1', nombre: 'Barco Uno', idCuenta: 'C1' } },
+        ],
+        reglasTicket: [],
+        criteriosRanking: [],
+      });
+
+      const result = await service.getParticipantes('sorteo-1');
+
+      expect(result).toEqual({
+        tipo: 'AZAR',
+        participantes: [
+          { shipId: 'ship-1', nombreBarco: 'Barco Uno', idCuenta: 'C1' },
+        ],
+      });
+      expect(prisma.ship.findMany).not.toHaveBeenCalled();
+    });
+
+    it('TICKETS suma los tickets de reglas combinadas (oro + perlas) para el mismo barco', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        tipo: 'TICKETS',
+        incluirTodosLosBarcos: false,
+        participantes: [],
+        reglasTicket: [
+          {
+            criterio: 'DONACION_ORO',
+            montoPorTicket: 150_000_000,
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+          {
+            criterio: 'DONACION_PERLAS',
+            montoPorTicket: 50_000_000,
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+        ],
+        criteriosRanking: [],
+      });
+      prisma.donation.groupBy
+        .mockResolvedValueOnce([
+          { shipId: 'ship-1', _sum: { monto: 300_000_000 } }, // 2 tickets de oro
+        ])
+        .mockResolvedValueOnce([
+          { shipId: 'ship-1', _sum: { monto: 50_000_000 } }, // 1 ticket de perlas
+          { shipId: 'ship-2', _sum: { monto: 10_000_000 } }, // no alcanza para 1 ticket
+        ]);
+      prisma.ship.findMany.mockResolvedValueOnce([
+        { id: 'ship-1', nombre: 'Barco Uno', idCuenta: 'C1' },
+        { id: 'ship-2', nombre: 'Barco Dos', idCuenta: 'C2' },
+      ]);
+
+      const result = await service.getParticipantes('sorteo-1');
+
+      expect(result).toEqual({
+        tipo: 'TICKETS',
+        participantes: [
+          {
+            shipId: 'ship-1',
+            nombreBarco: 'Barco Uno',
+            idCuenta: 'C1',
+            tickets: 3,
+          },
+        ],
+      });
+    });
+
+    it('RANKING ordena por cantidad de donaciones de oro descendente', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        tipo: 'RANKING',
+        incluirTodosLosBarcos: false,
+        participantes: [],
+        reglasTicket: [],
+        criteriosRanking: [
+          {
+            criterio: 'CANTIDAD_DONACIONES_ORO',
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+        ],
+      });
+      prisma.donation.groupBy.mockResolvedValueOnce([
+        { shipId: 'ship-1', _count: { _all: 2 } },
+        { shipId: 'ship-2', _count: { _all: 5 } },
+      ]);
+      prisma.ship.findMany.mockResolvedValueOnce([
+        { id: 'ship-1', nombre: 'Barco Uno', idCuenta: 'C1' },
+        { id: 'ship-2', nombre: 'Barco Dos', idCuenta: 'C2' },
+      ]);
+
+      const result = await service.getParticipantes('sorteo-1');
+
+      expect(result).toEqual({
+        tipo: 'RANKING',
+        participantes: [
+          { shipId: 'ship-2', nombreBarco: 'Barco Dos', idCuenta: 'C2', valor: 5 },
+          { shipId: 'ship-1', nombreBarco: 'Barco Uno', idCuenta: 'C1', valor: 2 },
+        ],
+      });
+    });
+
+    it('RANKING sin criterio configurado devuelve una lista vacía', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        tipo: 'RANKING',
+        incluirTodosLosBarcos: false,
+        participantes: [],
+        reglasTicket: [],
+        criteriosRanking: [],
+      });
+
+      const result = await service.getParticipantes('sorteo-1');
+
+      expect(result).toEqual({ tipo: 'RANKING', participantes: [] });
     });
   });
 });

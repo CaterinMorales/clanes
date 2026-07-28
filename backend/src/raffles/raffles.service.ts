@@ -114,6 +114,162 @@ export class RafflesService {
     });
   }
 
+  /**
+   * Listado ordenado de participantes por sorteo (transparencia, punto 5 del
+   * pedido original) — visible para cualquier usuario aprobado, no solo admin.
+   */
+  async getParticipantes(sorteoId: string) {
+    const sorteo = await this.loadSorteoConConfig(sorteoId);
+
+    if (sorteo.tipo === 'AZAR') {
+      return {
+        tipo: 'AZAR' as const,
+        participantes: await this.participantesAzar(sorteo),
+      };
+    }
+
+    if (sorteo.tipo === 'TICKETS') {
+      return {
+        tipo: 'TICKETS' as const,
+        participantes: await this.participantesTickets(sorteo),
+      };
+    }
+
+    return {
+      tipo: 'RANKING' as const,
+      participantes: await this.participantesRanking(sorteo),
+    };
+  }
+
+  private async loadSorteoConConfig(id: string) {
+    const sorteo = await this.prisma.sorteo.findUnique({
+      where: { id },
+      include: {
+        participantes: { include: { ship: true } },
+        reglasTicket: true,
+        criteriosRanking: true,
+      },
+    });
+    if (!sorteo) {
+      throw new NotFoundException('Sorteo no encontrado.');
+    }
+    return sorteo;
+  }
+
+  private async participantesAzar(
+    sorteo: Awaited<ReturnType<RafflesService['loadSorteoConConfig']>>,
+  ) {
+    const ships = sorteo.incluirTodosLosBarcos
+      ? await this.findBarcosAprobados()
+      : sorteo.participantes.map((participante) => participante.ship);
+
+    return ships.map((ship) => ({
+      shipId: ship.id,
+      nombreBarco: ship.nombre,
+      idCuenta: ship.idCuenta,
+    }));
+  }
+
+  /**
+   * Un barco suma tickets de todas las reglas que cumpla (ej. oro + perlas),
+   * al mismo pozo — decisión de diseño ya cerrada con la usuaria. Solo
+   * participan (aparecen en el listado) barcos con al menos 1 ticket.
+   */
+  private async participantesTickets(
+    sorteo: Awaited<ReturnType<RafflesService['loadSorteoConConfig']>>,
+  ) {
+    const ticketsPorBarco = new Map<string, number>();
+
+    for (const regla of sorteo.reglasTicket) {
+      if (regla.criterio === 'ASISTENCIA_GUERRA') {
+        continue;
+      }
+
+      const moneda = regla.criterio === 'DONACION_PERLAS' ? 'PERLAS' : 'ORO';
+      const sumas = await this.prisma.donation.groupBy({
+        by: ['shipId'],
+        where: {
+          estado: 'APROBADA',
+          moneda,
+          fecha: { gte: regla.fechaDesde, lte: regla.fechaHasta },
+        },
+        _sum: { monto: true },
+      });
+
+      for (const suma of sumas) {
+        const totalDonado = Number(suma._sum.monto ?? 0);
+        const ticketsGanados = Math.floor(
+          totalDonado / Number(regla.montoPorTicket),
+        );
+        if (ticketsGanados > 0) {
+          ticketsPorBarco.set(
+            suma.shipId,
+            (ticketsPorBarco.get(suma.shipId) ?? 0) + ticketsGanados,
+          );
+        }
+      }
+    }
+
+    const ships = await this.findBarcosAprobados();
+
+    return ships
+      .filter((ship) => (ticketsPorBarco.get(ship.id) ?? 0) > 0)
+      .map((ship) => ({
+        shipId: ship.id,
+        nombreBarco: ship.nombre,
+        idCuenta: ship.idCuenta,
+        tickets: ticketsPorBarco.get(ship.id) ?? 0,
+      }))
+      .sort((a, b) => b.tickets - a.tickets);
+  }
+
+  private async participantesRanking(
+    sorteo: Awaited<ReturnType<RafflesService['loadSorteoConConfig']>>,
+  ) {
+    const criterio = sorteo.criteriosRanking[0];
+    if (!criterio || criterio.criterio === 'CANTIDAD_GUERRAS') {
+      return [];
+    }
+
+    const moneda =
+      criterio.criterio === 'CANTIDAD_DONACIONES_PERLAS' ? 'PERLAS' : 'ORO';
+
+    const counts = await this.prisma.donation.groupBy({
+      by: ['shipId'],
+      where: {
+        estado: 'APROBADA',
+        moneda,
+        fecha: { gte: criterio.fechaDesde, lte: criterio.fechaHasta },
+      },
+      _count: { _all: true },
+    });
+
+    const ships = await this.findBarcosAprobados();
+    const shipsPorId = new Map(ships.map((ship) => [ship.id, ship]));
+
+    return counts
+      .map((count) => {
+        const ship = shipsPorId.get(count.shipId);
+        if (!ship) {
+          return null;
+        }
+        return {
+          shipId: ship.id,
+          nombreBarco: ship.nombre,
+          idCuenta: ship.idCuenta,
+          valor: count._count._all,
+        };
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+      .sort((a, b) => b.valor - a.valor);
+  }
+
+  private async findBarcosAprobados() {
+    return this.prisma.ship.findMany({
+      where: { user: { estado: 'APROBADO' } },
+    });
+  }
+
   private buildSorteoData(input: CreateSorteoInput) {
     return {
       titulo: input.titulo.trim(),
