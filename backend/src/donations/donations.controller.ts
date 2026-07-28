@@ -17,7 +17,10 @@ import { Throttle } from '@nestjs/throttler';
 import { memoryStorage } from 'multer';
 import type { Request } from 'express';
 import { DonationsService } from './donations.service';
-import type { CreateDonationInput } from './donations.service';
+import type {
+  CreateDonationInput,
+  UpdateDonationInput,
+} from './donations.service';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { ApprovedGuard } from '../auth/guards/approved.guard';
@@ -71,6 +74,13 @@ export class DonationsController {
   @Roles(Role.ADMIN)
   findAll(@Query('tipo') tipo?: string, @Query('estado') estado?: string) {
     return this.donationsService.findAll({ tipo, estado });
+  }
+
+  @Patch(':id')
+  @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN)
+  updateDonation(@Param('id') id: string, @Body() body: UpdateDonationInput) {
+    return this.donationsService.updateDonation(id, body);
   }
 
   @Patch(':id/approve')

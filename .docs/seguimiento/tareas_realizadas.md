@@ -1,3 +1,40 @@
+## [2026-07-28] [45.2] Frontend: acción "Editar" en el listado de donaciones — cierra Etapa 45
+
+- **Pedido de la usuaria:** segunda y última sub-tarea de la Etapa 45 — botón "Editar" en `DonationsList.tsx` consumiendo `PATCH /api/donations/:id` (de `[45.1]`).
+- **Extensión de backend necesaria, descubierta al implementar el frontend:** `DonationRow` (lo que devuelve `GET /donations`) no exponía `shipId` — solo el nombre del barco (`barco`). Sin ese dato no se puede preseleccionar el barco actual en el formulario de edición ni permitir reasignarlo. Se agregó `shipId` a `mapDonation()` en `donations.service.ts` (usado por `findAll`/`findPending`) y al tipo `DonationRow` en ambos lados (backend implícito vía Prisma, frontend `types/donation.ts`). Cambio mínimo y necesario, no alcance nuevo.
+- **`features/donations/api.ts`:** nueva función `updateDonation(id, data)` → `PATCH /donations/:id`.
+- **`EditDonationForm.tsx`** (nuevo componente, un archivo por componente como el resto de la carpeta): modal Radix `Dialog` (mismo patrón que `Sidebar`/`OnboardingModal`) con formulario barco/monto/moneda/motivo — misma validación zod y mismo uso de `MontoInput`+`Controller` que `AdminDonationForm.tsx`, pero sin el campo `tipo` (no editable, según el plan). El formulario se resetea con los valores actuales de la donación cada vez que el modal se abre (`useEffect` sobre `open`). Al guardar, invalida `['donations']`/`['donations-pending']` y cierra el modal.
+- **`DonationsList.tsx`:** la columna "Acciones" ahora renderiza `<EditDonationForm donation={donation} />` junto a "Aprobar"/"Rechazar", dentro del mismo `if (donation.estado !== 'PENDIENTE') return null` ya existente — no se duplicó la condición.
+- **Tests nuevos en `DonationsList.test.tsx`:** el botón "Editar" aparece solo en pendientes (comparando una fila `PENDIENTE` vs. una `APROBADA`); enviar el formulario llama a `updateDonation` con el `id` y los campos correctos; el error del backend se muestra en un `Alert`.
+- **Verificación:** sin navegador headless disponible en este entorno — suite de componente (3 casos nuevos cubren exactamente los escenarios de "Verificación" del plan) + `tsc -b --force`/`eslint`/`npm run build` limpios en ambos paquetes + confirmado en vivo contra Postgres real que `GET /api/donations` ya devuelve `shipId` para una donación de prueba.
+- **`docker build --no-cache -f Dockerfile .` exitoso** (con cambios reales de frontend y backend). Suite frontend 183/183 (180 + 3 nuevos más los 2 tests preexistentes ajustados por el campo `shipId` nuevo en `DonationRow`). Suite backend 331/331 (sin tests nuevos en esta sub-tarea, el ajuste de `mapDonation` no rompió ningún test existente).
+- **Etapa 45 completa** (`[45.1]`+`[45.2]`).
+- Archivos tocados: `backend/src/donations/{donations.service.ts,donations.service.spec.ts}`, `frontend/src/types/donation.ts`, `frontend/src/features/donations/api.ts`, `frontend/src/pages/DonationsPage/{DonationsList.tsx,DonationsList.test.tsx,EditDonationForm.tsx (nuevo),DonationsPage.module.scss,PendingDonationsReview.test.tsx}`.
+
+## [2026-07-28] [45.1] Backend: endpoint para editar una donación pendiente
+
+- **Pedido de la usuaria:** primera de dos sub-tareas de la Etapa 45. `[45.2]` (botón "Editar" en el frontend) queda para el próximo turno.
+- **`donations.service.ts#updateDonation(id, input)`:** valida que la donación exista (`NotFoundException`), que su `estado` sea `PENDIENTE` (si no, `BadRequestException` — una vez `APROBADA`/`RECHAZADA` queda como registro histórico, mismo criterio que el resto del sistema), y reutiliza `validateMonto` (ya existente, usado por `createDirect`/`createRequest`) para validar monto/moneda/motivo. Si `shipId` cambia respecto al actual, valida que el barco nuevo exista (`NotFoundException`); si no cambia, no hace la consulta extra.
+- **`donations.controller.ts`:** nuevo `PATCH /donations/:id`, `@UseGuards(RolesGuard)` + `@Roles(Role.ADMIN)` (mismo patrón que `create`/`findAll`). Sin colisión de ruteo con `:id/approve`/`:id/reject`/`:id/evidencia` — Nest matchea por cantidad de segmentos del path, no por prefijo, así que `:id` (1 segmento) y `:id/approve` (2 segmentos) nunca compiten sin importar el orden de declaración.
+- **Campos editables:** `monto`, `moneda`, `motivo`, `shipId` — el `tipo` y el `estado` quedan fuera (el estado ya tiene su propio flujo `approve`/`reject`).
+- **Tests nuevos en `donations.service.spec.ts`:** 8 casos (edita correctamente; recorta espacios del motivo; `NotFoundException` si no existe; rechaza `APROBADA`/`RECHAZADA`; rechaza monto inválido; valida que el barco nuevo exista al reasignar; no valida el barco si no cambia).
+- **Fix de tipo encontrado de paso (no relacionado a esta sub-tarea):** al correr `tsc --noEmit` desde cero (borrando `tsconfig.build.tsbuildinfo`), apareció un error latente en `auth.service.spec.ts` (`[42.1]`) — el helper `buildUser` tipaba `overrides.estado` como `string` genérico en vez de la unión de `UserStatus`, lo que ensanchaba el tipo del objeto devuelto y rompía la compilación. El build incremental anterior nunca lo había re-chequeado. Corregido tipando explícitamente la unión literal.
+- **Verificado en vivo contra Postgres real:** insertada una donación `PENDIENTE` de prueba, editada vía `PATCH /api/donations/:id` con JWT de admin → `200`, monto y motivo actualizados correctamente. Cambiado el estado a `APROBADA` por SQL directo y reintentado el mismo `PATCH` → `400` con el mensaje "Solo se pueden editar donaciones pendientes.". Dato de prueba borrado al finalizar.
+- **`docker build --no-cache -f Dockerfile .` exitoso** (con cambios reales de backend). Suite backend 331/331 (323 + 8 nuevos). `tsc --noEmit`/`eslint`/`npm run build` limpios (los dos warnings `no-unsafe-assignment` en `expect.objectContaining` anidados son consistentes con el mismo patrón preexistente en el resto del archivo, no una regresión nueva). Suite frontend sin cambios.
+- **Etapa 45 sigue abierta** — falta `[45.2]` (frontend: botón "Editar" en `DonationsList.tsx`).
+- Archivos tocados: `backend/src/donations/{donations.service.ts,donations.controller.ts,donations.service.spec.ts}`, `backend/src/auth/auth.service.spec.ts` (fix de tipo no relacionado).
+
+## [2026-07-28] [44.1] Frontend: espaciado entre el botón "Crear regla" y la tabla — cierra Etapa 44
+
+- **Pedido de la usuaria:** el botón "Crear regla" en `DonationRulesPage.tsx` quedaba pegado visualmente a la tabla de reglas existentes. Etapa chica, única sub-tarea, cambio de CSS puro sin tocar lógica.
+- **`DonationRulesPage.tsx`:** el `<DataTable>` de reglas se envolvió en un `<div className={styles.rulesTable}>`.
+- **`DonationRulesPage.module.scss`:** nueva clase `.rulesTable { margin-top: 2.5rem; }` — mismo valor que usa `DonationsPage.module.scss` (`.listSection { margin-top: 2.5rem; }`) para el mismo patrón "formulario + tabla/lista debajo", en vez de inventar un valor nuevo.
+- **Sin prueba unitaria** (cambio de CSS puro, como indicaba el plan).
+- **Verificación:** sin navegador headless disponible en este entorno — confirmado que el `<div>` extra no rompió ningún selector de los 6 tests existentes de `DonationRulesPage.test.tsx`, y verificado directamente en el CSS compilado del build de producción que la regla `.rulesTable{margin-top:2.5rem}` quedó presente.
+- **`docker build --no-cache -f Dockerfile .` (frontend, sin cambios de backend) exitoso.** Suite frontend 180/180 (sin tests nuevos). Suite backend sin cambios.
+- **Etapa 44 completa** (`[44.1]`, única sub-tarea).
+- Archivos tocados: `frontend/src/pages/DonationRulesPage/{DonationRulesPage.tsx,DonationRulesPage.module.scss}`.
+
 ## [2026-07-28] [42.2] Frontend: mostrar la racha actual — cierra Etapa 42
 
 - **Pedido de la usuaria:** segunda y última sub-tarea de la Etapa 42 — mostrar `rachaActual` (que ya expone `GET /api/auth/me` desde `[42.1]`) en el `Sidebar`.

@@ -4,6 +4,7 @@ export type Moneda = 'ORO' | 'PERLAS';
 
 export interface DonationRow {
   id: string;
+  shipId: string;
   barco: string;
   monto: string;
   moneda: string;

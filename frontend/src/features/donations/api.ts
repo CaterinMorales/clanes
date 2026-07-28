@@ -78,6 +78,20 @@ export function rejectDonation(id: string, motivoRechazo: string) {
   });
 }
 
+export interface UpdateDonationInput {
+  shipId: string;
+  monto: number;
+  moneda: Moneda;
+  motivo: string;
+}
+
+export function updateDonation(id: string, data: UpdateDonationInput) {
+  return apiFetch<Donation>(`/donations/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  });
+}
+
 export function attachDonationEvidence(id: string, evidencia: File) {
   const formData = new FormData();
   formData.append('evidencia', evidencia);

@@ -8,6 +8,7 @@ import { DonationsService } from './donations.service';
 import type {
   CreateDonationInput,
   CreateDonationRequestInput,
+  UpdateDonationInput,
 } from './donations.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -176,7 +177,9 @@ describe('DonationsService', () => {
       );
 
       expect(prisma.donation.create).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ shipId: 'ship-2' }) }),
+        expect.objectContaining({
+          data: expect.objectContaining({ shipId: 'ship-2' }),
+        }),
       );
       expect(prisma.ship.findMany).not.toHaveBeenCalled();
     });
@@ -244,6 +247,7 @@ describe('DonationsService', () => {
       prisma.donation.findMany.mockResolvedValue([
         {
           id: 'donation-1',
+          shipId: 'ship-1',
           monto: 100,
           moneda: 'ORO',
           fecha: new Date('2026-01-01'),
@@ -267,6 +271,7 @@ describe('DonationsService', () => {
       expect(result).toEqual([
         {
           id: 'donation-1',
+          shipId: 'ship-1',
           barco: 'El Halcón',
           monto: 100,
           moneda: 'ORO',
@@ -693,6 +698,139 @@ describe('DonationsService', () => {
         service.reject('donation-1', 'Motivo válido'),
       ).rejects.toThrow(BadRequestException);
       expect(prisma.donation.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateDonation', () => {
+    const input: UpdateDonationInput = {
+      shipId: 'ship-1',
+      monto: 150_000_000,
+      moneda: 'ORO',
+      motivo: 'Corrección de monto',
+    };
+
+    it('edita una donación PENDIENTE', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        shipId: 'ship-1',
+        estado: 'PENDIENTE',
+      });
+      prisma.donation.update.mockResolvedValue({
+        id: 'donation-1',
+        ...input,
+        estado: 'PENDIENTE',
+      });
+
+      const result = await service.updateDonation('donation-1', input);
+
+      expect(prisma.donation.update).toHaveBeenCalledWith({
+        where: { id: 'donation-1' },
+        data: {
+          shipId: 'ship-1',
+          monto: 150_000_000,
+          moneda: 'ORO',
+          motivo: 'Corrección de monto',
+        },
+      });
+      expect(result.motivo).toBe('Corrección de monto');
+    });
+
+    it('recorta espacios del motivo', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        shipId: 'ship-1',
+        estado: 'PENDIENTE',
+      });
+      prisma.donation.update.mockResolvedValue({});
+
+      await service.updateDonation('donation-1', {
+        ...input,
+        motivo: '  Con espacios  ',
+      });
+
+      expect(prisma.donation.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ motivo: 'Con espacios' }),
+        }),
+      );
+    });
+
+    it('lanza NotFoundException si la donación no existe', async () => {
+      prisma.donation.findUnique.mockResolvedValue(null);
+
+      await expect(service.updateDonation('no-existe', input)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.donation.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza editar una donación APROBADA', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        shipId: 'ship-1',
+        estado: 'APROBADA',
+      });
+
+      await expect(service.updateDonation('donation-1', input)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.donation.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza editar una donación RECHAZADA', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        shipId: 'ship-1',
+        estado: 'RECHAZADA',
+      });
+
+      await expect(service.updateDonation('donation-1', input)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(prisma.donation.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un monto inválido', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        shipId: 'ship-1',
+        estado: 'PENDIENTE',
+      });
+
+      await expect(
+        service.updateDonation('donation-1', { ...input, monto: 0 }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.donation.update).not.toHaveBeenCalled();
+    });
+
+    it('valida que el nuevo barco exista si se reasigna la donación', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        shipId: 'ship-1',
+        estado: 'PENDIENTE',
+      });
+      prisma.ship.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.updateDonation('donation-1', { ...input, shipId: 'ship-2' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.ship.findUnique).toHaveBeenCalledWith({
+        where: { id: 'ship-2' },
+      });
+      expect(prisma.donation.update).not.toHaveBeenCalled();
+    });
+
+    it('no valida el barco si no cambia', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        shipId: 'ship-1',
+        estado: 'PENDIENTE',
+      });
+      prisma.donation.update.mockResolvedValue({});
+
+      await service.updateDonation('donation-1', input);
+
+      expect(prisma.ship.findUnique).not.toHaveBeenCalled();
     });
   });
 });

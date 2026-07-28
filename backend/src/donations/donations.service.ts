@@ -27,6 +27,13 @@ export interface CreateDonationRequestInput {
   motivo: string;
 }
 
+export interface UpdateDonationInput {
+  shipId: string;
+  monto: number;
+  moneda: Moneda;
+  motivo: string;
+}
+
 export interface FindDonationsFilters {
   tipo?: string;
   estado?: string;
@@ -158,8 +165,46 @@ export class DonationsService {
     });
   }
 
+  /**
+   * Solo se pueden editar donaciones `PENDIENTE` — una vez `APROBADA` o
+   * `RECHAZADA` quedan como registro histórico, igual que el resto de las
+   * entidades del sistema.
+   */
+  async updateDonation(id: string, input: UpdateDonationInput) {
+    const donation = await this.prisma.donation.findUnique({ where: { id } });
+    if (!donation) {
+      throw new NotFoundException('Donación no encontrada.');
+    }
+    if (donation.estado !== 'PENDIENTE') {
+      throw new BadRequestException(
+        'Solo se pueden editar donaciones pendientes.',
+      );
+    }
+    this.validateMonto(input);
+
+    if (input.shipId !== donation.shipId) {
+      const ship = await this.prisma.ship.findUnique({
+        where: { id: input.shipId },
+      });
+      if (!ship) {
+        throw new NotFoundException('Barco no encontrado.');
+      }
+    }
+
+    return this.prisma.donation.update({
+      where: { id },
+      data: {
+        shipId: input.shipId,
+        monto: input.monto,
+        moneda: input.moneda,
+        motivo: input.motivo.trim(),
+      },
+    });
+  }
+
   private mapDonation(donation: {
     id: string;
+    shipId: string;
     ship: { nombre: string };
     monto: unknown;
     moneda: Moneda;
@@ -173,6 +218,7 @@ export class DonationsService {
   }) {
     return {
       id: donation.id,
+      shipId: donation.shipId,
       barco: donation.ship.nombre,
       monto: donation.monto,
       moneda: donation.moneda,

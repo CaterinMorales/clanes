@@ -1128,12 +1128,12 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 
 ---
 
-## Etapa 44 — Separación visual entre "Crear regla" y la tabla en "Reglas de donación"
+## Etapa 44 — Separación visual entre "Crear regla" y la tabla en "Reglas de donación" (COMPLETA)
 
 **Origen:** pedido de la usuaria — en `DonationRulesPage.tsx`, el botón "Crear regla" queda pegado visualmente a la tabla de reglas existentes, sin espacio que separe ambos bloques.
 
 #### [44.1] Frontend: espaciado entre el botón "Crear regla" y la tabla
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** en `DonationRulesPage.module.scss`, agregar margen inferior al `<form>` que contiene el botón "Crear regla" (o margen superior al bloque de la `DataTable`) en `DonationRulesPage.tsx`, de forma que quede un espacio claro entre el botón/los `Alert` de resultado y la tabla que sigue. Cambio puramente visual (CSS), sin tocar lógica ni markup funcional.
 - **Verificación:** capturar/revisar visualmente la pantalla "Reglas de donación" (rol admin) antes y después del cambio, confirmando que el espacio es consistente con el resto de la UI (mismo criterio de espaciado que otras pantallas con formulario + tabla, si existe un patrón ya establecido — revisar `frontend/src/pages/*/*.module.scss` de pantallas similares como `DonationsPage` antes de inventar un valor nuevo).
 - **Prueba unitaria:** no aplica (cambio de CSS puro, sin lógica que testear).
@@ -1142,7 +1142,7 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 
 ---
 
-## Etapa 45 — Permitir modificar una donación ya creada
+## Etapa 45 — Permitir modificar una donación ya creada (COMPLETA)
 
 **Origen:** pedido de la usuaria. Hoy, una vez creada una `Donation` (por cualquiera de sus vías: solicitud del jugador, carga directa del admin, o generada por una regla), solo se puede aprobar, rechazar o adjuntar evidencia (`donations.controller.ts`) — no existe ningún endpoint ni pantalla para corregir sus datos (monto, moneda, motivo, barco) si se cargó algo mal.
 
@@ -1154,13 +1154,13 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **Reutiliza el patrón de `AdminDonationForm.tsx`** para el formulario (mismos campos, misma validación con zod) en vez de crear un componente desde cero.
 
 #### [45.1] Backend: endpoint para editar una donación pendiente
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** `donations.service.ts#updateDonation(id, input)` — valida que la donación exista (`NotFoundException`) y que su `estado` sea `PENDIENTE` (si no, `BadRequestException` explicando que solo se editan donaciones pendientes); si `shipId` cambia, valida que el nuevo barco exista. Actualiza `monto`/`moneda`/`motivo`/`shipId` con `prisma.donation.update`. Endpoint nuevo `PATCH /donations/:id` en `donations.controller.ts`, `@UseGuards(RolesGuard)` + `@Roles(Role.ADMIN)` (mismo patrón que `create`/`findAll`).
 - **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, editar una donación pendiente real (monto/motivo) vía `curl` con un JWT de admin y confirmar el cambio en la tabla `Donation` con `docker exec clanes-postgres psql ...`; confirmar que intentar editar una ya `APROBADA` devuelve el error esperado.
 - **Prueba unitaria:** `donations.service.spec.ts` — edita correctamente una `PENDIENTE`; rechaza editar una `APROBADA`/`RECHAZADA`; rechaza si el barco nuevo no existe.
 
 #### [45.2] Frontend: acción "Editar" en el listado de donaciones (`DonationsList.tsx`)
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** en `features/donations/api.ts`, agregar `updateDonation(id, input)` (`PATCH /donations/:id`). En `DonationsList.tsx`, la columna "Acciones" gana un botón "Editar" (visible solo si `donation.estado === 'PENDIENTE'`, igual que "Aprobar"/"Rechazar") que abre un formulario (modal o fila expandible, reutilizando la estructura de campos de `AdminDonationForm.tsx`) prellenado con los datos actuales; al guardar, invalida `['donations']`/`['donations-pending']` igual que las demás mutaciones de esta pantalla.
 - **Verificación:** editar una donación pendiente desde la pantalla, confirmar que la tabla refleja el cambio sin recargar. Confirmar que una donación ya aprobada/rechazada no muestra el botón "Editar".
 - **Prueba unitaria:** `DonationsList.test.tsx` — el botón "Editar" aparece solo en pendientes; enviar el formulario llama a `updateDonation` con el `id` y los campos correctos; error del backend se muestra en un `Alert`.

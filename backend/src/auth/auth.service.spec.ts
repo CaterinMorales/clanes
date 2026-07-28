@@ -100,7 +100,7 @@ describe('AuthService', () => {
 
   describe('actualizarRacha', () => {
     function buildUser(overrides: {
-      estado?: string;
+      estado?: 'APROBADO' | 'PENDIENTE' | 'RECHAZADO' | 'DESACTIVADO';
       rachaActual?: number;
       rachaMaxima?: number;
       ultimaFechaRacha?: Date | null;
