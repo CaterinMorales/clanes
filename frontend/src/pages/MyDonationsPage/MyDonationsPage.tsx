@@ -1,12 +1,8 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  attachDonationEvidence,
-  fetchMyDonations,
-} from '../../features/donations/api';
+import { useQuery } from '@tanstack/react-query';
+import { fetchMyDonations } from '../../features/donations/api';
 import type { MyDonationRow } from '../../types/donation';
 import { DataTable } from '../../components/DataTable/DataTable';
-import { Alert } from '../../components/Alert/Alert';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
@@ -33,19 +29,11 @@ const baseColumns: ColumnDef<MyDonationRow, unknown>[] = [
 
 export function MyDonationsPage() {
   const currentUserQuery = useCurrentUser();
-  const queryClient = useQueryClient();
 
   const donationsQuery = useQuery({
     queryKey: ['my-donations'],
     queryFn: fetchMyDonations,
     retry: false,
-  });
-
-  const attachEvidenceMutation = useMutation({
-    mutationFn: ({ id, evidencia }: { id: string; evidencia: File }) =>
-      attachDonationEvidence(id, evidencia),
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: ['my-donations'] }),
   });
 
   const authError =
@@ -79,18 +67,7 @@ export function MyDonationsPage() {
             Ver evidencia
           </a>
         ) : (
-          <input
-            type="file"
-            accept="image/*"
-            aria-label={`Subir evidencia para ${row.original.motivo}`}
-            disabled={attachEvidenceMutation.isPending}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) {
-                attachEvidenceMutation.mutate({ id: row.original.id, evidencia: file });
-              }
-            }}
-          />
+          '—'
         ),
     },
   ];
@@ -107,7 +84,13 @@ export function MyDonationsPage() {
   ];
 
   const data = donationsQuery.data ?? [];
-  const pendientes = data.filter((donation) => donation.estado === 'PENDIENTE');
+  // Una donación PENDIENTE sin evidencia todavía no aparece acá — el jugador
+  // la ve y sube la evidencia desde "Donaciones" (ver MyPendingDonations).
+  // Recién llega al historial cuando ya hubo algún movimiento: evidencia
+  // cargada (sigue PENDIENTE, esperando al admin) o ya resuelta.
+  const pendientes = data.filter(
+    (donation) => donation.estado === 'PENDIENTE' && donation.evidenciaUrl,
+  );
   const aprobadas = data.filter((donation) => donation.estado === 'APROBADA');
   const rechazadas = data.filter((donation) => donation.estado === 'RECHAZADA');
 
@@ -122,23 +105,16 @@ export function MyDonationsPage() {
           <section className={styles.section}>
             <h2>Pendientes</h2>
             <p className={styles.message}>
-              Si tenés una donación obligatoria o multa pendiente, subí acá una
-              imagen como evidencia de pago para que un administrador la
-              apruebe.
+              Donaciones con evidencia ya cargada, esperando revisión de un
+              administrador. Si te falta subir evidencia de una donación
+              obligatoria o multa, hacelo desde "Donaciones".
             </p>
             <DataTable
               data={pendientes}
               columns={pendientesColumns}
               fileName="mis-donaciones-pendientes"
-              emptyMessage="No tenés donaciones pendientes."
+              emptyMessage="No tenés donaciones pendientes con evidencia cargada."
             />
-            {attachEvidenceMutation.isError && (
-              <Alert variant="error">
-                {attachEvidenceMutation.error instanceof ApiError
-                  ? attachEvidenceMutation.error.message
-                  : 'No se pudo subir la evidencia. Intentá de nuevo.'}
-              </Alert>
-            )}
           </section>
 
           <section className={styles.section}>

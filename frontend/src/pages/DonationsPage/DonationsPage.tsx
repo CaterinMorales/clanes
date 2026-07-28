@@ -6,6 +6,7 @@ import { AdminDonationForm } from './AdminDonationForm';
 import { RequestDonationForm } from './RequestDonationForm';
 import { PendingDonationsReview } from './PendingDonationsReview';
 import { DonationsList } from './DonationsList';
+import { MyPendingDonations } from './MyPendingDonations';
 import styles from './DonationsPage.module.scss';
 
 export function DonationsPage() {
@@ -40,6 +41,8 @@ export function DonationsPage() {
       </header>
 
       {isAdmin ? <AdminDonationForm /> : <RequestDonationForm />}
+
+      {!isAdmin && <MyPendingDonations />}
 
       {isAdmin && <PendingDonationsReview />}
       {isAdmin && <DonationsList />}
