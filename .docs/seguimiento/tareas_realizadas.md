@@ -1,3 +1,15 @@
+## [2026-07-27] [34.1] Mover "pendientes de acción" de "Historial" a "Donaciones" — cierra Etapa 34 (y todo el plan queda sin tareas pendientes)
+
+- **Pedido de la usuaria:** una donación obligatoria recién generada aparecía de inmediato en "Mi historial de donaciones" (`MyDonationsPage.tsx`), antes de que el jugador hiciera nada al respecto. La usuaria quería que ese "historial" fuera eso — un registro de donaciones en las que ya hubo movimiento —, y que la acción pendiente (subir evidencia) viviera en "Donaciones".
+- **Nuevo componente `MyPendingDonations.tsx`** (en `pages/DonationsPage/`): mismo listado y control de subir evidencia que antes vivía en `MyDonationsPage.tsx`, pero filtrado a donaciones `estado: 'PENDIENTE' && !evidenciaUrl` — exactamente las que necesitan una acción del jugador. Montado en `DonationsPage.tsx` junto a `RequestDonationForm`, visible solo para el rol jugador (no admin).
+- **`MyDonationsPage.tsx`:** su sección "Pendientes" ahora filtra `estado: 'PENDIENTE' && evidenciaUrl` (ya subida, esperando al admin) — ya no incluye el control de subida (se movió a `MyPendingDonations`), solo un link "Ver evidencia". Texto explicativo actualizado para reflejar el nuevo flujo.
+- **Sin cambios de backend** — `GET /donations/me` ya devolvía `evidenciaUrl`/`estado`, alcanzó con filtrar en el frontend en dos lugares distintos con el criterio complementario.
+- **Tests:** `MyPendingDonations.test.tsx` nuevo (4 casos: muestra pendientes sin evidencia con el control de subida; no muestra una que ya tiene evidencia; no muestra una ya resuelta; subir un archivo llama al endpoint con el id correcto). `MyDonationsPage.test.tsx` reescrito (una `PENDIENTE` sin evidencia no aparece en ninguna sección; una `PENDIENTE` con evidencia sí aparece en "Pendientes" con el link; columna "Barco" se mantiene).
+- **Verificado en vivo contra la base local real:** creada una multa pendiente sin evidencia para el barco de prueba, confirmado en `GET /donations/me` que la forma exacta de los datos (`estado: 'PENDIENTE', evidenciaUrl: null`) coincide con el criterio de filtro implementado en ambos componentes. Dato de prueba borrado al finalizar.
+- Suite frontend 89/89 (84 + 5 nuevos/reescritos). `tsc -b --force` y `npm run build` limpios. Sin cambios de backend, no aplicó el gate de Docker.
+- **Etapa 34 completa** (`[34.1]`, única tarea) — **con esto, todo el plan agregado en esta sesión (Etapas 32, 33 y 34) queda sin tareas pendientes**, confirmado con `grep "\[ \] Pendiente" plan_de_trabajo.md` sin resultados.
+- Archivos tocados: `frontend/src/pages/DonationsPage/{DonationsPage.tsx,MyPendingDonations.tsx (nuevo),MyPendingDonations.test.tsx (nuevo)}`, `frontend/src/pages/MyDonationsPage/{MyDonationsPage.tsx,MyDonationsPage.test.tsx}`.
+
 ## [2026-07-27] [33.2] Acción "Asociar a un barco" en la pantalla de reglas de donación — cierra Etapa 33
 
 - **Pedido de la usuaria:** última sub-tarea de la Etapa 33, tras aclarar que `[33.1]` (turno anterior) fue solo backend, sin ninguna pantalla — la usuaria preguntó dónde podía usarlo visualmente.
