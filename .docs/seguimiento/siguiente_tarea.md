@@ -1,15 +1,19 @@
 ## Estado: hay tareas pendientes en `plan_de_trabajo.md` — próxima: `[36.1]`
 
-Se agregaron cinco etapas nuevas al plan, pedidas explícitamente por la usuaria, todas sin implementar todavía:
+**`[43.1]` (Etapa 43 — Rate limiting) ya está hecho**, implementado fuera de orden por pedido explícito de la usuaria. Con eso cerrado, se retoma el orden normal del plan: la próxima tarea es `[36.1]` (Sorteos del clan). Detalle más abajo en "Próxima tarea a ejecutar".
+
+Se agregaron siete etapas nuevas al plan en turnos anteriores de esta sesión; de ellas, la Etapa 43 ya está completa y las Etapas 36-42 siguen sin implementar:
 - **Etapa 36 — "Sorteos del clan"** (grande, 9 sub-tareas `[36.1]`-`[36.9]`): sorteos por azar/tickets/ranking entre barcos, ruleta animada, transparencia del listado de participantes, integración con notificaciones/anuncios/inicio, "tirar al agua".
 - **Etapa 37 — "Contador de solicitudes pendientes en el menú lateral"** (`[37.1]`, chica): círculo con la cantidad de solicitudes de ingreso pendientes al lado de "Solicitudes pendientes", mismo patrón de polling que `NotificationsBell.tsx`.
 - **Etapa 38 — "Agrupar 'Donaciones' y 'Retornos' en un submenú del menú lateral"** (`[38.1]`, chica): submenú desplegable en `Sidebar.tsx`, solo para admin/super admin (un jugador nunca ve "Retornos").
 - **Etapa 39 — "Formatear todos los montos con separador de miles"** (2 sub-tareas `[39.1]`/`[39.2]`): componente `MontoInput` (formatea mientras se escribe) + helper `formatMonto` (visualización), aplicados en los 5 formularios y ~10 visualizaciones de montos del sitio (donaciones, multas, reglas, retornos).
 - **Etapa 40 — "Onboarding para un jugador recién aprobado, en su primer ingreso"** (2 sub-tareas `[40.1]`/`[40.2]`): campo `onboardingVisto` en `User` (con backfill para no afectar a jugadores ya aprobados), endpoint self-service para marcarlo, y un recorrido guiado (modal) que termina con un botón directo a declarar barcos.
+- **Etapa 41 — "Progreso visible hacia el próximo ticket de un sorteo"** (2 sub-tareas `[41.1]`/`[41.2]`, mejora de enganche/retención): mostrar "te faltan X para tu próximo ticket" en vez de solo el total donado. **Depende de la Etapa 36 (`[36.1]`/`[36.2]`, tickets todavía no existen)** — no se puede arrancar antes de que esas dos sub-tareas estén hechas.
+- **Etapa 42 — "Racha de ingreso diario (streak)"** (2 sub-tareas `[42.1]`/`[42.2]`, mejora de enganche/retención): contador de días consecutivos usando la app, calculado en cada `GET /auth/me` (no en el login de Google, porque el JWT dura 7 días y subestimaría el uso real). Independiente, se puede hacer en cualquier momento.
 
-Confirmado con `grep "\[ \] Pendiente" plan_de_trabajo.md` (15 resultados: `[36.1]`-`[36.9]`, `[37.1]`, `[38.1]`, `[39.1]`, `[39.2]`, `[40.1]`, `[40.2]`).
+`[43.1]` ya se marcó `[x] Hecho` en el plan. Quedan 19 pendientes: `[36.1]`-`[36.9]`, `[37.1]`, `[38.1]`, `[39.1]`, `[39.2]`, `[40.1]`, `[40.2]`, `[41.1]`, `[41.2]`, `[42.1]`, `[42.2]` (confirmar con `grep "\[ \] Pendiente" plan_de_trabajo.md` antes de asumir que sigue así).
 
-**`[37.1]`, `[38.1]`, `[39.1]`/`[39.2]` y `[40.1]`/`[40.2]` son tareas chicas y autocontenidas** que se pueden resolver en un turno cada una — no dependen de terminar la Etapa 36 primero. El orden en el plan es solo el orden en que se agregaron, no una prioridad obligatoria. Si se hacen `[37.1]` y `[38.1]` en la misma sesión, conviene revisar que no se pisen entre sí en `Sidebar.tsx` (tocan partes distintas del array de ítems). `[39.2]` toca casi todas las pantallas de donaciones/multas/retornos — conviene hacerla después de `[38.1]` si se van a tocar los mismos archivos de todos modos, para no generar conflictos de merge innecesarios entre sub-tareas del mismo turno (no es un requisito estricto, solo orden sugerido). `[40.1]` es la única de las cuatro chicas que toca backend (migración con backfill sobre `User`).
+**Orden de dependencias a respetar:** `[41.1]`/`[41.2]` no se pueden implementar antes de `[36.1]`/`[36.2]` (necesitan el modelo de tickets y su motor de cálculo). El resto de las etapas chicas (`[37]`, `[38]`, `[39]`, `[40]`, `[42]`) son independientes entre sí y de la Etapa 36 — se pueden resolver en cualquier orden, en el turno que la usuaria prefiera. Si se hacen `[37.1]` y `[38.1]` en la misma sesión, conviene revisar que no se pisen entre sí en `Sidebar.tsx` (tocan partes distintas del array de ítems, y `[42.2]` también toca ese mismo archivo para el indicador de racha). `[39.2]` toca casi todas las pantallas de donaciones/multas/retornos.
 
 **Antes de arrancar, releer `plan_de_trabajo.md` — sección "Etapa 36" completa** (tiene el modelo de datos y todas las decisiones de diseño ya conversadas con la usuaria vía `AskUserQuestion`, no volver a preguntarlas) — esto es solo un índice de estado.
 
@@ -33,21 +37,23 @@ Puntos clave (detalle completo en el plan, sección "Modelo de datos propuesto")
 
 Después sigue `[36.2]` (motor de cálculo de tickets/ranking, la transparencia pedida en el punto 5 del pedido original) y el resto de las sub-tareas en orden — ver el detalle de cada una en el plan antes de arrancarla.
 
-### Última tarea cerrada: `[35.1]`/`[35.2]` El selector "Asociar a un barco" solo lista barcos sin esa donación ya generada — cierra Etapa 35
+### Última tarea cerrada: `[43.1]` Rate limiting a nivel de API con `@nestjs/throttler` — cierra Etapa 43
 
-- **`donation-rules.service.ts#findAllWithSummary()`:** ahora también devuelve `shipIdsAplicados: string[]` por regla (vía un `donation.findMany` liviano en paralelo al `groupBy` existente).
-- **`DonationRulesPage.tsx`:** la columna "Asociar a un barco" filtra los barcos ya aplicados antes de pasarlos al selector; si no queda ninguno, muestra un mensaje en vez de un `<select>` vacío.
-- **Verificado en vivo:** confirmado que `shipIdsAplicados` se actualiza correctamente tanto al crear una regla como al aplicarla retroactivamente a otro barco.
-- `docker build --no-cache -f Dockerfile .` exitoso. Suite backend 257/257, suite frontend 91/91, `tsc -b --force`/`npm run build` limpios en ambos paquetes.
-- Archivos tocados: `backend/src/donation-rules/{donation-rules.service.ts,donation-rules.service.spec.ts}`, `frontend/src/types/donationRule.ts`, `frontend/src/pages/DonationRulesPage/{DonationRulesPage.tsx,DonationRulesPage.module.scss,DonationRulesPage.test.tsx}`.
+- **`app.module.ts`:** `ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }])` global + `ThrottlerGuard` como `APP_GUARD`.
+- **`@Throttle(...)` más ajustado** en `auth.controller.ts` (`google`/`google/callback`, 10/60s) y en los self-service más golpeables (`donations.controller.ts#createRequest`/`attachEvidence`, `ships.controller.ts#create`, 20/60s cada uno).
+- **Verificado en vivo:** loop de 105 `curl` contra `GET /api` → `200` hasta la #100, `429` desde la #101. Loop de 15 `curl` contra `GET /auth/google` → `302` hasta la #10, `429` desde la #11.
+- `docker build --no-cache -f Dockerfile .` exitoso (hubo que resincronizar `package-lock.json` con `npm install` antes de que `npm ci` funcionara en el build). Suite backend 257/257 sin cambios. Sin test automatizado nuevo — no hay precedente e2e en `backend/test/` para esto, verificación manual documentada en `tareas_realizadas.md`.
+- Implementada **fuera de orden**, por prioridad explícita de la usuaria — las Etapas 36-42 no se tocaron.
+- Archivos tocados: `backend/package.json`, `backend/package-lock.json`, `backend/src/app.module.ts`, `backend/src/auth/auth.controller.ts`, `backend/src/donations/donations.controller.ts`, `backend/src/ships/ships.controller.ts`.
 - **Sin commitear todavía** — ver nota de "Commit/push" al final.
 
-### Resumen completo de lo agregado e implementado en esta sesión (Etapas 32-35, completas)
+### Resumen completo de lo agregado e implementado en esta sesión (Etapas 32-35 y 43, completas)
 
 - **Etapa 32** — "Donaciones, multas y retornos por cuenta declarada, no por jugador" (el bug original reportado: el selector de barcos en donaciones solo mostraba un barco por jugador). `[32.1]` `Donation`/`Retorno` migrados de `userId` a `shipId`. `[32.2]` reglas/multas/retornos evalúan y generan por barco, no por jugador; `GET /donations/me` expone el nombre del barco. `[32.3]` `RequestDonationForm.tsx` deja elegir el barco cuando el jugador tiene 2+ cuentas. Fix urgente fuera de orden: `AdminDonationForm.tsx` quedó roto tras `[32.1]`, corregido de inmediato.
 - **Etapa 33** — "Asociar retroactivamente una regla de donación obligatoria a un barco nuevo". `[33.1]` endpoint `POST /donation-rules/:id/aplicar`. `[33.2]` acción "Asociar a un barco" en `DonationRulesPage.tsx`.
 - **Etapa 34** — "Las donaciones obligatorias pendientes sin acción no deben aparecer en 'Historial de donaciones'". `[34.1]` mueve el flujo de subir evidencia a "Donaciones", el historial solo muestra donaciones con movimiento.
 - **Etapa 35** — "El selector 'Asociar a un barco' solo debe listar barcos sin esa donación ya generada". `[35.1]` backend expone `shipIdsAplicados` por regla. `[35.2]` frontend filtra el selector con ese dato.
+- **Etapa 43** — "Rate limiting a nivel de API", implementada fuera de orden por prioridad explícita de la usuaria. `[43.1]` `ThrottlerModule` global + límites ajustados en endpoints sensibles.
 
 ### Pendientes/dudas heredadas (siguen relevantes, no bloquean nada puntual)
 
@@ -77,4 +83,4 @@ Después sigue `[36.2]` (motor de cálculo de tickets/ranking, la transparencia 
 - **Trabajo en curso fuera del plan (configuración de dominio):** migración DNS de `clanes.site` a Cloudflare — sin tocar en sesiones recientes.
 - **Fixes puntuales fuera del orden del plan** (documentados en `tareas_realizadas.md`, sin ítem propio en `plan_de_trabajo.md`): ver historial completo ahí.
 - **Análisis de mercado (no es una tarea del plan):** `.docs/analisis_agentes/comparativa_mercado.md`.
-- **Commit/push:** al momento de escribir esto, **`[35.1]`/`[35.2]` y las actualizaciones de `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo siguen sin commitear**. Todo lo anterior (Etapas 32, 33 y 34 completas) debería estar commiteado (verificar con `git log`/`git status` antes de asumir — este repo se commitea también por fuera de la conversación con Claude entre turnos).
+- **Commit/push:** al momento de escribir esto, **`[43.1]` (código + `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo) sigue sin commitear**. Etapas 32-35 y el commit que agregó las Etapas 36-43 al plan (`6870802`) ya estaban commiteados antes de este turno (verificar con `git log`/`git status` antes de asumir — este repo se commitea también por fuera de la conversación con Claude entre turnos).

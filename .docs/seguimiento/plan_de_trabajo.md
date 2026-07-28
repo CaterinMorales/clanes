@@ -1049,3 +1049,149 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 **Definición de hecho de la etapa:** un jugador recién aprobado ve, la primera vez que entra al sistema después de la aprobación, un recorrido breve de las secciones disponibles con un cierre que lo lleva directo a declarar sus barcos; no vuelve a verlo en logins posteriores, y ningún jugador ya aprobado antes de esta etapa lo ve retroactivamente.
 
 ---
+
+## Etapa 41 — Progreso visible hacia el próximo ticket de un sorteo
+
+**Origen:** propuesta de mejora de enganche/retención (a pedido de la usuaria, tras una pregunta exploratoria sobre qué agregar para que los jugadores quieran interactuar seguido con la app). Mostrar solo el total donado es un dato frío; mostrar "te faltan 12.000.000 de oro para tu próximo ticket" convierte ese número en una meta cercana y concreta — efecto de "progreso dotado" (endowed progress), uno de los gatillos de enganche más simples de implementar sobre algo que ya existe.
+
+**Depende de la Etapa 36 (Sorteos del clan), específicamente `[36.1]`/`[36.2]`:** los tickets y sus reglas (`SorteoReglaTicket`, motor de cálculo) no existen todavía. Esta etapa no se puede implementar antes que esas dos sub-tareas — queda documentada ahora para no perder el diseño, pero su primera sub-tarea real no se puede arrancar hasta que la Etapa 36 tenga al menos el modelo de datos y el motor de cálculo de tickets funcionando.
+
+**Diseño propuesto:**
+
+- **Se apoya en el motor de cálculo de `[36.2]`, no lo duplica:** ese motor ya suma, por barco y por regla de ticket, cuánto donó en el rango de fechas correspondiente. Esta etapa solo agrega, para cada regla aplicable a un sorteo `TICKETS` activo, el resto hasta el próximo múltiplo del `montoPorTicket` (`montoPorTicket - (totalDonado % montoPorTicket)`).
+- **Se muestra en dos lugares:** en la pantalla de participantes del sorteo (`[36.7]`, ya muestra la cantidad de tickets — se le agrega el "te falta X para el próximo") y como un widget resumen en "Donaciones"/Inicio si hay algún sorteo `TICKETS` activo en el que el jugador todavía no llegó al máximo de tickets razonable (evitar mostrar el widget si ya no tiene sentido, ej. sorteo por finalizar).
+- **No se guarda nada nuevo en base de datos** — es un cálculo derivado en el mismo momento de responder el endpoint de participantes, no un valor persistido.
+
+#### [41.1] Backend: exponer el progreso hacia el próximo ticket en el endpoint de participantes
+- **Estado:** [ ] Pendiente
+- **Descripción:** extender la respuesta de `GET /sorteos/:id/participantes` (de `[36.2]`) para sorteos `TICKETS`: por cada barco, además del total de tickets, incluir `faltanParaProximoTicket` por cada regla aplicable (moneda + monto restante).
+- **Verificación:** con un sorteo de regla "150M oro = 1 ticket" y un barco que donó 200M, confirmar que el endpoint devuelve 1 ticket y "faltan 100M" para el segundo.
+- **Prueba unitaria:** casos de cálculo del resto (exacto en el límite, recién empezando, con varias reglas combinadas).
+
+#### [41.2] Frontend: mostrar el progreso hacia el próximo ticket
+- **Estado:** [ ] Pendiente
+- **Descripción:** en la pantalla de participantes del sorteo (`[36.7]`), agregar el dato "te faltan X para tu próximo ticket" junto a la cantidad de tickets del barco del jugador. Evaluar en la implementación si conviene además un widget resumen en Inicio/Donaciones.
+- **Verificación:** como jugador con donaciones parciales hacia un ticket, ver el mensaje con el monto exacto restante.
+- **Prueba unitaria:** test de componente para el mensaje de progreso, con distintos casos de monto restante.
+
+**Definición de hecho de la etapa:** un jugador con un sorteo por tickets activo ve, junto a su cantidad de tickets actual, cuánto le falta donar para ganar el próximo.
+
+---
+
+## Etapa 42 — Racha de ingreso diario (streak)
+
+**Origen:** propuesta de mejora de enganche/retención (misma conversación exploratoria que la Etapa 41). Un contador de días consecutivos que se rompe si el jugador no entra genera aversión a la pérdida (no querer "cortar la racha"), un gatillo de retención más fuerte que la expectativa de ganar algo nuevo.
+
+**Diseño propuesto:**
+
+- **Se actualiza en `GET /auth/me`, no en el login de Google:** el JWT dura 7 días (`auth.module.ts`), así que un jugador puede quedarse "logueado" varios días sin volver a pasar por el flujo de Google — si la racha se actualizara solo ahí, subestimaría el uso real. `GET /auth/me` en cambio se llama en cada carga de la app (`useCurrentUser`, usado en todas las pantallas) — es la señal más confiable de "hoy usó la app" sin agregar un endpoint ni una llamada de red nueva.
+- **Campos nuevos en `User`:** `rachaActual: Int @default(0)`, `rachaMaxima: Int @default(0)`, `ultimaFechaRacha: DateTime?` (solo fecha, sin hora, para comparar días calendario). En cada `GET /auth/me`: si `ultimaFechaRacha` es hoy, no hace nada (ya contado); si es ayer, `rachaActual += 1` y actualiza `ultimaFechaRacha` a hoy; si es anterior a ayer (o `null`), `rachaActual = 1`. En todos los casos donde `rachaActual` cambia, `rachaMaxima = max(rachaMaxima, rachaActual)`.
+- **Zona horaria:** a definir en la implementación (ej. UTC-3 fija, ya que el clan es de una sola zona horaria conocida) para que "un día" tenga un corte consistente y no dependa de la zona horaria del navegador de cada jugador.
+- **Visualización:** un indicador chico y persistente (ej. en el `Sidebar`, junto al nombre/rol del usuario, o en `HomePage`) tipo "🔥 5 días seguidos" — visible en cada visita para reforzar el hábito, sin ser invasivo (no un modal ni una notificación, solo un dato siempre presente).
+- **No aplica a jugadores `PENDIENTE`/`RECHAZADO`** — la racha solo tiene sentido para quien ya puede usar el sistema (`APROBADO`); no se cuenta actividad de alguien esperando aprobación.
+
+#### [42.1] Backend: calcular y persistir la racha en cada `GET /auth/me`
+- **Estado:** [ ] Pendiente
+- **Descripción:** agregar `rachaActual`, `rachaMaxima`, `ultimaFechaRacha` a `User` en `schema.prisma` (migración puramente aditiva). En `AuthController#me` (o un servicio nuevo llamado desde ahí), antes de devolver el usuario, actualizar la racha según la lógica de arriba, solo si `estado === 'APROBADO'`.
+- **Verificación:** simular días distintos (ajustando `ultimaFechaRacha` directo en la base) y confirmar que `GET /auth/me` incrementa, mantiene o resetea la racha según corresponda.
+- **Prueba unitaria:** casos de racha (primer ingreso, día consecutivo, mismo día repetido, salto de más de un día, jugador no aprobado no cuenta).
+
+#### [42.2] Frontend: mostrar la racha actual
+- **Estado:** [ ] Pendiente
+- **Descripción:** indicador de racha (ej. en `Sidebar.tsx`, cerca del nombre de usuario o del botón de cerrar sesión) usando `rachaActual` del `useCurrentUser` ya existente (no requiere una query nueva, el dato ya viaja en `/auth/me`).
+- **Verificación:** como jugador aprobado, confirmar que el número de racha se ve y coincide con lo que devuelve el backend.
+- **Prueba unitaria:** test de componente para el indicador de racha (se muestra con el valor correcto, no se muestra si es 0 o si el usuario no está aprobado).
+
+**Definición de hecho de la etapa:** un jugador aprobado ve, en cada visita, cuántos días seguidos lleva usando la app, con el contador actualizándose automáticamente día a día sin ninguna acción explícita de su parte.
+
+---
+
+## Etapa 43 — Rate limiting a nivel de API (protección contra ataques básicos) — [x] Hecho
+
+**Origen:** pregunta exploratoria de la usuaria sobre qué medidas de rate limit existen a nivel arquitectónico para evitar ataques; pidió implementarlo de inmediato, con prioridad, sin esperar a las etapas anteriores agregadas en esta sesión.
+
+**Diseño propuesto:**
+
+- **`@nestjs/throttler`, no una solución hecha a mano:** es la librería oficial del framework, compatible con Nest 11 (ya usado en este proyecto), se integra como un `Guard` global sin tocar la lógica de cada controller.
+- **Límite global generoso por IP + límites más estrictos en endpoints sensibles:** un default (ej. 100 requests / 60s por IP) alcanza para no afectar el uso normal de un clan de pocas decenas/cientos de jugadores (criterio de escala ya documentado en `.docs/desiciones.md`), pero los endpoints de login (`/auth/google`, `/auth/google/callback`) y los self-service que un jugador podría golpear repetido (`POST /donations/request`, subida de evidencia, `POST /ships`) llevan un límite propio más ajustado vía el decorator `@Throttle(...)`.
+- **Respuesta estándar `429 Too Many Requests`** al superar el límite — comportamiento por defecto de la librería, sin necesidad de manejo custom.
+- **No reemplaza otras medidas de seguridad ya pendientes** (ej. `ValidationPipe` con `whitelist`, documentado como deuda técnica desde `[28.1]`) — es una capa adicional, no un sustituto.
+
+#### [43.1] Backend: `ThrottlerModule` global + límites ajustados en endpoints sensibles
+- **Estado:** [x] Hecho
+- **Descripción:** instalado `@nestjs/throttler@^6.4.0`. En `app.module.ts`, agregado `ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }])` y registrado `ThrottlerGuard` como `APP_GUARD` global. En `auth.controller.ts` (`google`, `google/callback`) se aplicó `@Throttle({ default: { limit: 10, ttl: 60000 } })`; en `donations.controller.ts` (`createRequest` — `POST /donations/request` — y `attachEvidence` — `PATCH /donations/:id/evidencia`) y en `ships.controller.ts` (`create` — `POST /ships`) se aplicó `@Throttle({ default: { limit: 20, ttl: 60000 } })`.
+- **Verificación:** `docker build --no-cache -f Dockerfile .` exitoso (hubo que resincronizar `package-lock.json` con `npm install` tras agregar la dependencia, porque `npm ci` fallaba en el build por lockfile desactualizado). Con el backend local corriendo, un loop de `curl` contra `GET /api` confirmó `200` en las primeras 100 requests y `429 Too Many Requests` desde la #101 (límite global). Un loop contra `GET /auth/google` confirmó `302` en las primeras 10 requests y `429` desde la #11 (límite ajustado). Uso normal no se ve afectado.
+- **Prueba unitaria:** no hay test automatizado de rate limiting — el proyecto no tenía precedente de tests e2e en `backend/test/` para este tipo de comportamiento (dependiente de tiempo/ventanas), y la verificación manual documentada arriba cubre el comportamiento esperado. Los 257 tests unitarios existentes (`npx jest`) siguen pasando sin cambios.
+
+**Definición de hecho de la etapa:** el backend responde `429 Too Many Requests` cuando se supera un límite razonable de pedidos por IP, con límites más estrictos en los endpoints de login y en los self-service más sensibles a abuso, sin afectar el uso normal del clan.
+
+---
+
+## Etapa 44 — Separación visual entre "Crear regla" y la tabla en "Reglas de donación"
+
+**Origen:** pedido de la usuaria — en `DonationRulesPage.tsx`, el botón "Crear regla" queda pegado visualmente a la tabla de reglas existentes, sin espacio que separe ambos bloques.
+
+#### [44.1] Frontend: espaciado entre el botón "Crear regla" y la tabla
+- **Estado:** [ ] Pendiente
+- **Descripción:** en `DonationRulesPage.module.scss`, agregar margen inferior al `<form>` que contiene el botón "Crear regla" (o margen superior al bloque de la `DataTable`) en `DonationRulesPage.tsx`, de forma que quede un espacio claro entre el botón/los `Alert` de resultado y la tabla que sigue. Cambio puramente visual (CSS), sin tocar lógica ni markup funcional.
+- **Verificación:** capturar/revisar visualmente la pantalla "Reglas de donación" (rol admin) antes y después del cambio, confirmando que el espacio es consistente con el resto de la UI (mismo criterio de espaciado que otras pantallas con formulario + tabla, si existe un patrón ya establecido — revisar `frontend/src/pages/*/*.module.scss` de pantallas similares como `DonationsPage` antes de inventar un valor nuevo).
+- **Prueba unitaria:** no aplica (cambio de CSS puro, sin lógica que testear).
+
+**Definición de hecho de la etapa:** en "Reglas de donación", el botón "Crear regla" (y los mensajes de éxito/error que puedan aparecer debajo) quedan visualmente separados de la tabla de reglas existentes, sin superposición ni sensación de que son un mismo bloque.
+
+---
+
+## Etapa 45 — Permitir modificar una donación ya creada
+
+**Origen:** pedido de la usuaria. Hoy, una vez creada una `Donation` (por cualquiera de sus vías: solicitud del jugador, carga directa del admin, o generada por una regla), solo se puede aprobar, rechazar o adjuntar evidencia (`donations.controller.ts`) — no existe ningún endpoint ni pantalla para corregir sus datos (monto, moneda, motivo, barco) si se cargó algo mal.
+
+**Diseño propuesto:**
+
+- **Alcance: solo admin/super admin**, igual que el resto de acciones de gestión de donaciones (`donations.controller.ts` ya usa `@Roles(Role.ADMIN)` para `create`/`findAll`/`findPending`).
+- **Campos editables:** `monto`, `moneda`, `motivo` y `shipId` (reasignar la donación a otro barco, útil si se cargó mal el barco). El `tipo` (`OPCIONAL`/`OBLIGATORIA`/`MULTA`) y el `estado` no se editan desde acá — el estado ya tiene su propio flujo (`approve`/`reject`).
+- **Restricción de estado:** solo se puede editar una donación en estado `PENDIENTE` — una vez `APROBADA` o `RECHAZADA` queda como registro histórico, consistente con cómo se tratan las demás entidades del sistema (ninguna transacción ya resuelta es editable hoy). Si la usuaria necesita corregir una ya aprobada/rechazada en el futuro, evaluarlo como una tarea aparte (podría requerir un registro de auditoría).
+- **Reutiliza el patrón de `AdminDonationForm.tsx`** para el formulario (mismos campos, misma validación con zod) en vez de crear un componente desde cero.
+
+#### [45.1] Backend: endpoint para editar una donación pendiente
+- **Estado:** [ ] Pendiente
+- **Descripción:** `donations.service.ts#updateDonation(id, input)` — valida que la donación exista (`NotFoundException`) y que su `estado` sea `PENDIENTE` (si no, `BadRequestException` explicando que solo se editan donaciones pendientes); si `shipId` cambia, valida que el nuevo barco exista. Actualiza `monto`/`moneda`/`motivo`/`shipId` con `prisma.donation.update`. Endpoint nuevo `PATCH /donations/:id` en `donations.controller.ts`, `@UseGuards(RolesGuard)` + `@Roles(Role.ADMIN)` (mismo patrón que `create`/`findAll`).
+- **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, editar una donación pendiente real (monto/motivo) vía `curl` con un JWT de admin y confirmar el cambio en la tabla `Donation` con `docker exec clanes-postgres psql ...`; confirmar que intentar editar una ya `APROBADA` devuelve el error esperado.
+- **Prueba unitaria:** `donations.service.spec.ts` — edita correctamente una `PENDIENTE`; rechaza editar una `APROBADA`/`RECHAZADA`; rechaza si el barco nuevo no existe.
+
+#### [45.2] Frontend: acción "Editar" en el listado de donaciones (`DonationsList.tsx`)
+- **Estado:** [ ] Pendiente
+- **Descripción:** en `features/donations/api.ts`, agregar `updateDonation(id, input)` (`PATCH /donations/:id`). En `DonationsList.tsx`, la columna "Acciones" gana un botón "Editar" (visible solo si `donation.estado === 'PENDIENTE'`, igual que "Aprobar"/"Rechazar") que abre un formulario (modal o fila expandible, reutilizando la estructura de campos de `AdminDonationForm.tsx`) prellenado con los datos actuales; al guardar, invalida `['donations']`/`['donations-pending']` igual que las demás mutaciones de esta pantalla.
+- **Verificación:** editar una donación pendiente desde la pantalla, confirmar que la tabla refleja el cambio sin recargar. Confirmar que una donación ya aprobada/rechazada no muestra el botón "Editar".
+- **Prueba unitaria:** `DonationsList.test.tsx` — el botón "Editar" aparece solo en pendientes; enviar el formulario llama a `updateDonation` con el `id` y los campos correctos; error del backend se muestra en un `Alert`.
+
+**Definición de hecho de la etapa:** un admin puede corregir monto, moneda, motivo o barco de una donación que sigue pendiente, sin tener que rechazarla y cargarla de nuevo desde cero.
+
+---
+
+## Etapa 46 — Imagen de perfil por barco, visible en el listado de jugadores
+
+**Origen:** pedido de la usuaria — cada jugador debería poder subir una imagen para cada uno de sus barcos, y esa imagen debe verse en "Jugadores" (`PlayersPage.tsx`), la pantalla que lista todos los barcos del clan.
+
+**Diseño propuesto:**
+
+- **Un `Ship` gana un campo `imagenUrl` opcional** (`String?` en `schema.prisma`) — migración puramente aditiva, sin backfill (barcos existentes quedan sin imagen hasta que su dueño suba una).
+- **Reutiliza `CloudinaryService`**, ya integrado para evidencias de donación (`donations.controller.ts`) — mismo patrón de `FileInterceptor` + `memoryStorage` + `uploadImage`, sin credenciales ni infraestructura nueva. (Recordar deuda técnica ya documentada: las credenciales de Cloudinary en `backend/.env` solo aceptan imágenes reales, no cualquier archivo — mencionado desde `[17.2]`.)
+- **Solo el dueño del barco puede subir/cambiar su imagen** — endpoint self-service bajo el mismo guard que `ships.controller.ts#updateMine` (`JwtAuthGuard`, valida `userId` del barco contra el usuario autenticado).
+- **En "Jugadores" (`PlayersPage.tsx`)**, la imagen se muestra como miniatura junto al nombre del barco (columna existente `nombreBarco` o una columna nueva a la izquierda); si el barco no tiene imagen, se muestra un placeholder genérico (evitar un ícono roto).
+- **Límite de tamaño/tipo de archivo** en el `FileInterceptor` del nuevo endpoint, mismo criterio (si existe) que el interceptor de evidencias de donación — revisar `donations.controller.ts` antes de definir un límite distinto sin motivo.
+
+#### [46.1] Backend: campo `imagenUrl` en `Ship` + endpoint self-service de subida
+- **Estado:** [ ] Pendiente
+- **Descripción:** migración Prisma que agrega `imagenUrl String?` a `model Ship`. Nuevo endpoint `PATCH /ships/:id/imagen` (multipart, campo `imagen`) en `ships.controller.ts`, usando `CloudinaryService` para subir el archivo y guardar la URL resultante; valida que el `id` del barco pertenezca al usuario autenticado (`ships.service.ts#updateMine` ya tiene ese chequeo — reutilizar el mismo criterio, no duplicarlo). `GET /players` (`players.controller.ts`/`ships.service.ts`, el que alimenta `PlayersPage`) debe incluir `imagenUrl` en su resultado.
+- **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, subir una imagen real a un barco de prueba vía `curl -F` (ruta relativa, no absoluta — ver nota de entorno) con un JWT del dueño, confirmar la URL en `docker exec clanes-postgres psql ...`; confirmar que otro jugador (no dueño) recibe error al intentar subir la imagen de un barco ajeno.
+- **Prueba unitaria:** `ships.service.spec.ts` — sube y guarda la URL correctamente; rechaza si el usuario no es dueño del barco.
+
+#### [46.2] Frontend: subir imagen de barco (self-service) y mostrarla en "Jugadores"
+- **Estado:** [ ] Pendiente
+- **Descripción:** en `features/ships/api.ts` (o el archivo equivalente de `ships`), agregar `uploadShipImage(shipId, file)`. En la pantalla donde el jugador ya gestiona sus barcos (`DeclareShipsPage.tsx` u otra si hay una más específica para "mis barcos" — confirmar cuál antes de asumir), agregar un control de subida de imagen por barco, reutilizando el patrón de input de archivo + preview ya usado para evidencias de donación. En `PlayersPage.tsx`, la columna `nombreBarco` (o una nueva antes de ella) muestra la miniatura de `imagenUrl` si existe, o un placeholder si no.
+- **Verificación:** subir una imagen real a un barco propio desde la pantalla correspondiente, confirmar que aparece en "Jugadores" sin recargar (invalidar `['players']` al subir). Confirmar el placeholder en barcos sin imagen.
+- **Prueba unitaria:** test de componente para el control de subida (llama al endpoint con el `shipId` y archivo correctos); `PlayersPage.test.tsx` — muestra la miniatura cuando `imagenUrl` existe, el placeholder cuando no.
+
+**Definición de hecho de la etapa:** cada jugador puede subir una imagen para cada uno de sus barcos, y esa imagen aparece junto al barco correspondiente en el listado de "Jugadores", visible para todo el clan.
+
+---

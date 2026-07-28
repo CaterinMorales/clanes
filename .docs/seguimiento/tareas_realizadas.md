@@ -1,3 +1,17 @@
+## [2026-07-28] [43.1] Rate limiting a nivel de API con `@nestjs/throttler` — cierra Etapa 43
+
+- **Pedido de la usuaria:** en respuesta a una pregunta exploratoria sobre medidas de rate limit para evitar ataques, pidió implementarlo de inmediato con prioridad, agregándolo al plan y dejando `siguiente_tarea.md` apuntando a esta tarea por delante de las Etapas 36-42 ya agregadas en la misma sesión.
+- **`@nestjs/throttler@^6.4.0`** instalado (única dependencia oficial de Nest para esto, compatible con Nest 11 ya usado en el proyecto).
+- **`app.module.ts`:** `ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }])` (límite global generoso, 100 requests/60s por IP — no afecta uso normal de un clan de pocas decenas/cientos de jugadores) + `ThrottlerGuard` registrado como `APP_GUARD` global, sin tocar la lógica de ningún controller.
+- **Límites más ajustados en endpoints sensibles** vía `@Throttle({ default: { limit, ttl } })`: `auth.controller.ts` (`google`, `google/callback` — login, 10/60s) y los self-service más golpeables (`donations.controller.ts#createRequest`/`attachEvidence`, `ships.controller.ts#create` — 20/60s).
+- **Al superar el límite, respuesta estándar `429 Too Many Requests`** (comportamiento por defecto de la librería).
+- **Verificado en vivo:** con el backend local corriendo, un loop de 105 `curl` contra `GET /api` devolvió `200` en las primeras 100 y `429` desde la #101 (límite global). Un loop de 15 `curl` contra `GET /auth/google` devolvió `302` en las primeras 10 y `429` desde la #11 (límite ajustado). Uso normal (pocas requests) no se ve afectado.
+- **`docker build --no-cache -f Dockerfile .` desde la raíz exitoso** — hubo que correr `npm install` (no solo el `npm install @nestjs/throttler` inicial) para resincronizar `package-lock.json`, porque `npm ci` dentro del build fallaba con el lockfile desactualizado.
+- **Sin test automatizado nuevo:** no hay precedente de tests e2e en `backend/test/` para comportamiento dependiente de ventanas de tiempo; la verificación manual documentada arriba cubre el comportamiento esperado. Los 257 tests unitarios existentes siguen pasando sin cambios (no se tocó lógica de negocio, solo guards/decorators declarativos).
+- **No reemplaza otras medidas de seguridad pendientes** (ej. `ValidationPipe` con `whitelist`, deuda técnica desde `[28.1]`) — es una capa adicional.
+- **Etapa 43 completa** (`[43.1]`, única tarea) — implementada fuera de orden por prioridad explícita de la usuaria; las Etapas 36 a 42 siguen todas pendientes, sin tocar.
+- Archivos tocados: `backend/package.json`, `backend/package-lock.json`, `backend/src/app.module.ts`, `backend/src/auth/auth.controller.ts`, `backend/src/donations/donations.controller.ts`, `backend/src/ships/ships.controller.ts`.
+
 ## [2026-07-27] [35.1]/[35.2] El selector "Asociar a un barco" solo lista barcos sin esa donación ya generada — cierra Etapa 35 (y todo el plan queda sin tareas pendientes)
 
 - **Pedido de la usuaria:** mejora sobre `[33.2]`. Hoy el selector de `AplicarReglaCell` lista todos los barcos del clan, sin filtrar los que ya tienen la donación de esa regla generada — el backend rechaza el duplicado, pero recién después de elegir y confirmar.

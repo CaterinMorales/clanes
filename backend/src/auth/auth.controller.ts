@@ -1,5 +1,6 @@
 import { Controller, Get, Req, Res, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
+import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { User } from '../generated/prisma/client';
@@ -14,12 +15,14 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Get('google')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @UseGuards(AuthGuard('google'))
   googleAuth() {
     // Passport redirige a Google; no hay lógica propia acá.
   }
 
   @Get('google/callback')
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @UseGuards(AuthGuard('google'))
   googleAuthCallback(@Req() req: RequestWithUser, @Res() res: Response) {
     const { accessToken } = this.authService.login(req.user);
