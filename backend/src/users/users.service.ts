@@ -88,6 +88,13 @@ export class UsersService {
     });
   }
 
+  markOnboardingVisto(userId: string) {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { onboardingVisto: true },
+    });
+  }
+
   private async ensureExists(id: string) {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) {

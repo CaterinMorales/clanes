@@ -69,6 +69,7 @@ const admin: User = {
   googleId: 'google-admin',
   rol: 'ADMIN',
   estado: 'APROBADO',
+  onboardingVisto: true,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };

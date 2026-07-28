@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Sidebar } from '../Sidebar/Sidebar';
+import { OnboardingModal } from '../OnboardingModal/OnboardingModal';
 import styles from './AppLayout.module.scss';
 
 export function AppLayout({ children }: { children: ReactNode }) {
@@ -7,6 +8,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     <div className={styles.shell}>
       <Sidebar />
       <main className={styles.content}>{children}</main>
+      <OnboardingModal />
     </div>
   );
 }

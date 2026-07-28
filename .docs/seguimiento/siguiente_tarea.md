@@ -1,9 +1,8 @@
-## Estado: hay tareas pendientes en `plan_de_trabajo.md` — próxima: `[40.1]`
+## Estado: hay tareas pendientes en `plan_de_trabajo.md` — próxima: `[41.1]`
 
-**Etapas 36 (Sorteos del clan, 9/9), 37 (badge de solicitudes pendientes), 38 (submenú "Donaciones") y 39 (montos con separador de miles, 2/2) ya están completas.** Sigue `[40.1]` (campo `onboardingVisto` + endpoint self-service para marcarlo), la primera de dos sub-tareas de la Etapa 40. Detalle más abajo en "Próxima tarea a ejecutar".
+**Etapas 36 (Sorteos del clan, 9/9), 37 (badge de solicitudes pendientes), 38 (submenú "Donaciones"), 39 (montos con separador de miles, 2/2) y 40 (onboarding, 2/2) ya están completas.** Sigue `[41.1]` (backend: exponer el progreso hacia el próximo ticket de un sorteo), la primera de dos sub-tareas de la Etapa 41. Detalle más abajo en "Próxima tarea a ejecutar".
 
-De las trece etapas nuevas agregadas al plan en turnos anteriores de esta sesión, las Etapas 43, 36, 37, 38 y 39 ya están completas. Quedan por implementar:
-- **Etapa 40 — "Onboarding para un jugador recién aprobado, en su primer ingreso"** (2 sub-tareas `[40.1]`/`[40.2]`): campo `onboardingVisto` en `User` (con backfill para no afectar a jugadores ya aprobados), endpoint self-service para marcarlo, y un recorrido guiado (modal) que termina con un botón directo a declarar barcos.
+De las trece etapas nuevas agregadas al plan en turnos anteriores de esta sesión, las Etapas 43, 36, 37, 38, 39 y 40 ya están completas. Quedan por implementar:
 - **Etapa 41 — "Progreso visible hacia el próximo ticket de un sorteo"** (2 sub-tareas `[41.1]`/`[41.2]`, mejora de enganche/retención): mostrar "te faltan X para tu próximo ticket" en vez de solo el total donado. **Sin bloqueos** — toda la Etapa 36 (modelo de tickets + motor de cálculo + pantallas) ya está completa.
 - **Etapa 42 — "Racha de ingreso diario (streak)"** (2 sub-tareas `[42.1]`/`[42.2]`, mejora de enganche/retención): contador de días consecutivos usando la app, calculado en cada `GET /auth/me`. Independiente, se puede hacer en cualquier momento. **Ojo:** también toca `Sidebar.tsx` (indicador de racha) — revisar que no se pise con la estructura de `NavItem`/grupos agregada en `[38.1]`.
 - **Etapa 44 — "Espacio entre 'Crear regla' y la tabla en Reglas de donación"** (`[44.1]`, chica, CSS puro).
@@ -15,25 +14,48 @@ De las trece etapas nuevas agregadas al plan en turnos anteriores de esta sesió
 
 **Notas de alcance heredadas de cuando se agregaron las Etapas 47/48:** la usuaria planea a largo plazo ofrecer el sistema a varios clanes con datos separados (multi-clan); hoy es de un solo clan (sin modelo `Clan`/tenant). Esas dos etapas (y cualquier otra futura) deben diseñarse sin asumir "un solo clan" donde sea barato hacerlo (ej. webhook de Discord como config editable, no variable de entorno fija), pero **no construir aislamiento multi-tenant real todavía** — ver `.docs/desiciones.md`, sección "Negocio".
 
-`[36.1]`-`[36.9]` (Etapa 36 completa), `[37.1]`, `[38.1]`, `[39.1]`, `[39.2]` y `[43.1]` ya están `[x] Hecho` en el plan. Quedan 16 pendientes: `[40.1]`, `[40.2]`, `[41.1]`, `[41.2]`, `[42.1]`, `[42.2]`, `[44.1]`, `[45.1]`, `[45.2]`, `[46.1]`, `[46.2]`, `[47.1]`, `[47.2]`, `[48.1]`, `[48.2]`, `[49.1]` (confirmar con `grep "\[ \] Pendiente" plan_de_trabajo.md` antes de asumir que sigue así).
+`[36.1]`-`[36.9]` (Etapa 36 completa), `[37.1]`, `[38.1]`, `[39.1]`, `[39.2]`, `[40.1]`, `[40.2]` y `[43.1]` ya están `[x] Hecho` en el plan. Quedan 14 pendientes: `[41.1]`, `[41.2]`, `[42.1]`, `[42.2]`, `[44.1]`, `[45.1]`, `[45.2]`, `[46.1]`, `[46.2]`, `[47.1]`, `[47.2]`, `[48.1]`, `[48.2]`, `[49.1]` (confirmar con `grep "\[ \] Pendiente" plan_de_trabajo.md` antes de asumir que sigue así).
 
-**Orden de dependencias a respetar:** `[41.1]`/`[41.2]` ya no tienen ningún bloqueo (toda la Etapa 36 está completa). El resto de las etapas (`[40]`, `[42]`, `[44]`-`[49]`) son independientes entre sí — se pueden resolver en cualquier orden, en el turno que la usuaria prefiera. `[42.2]` toca `Sidebar.tsx` (mismo archivo que `[38.1]` acaba de reestructurar con grupos/acordeón) — revisar la estructura de `NavItem` antes de tocarlo de nuevo.
+**Orden de dependencias a respetar:** `[41.1]`/`[41.2]` ya no tienen ningún bloqueo (toda la Etapa 36 está completa). El resto de las etapas (`[42]`, `[44]`-`[49]`) son independientes entre sí — se pueden resolver en cualquier orden, en el turno que la usuaria prefiera. `[42.2]` toca `Sidebar.tsx` (mismo archivo que `[38.1]` acaba de reestructurar con grupos/acordeón) — revisar la estructura de `NavItem` antes de tocarlo de nuevo.
 
-### Próxima tarea a ejecutar: `[40.1]` Backend — campo `onboardingVisto` + endpoint para marcarlo
+### Próxima tarea a ejecutar: `[41.1]` Backend — exponer el progreso hacia el próximo ticket de un sorteo
 
-Puntos clave (detalle completo en el plan, sección "Etapa 40"):
+Puntos clave (detalle completo en el plan, sección "Etapa 41"):
 
-- **"Primera vez que ingresa" = primera sesión autenticada después de la aprobación**, no el momento de la aprobación en sí — el disparador tiene que activarse cuando el jugador entra, no cuando el admin aprueba.
-- **Flag persistente en `User`:** agregar `onboardingVisto Boolean @default(false)` a `schema.prisma`. Migración escrita a mano (aditiva + backfill: `UPDATE "User" SET "onboardingVisto" = true WHERE "estado" = 'APROBADO'`, mismo criterio que otras migraciones con backfill de este proyecto) — así los jugadores ya aprobados hoy no ven el onboarding retroactivamente.
-- **No se reactiva automáticamente por ninguna condición** (ej. no declarar barcos no lo vuelve a mostrar solo) — se marca `true` únicamente por una acción explícita del jugador (completar u omitir), vía el endpoint nuevo.
-- **Nuevo endpoint self-service:** `PATCH /users/me/onboarding` (cualquier usuario autenticado y aprobado, no admin-only) que marca `onboardingVisto = true` para el usuario del token.
-- **`GET /auth/me` no necesita tocarse** — `AuthController#me` ya devuelve el objeto `User` completo tal cual viene de Prisma, así que el campo nuevo viaja solo al agregarlo al modelo.
-- **Verificación:** aplicar la migración sobre una copia de la base local y confirmar que los jugadores ya aprobados quedan con `onboardingVisto = true`, y que un jugador recién aprobado después de la migración queda en `false`. Llamar al endpoint con el JWT de un jugador y confirmar que pasa a `true`.
-- **Tests:** test de servicio para el marcado de `onboardingVisto`; test de que la migración backfillea correctamente (si no hay precedente de testear migraciones directamente en este proyecto, alcanza con la verificación manual documentada).
+- **Depende de `[36.1]`/`[36.2]`** (modelo de tickets + motor de cálculo) — ambos ya están completos, así que esta sub-tarea ya no tiene ningún bloqueo.
+- **Se apoya en el motor de cálculo de `[36.2]`, no lo duplica:** ese motor ya suma, por barco y por regla de ticket, cuánto donó en el rango de fechas correspondiente (`SorteoReglaTicket`). Esta sub-tarea agrega, para cada regla aplicable a un sorteo `TICKETS` activo, el resto hasta el próximo múltiplo del `montoPorTicket`: `montoPorTicket - (totalDonado % montoPorTicket)`.
+- **Extender `GET /sorteos/:id/participantes`** (de `[36.2]`, en `raffles.service.ts`): para sorteos `TICKETS`, además del total de tickets por barco, incluir `faltanParaProximoTicket` por cada regla aplicable (moneda + monto restante).
+- **No se persiste nada nuevo** — es un cálculo derivado en el momento de responder, no un campo en la base.
+- **Verificación:** con un sorteo de regla "150M oro = 1 ticket" y un barco que donó 200M, confirmar que el endpoint devuelve 1 ticket y "faltan 100M" para el segundo.
+- **Tests:** casos de cálculo del resto (exacto en el límite, recién empezando, con varias reglas combinadas).
 
-Después de `[40.1]`, sigue `[40.2]` (Frontend: `OnboardingModal.tsx` con recorrido guiado que termina en un botón directo a `/barcos`, montado condicionalmente donde ya se resuelve el usuario actual, evaluando `estado === 'APROBADO' && !onboardingVisto`) para cerrar la Etapa 40 completa.
+Después de `[41.1]`, sigue `[41.2]` (Frontend: mostrar "te faltan X para tu próximo ticket" en la pantalla de participantes del sorteo, `[36.7]`/`RaffleDetailPage.tsx`; evaluar si conviene además un widget resumen en Inicio/Donaciones) para cerrar la Etapa 41 completa.
 
-### Última tarea cerrada: `[39.2]` Aplicar `MontoInput`/`formatMonto` en todos los formularios y visualizaciones de montos (cierra Etapa 39)
+### Última tarea cerrada: `[40.2]` Frontend — recorrido de onboarding con foco en declarar barcos (cierra Etapa 40)
+
+- **`OnboardingModal.tsx`+`OnboardingModal.utils.ts`+`OnboardingModal.module.scss`** (nuevos): modal Radix `Dialog` no cerrable con click afuera ni Escape, recorrido de pasos (`buildOnboardingSteps(isAdmin)`, un paso extra si es admin), termina con botón "Declarar mis barcos" → navega a `/barcos`. "Omitir" disponible en todo momento.
+- **Se monta una sola vez en `AppLayout.tsx`** (envuelve todas las rutas autenticadas) — `null` a menos que `user.estado === 'APROBADO' && !user.onboardingVisto`.
+- **`features/users/api.ts`:** `markOnboardingVisto()` → `PATCH /users/me/onboarding`; al completar/omitir invalida `queryKey: ['me']` para que deje de mostrarse en la misma sesión.
+- **`types/user.ts`:** `User` ganó `onboardingVisto: boolean` — rompió la compilación de ~11 archivos de test con objetos `User` literales; corregidos todos agregando `onboardingVisto: true`.
+- **Tests:** `OnboardingModal.test.tsx`, 6 casos (se muestra/no se muestra según estado+onboardingVisto; "Siguiente" avanza; "Omitir" marca visto sin navegar; el último paso marca visto y navega a `/barcos`).
+- **Verificado:** sin navegador headless disponible — suite de componente (6 casos cubren los escenarios de "Verificación" del plan) + `tsc -b --force`/`eslint`/`npm run build` limpios + frontend/backend arrancados en vivo.
+- `docker build --no-cache -f Dockerfile .` (frontend, sin cambios de backend) exitoso. Suite frontend 173/173 (167 + 6 nuevos). Suite backend sin cambios.
+- **Etapa 40 completa** (`[40.1]`+`[40.2]`).
+- Archivos tocados: `frontend/src/components/OnboardingModal/{OnboardingModal.tsx,OnboardingModal.utils.ts,OnboardingModal.module.scss,OnboardingModal.test.tsx}` (nuevos), `frontend/src/components/AppLayout/AppLayout.tsx`, `frontend/src/features/users/api.ts`, `frontend/src/types/user.ts`, y 11 archivos de test ajustados solo para agregar el campo nuevo al tipo (`Sidebar`, `DonationRulesPage`, `EventsPage`, `HomePage`, `MyDonationsPage`, `PendingUsersPage`, `PermissionsPage`, `PlayersPage`, `RaffleDrawPage`, `RafflesPage`, `ReturnsPage`).
+- **Sin commitear todavía** — ver nota de "Commit/push" al final.
+
+### Tarea cerrada anterior: `[40.1]` Backend — campo `onboardingVisto` + endpoint para marcarlo
+
+- **`schema.prisma`:** `User.onboardingVisto Boolean @default(false)`. Migración a mano `20260728184237_add_user_onboarding_visto` (aditiva + backfill `UPDATE "User" SET "onboardingVisto" = true WHERE "estado" = 'APROBADO'`).
+- **`users.service.ts`:** `markOnboardingVisto(userId)`. **`users.controller.ts`:** `PATCH /users/me/onboarding`, con `@Roles(Role.JUGADOR, Role.ADMIN, Role.SUPER_ADMIN)` a nivel de método sobreescribiendo el `@Roles(Role.ADMIN)` de clase (mismo patrón `Reflector.getAllAndOverride` de la Etapa 36) para que cualquier usuario aprobado pueda marcarlo. `userId` desde `req.user.id`.
+- **`GET /auth/me` no se tocó** — ya devuelve el `User` completo, el campo nuevo viaja solo.
+- **Verificado en vivo contra Postgres real:** `prisma migrate deploy` aplicada, los 3 usuarios `APROBADO` existentes backfilleados a `true`. Usuario de prueba aprobado manualmente después de la migración quedó en `false` (confirma que el backfill no se reactiva). `PATCH /api/users/me/onboarding` con JWT hand-signed → `200`, pasó a `true`. Un usuario `PENDIENTE` recibe `403` del `ApprovedGuard`. Datos de prueba borrados.
+- **Ojo para la próxima vez:** el backend tiene prefijo global `/api` — las rutas reales son `/api/users/...`, no `/users/...` (fácil de olvidar al probar con curl).
+- **Tests:** nuevo test de servicio; fix de tipo en `auth.service.spec.ts` (faltaba el campo nuevo en un objeto `User` de prueba).
+- `docker build --no-cache -f Dockerfile .` exitoso (con cambios reales de backend esta vez). Suite backend 312/312 (311 + 1 nuevo). Suite frontend sin cambios.
+- Archivos tocados: `backend/prisma/schema.prisma`, `backend/prisma/migrations/20260728184237_add_user_onboarding_visto/migration.sql` (nuevo), `backend/src/users/{users.controller.ts,users.service.ts,users.service.spec.ts}`, `backend/src/auth/auth.service.spec.ts`.
+
+### Tarea cerrada anterior: `[39.2]` Aplicar `MontoInput`/`formatMonto` en todos los formularios y visualizaciones de montos (cierra Etapa 39)
 
 - **Formularios migrados a `<MontoInput>` vía `Controller`:** `AdminDonationForm.tsx`, `RequestDonationForm.tsx`, `FinesPage.tsx`, `DonationRulesPage.tsx` (campo `monto`; `nivel` no es un monto, quedó igual). `ReturnRowForm.tsx` (sin `react-hook-form`) pasó su estado local de `monto` de `string` a `number` (`useState(NaN)`), usando `MontoInput` directo.
 - **Visualizaciones envueltas con `formatMonto(...)`:** `DonationsList.tsx`, `MyPendingDonations.tsx`, `MyDonationsPage.tsx`, `PendingDonationsReview.tsx`, `DonationRulesPage.tsx` (columna `montoMoneda`), `ReturnsPage.tsx` (6 columnas, extraídas a un helper `montoColumn(accessorKey, header)`).
@@ -46,7 +68,7 @@ Después de `[40.1]`, sigue `[40.2]` (Frontend: `OnboardingModal.tsx` con recorr
 - Archivos tocados: `frontend/src/components/MontoInput/{MontoInput.utils.ts,MontoInput.utils.test.ts}`, `frontend/src/pages/DonationsPage/{AdminDonationForm.tsx,AdminDonationForm.test.tsx,RequestDonationForm.tsx,DonationsList.tsx,DonationsList.test.tsx (nuevo),MyPendingDonations.tsx,MyPendingDonations.test.tsx,PendingDonationsReview.tsx,PendingDonationsReview.test.tsx (nuevo)}`, `frontend/src/pages/FinesPage/FinesPage.tsx`, `frontend/src/pages/DonationRulesPage/{DonationRulesPage.tsx,DonationRulesPage.test.tsx}`, `frontend/src/pages/ReturnsPage/{ReturnRowForm.tsx,ReturnsPage.tsx,ReturnsPage.test.tsx}`, `frontend/src/pages/MyDonationsPage/{MyDonationsPage.tsx,MyDonationsPage.test.tsx}`.
 - **Sin commitear todavía** — ver nota de "Commit/push" al final.
 
-### Penúltima tarea cerrada: `[39.1]` Componente `MontoInput` + helper `formatMonto`
+### Tarea cerrada anterior: `[39.1]` Componente `MontoInput` + helper `formatMonto`
 
 - **`frontend/src/lib/formatMonto.ts`:** `formatMonto(valor: number | string): string` sobre `Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 })`; `''` si el valor es `NaN`.
 - **`frontend/src/components/MontoInput/{MontoInput.tsx,MontoInput.utils.ts}`:** input de texto controlado (`type="text"`, `inputMode="decimal"`) con contrato `value`/`onChange` numéricos, compatible tanto con uso directo como con `Controller` de `react-hook-form`. Lógica pura en `.utils.ts` (`sanitizeMontoInput`, `formatMontoDisplay`, `parseMontoValue`, `mapCursorToFormatted`), sin dependencias de React.
@@ -59,7 +81,7 @@ Después de `[40.1]`, sigue `[40.2]` (Frontend: `OnboardingModal.tsx` con recorr
 - Archivos nuevos: `frontend/src/lib/{formatMonto.ts,formatMonto.test.ts}`, `frontend/src/components/MontoInput/{MontoInput.tsx,MontoInput.utils.ts,MontoInput.utils.test.ts,MontoInput.test.tsx}`.
 - **Sin commitear todavía** — ver nota de "Commit/push" al final.
 
-### Penúltima tarea cerrada: `[38.1]` Submenú "Donaciones"/"Retornos" en el menú lateral (cierra Etapa 38)
+### Tarea cerrada anterior: `[38.1]` Submenú "Donaciones"/"Retornos" en el menú lateral (cierra Etapa 38)
 
 - **`Sidebar.tsx`:** `NavItem` pasó a ser una unión (`NavLinkItem | NavGroupItem`) con type guard `isNavGroup`. En `ADMIN_ITEMS`, los ítems sueltos `/donaciones` y `/retornos` se reemplazaron por un grupo `{ label: 'Donaciones', children: [...] }`; `JUGADOR_ITEMS` no se tocó. Acordeón implementado **sin `useEffect`** (para evitar el error de lint `react-hooks/set-state-in-effect`): el estado expuesto se deriva en cada render como XOR entre "¿la ruta activa es un hijo del grupo?" (`useLocation`) y un `Set<string>` de grupos alternados manualmente — colapsado por defecto, se auto-expande al entrar a una ruta hija, clic lo alterna.
 - **`Sidebar.module.scss`:** nuevas clases `.groupToggle`, `.groupArrow`, `.subList`.
@@ -70,7 +92,7 @@ Después de `[40.1]`, sigue `[40.2]` (Frontend: `OnboardingModal.tsx` con recorr
 - Archivos tocados: `frontend/src/components/Sidebar/{Sidebar.tsx,Sidebar.module.scss,Sidebar.test.tsx}`.
 - **Sin commitear todavía** — ver nota de "Commit/push" al final.
 
-### Resumen completo de lo agregado e implementado en esta sesión (Etapas 32-35, 43, 36 completa, 37 completa, 38 completa y 39 completa)
+### Resumen completo de lo agregado e implementado en esta sesión (Etapas 32-35, 43, 36 completa, 37 completa, 38 completa, 39 completa y 40 completa)
 
 - **Etapa 32** — "Donaciones, multas y retornos por cuenta declarada, no por jugador" (el bug original reportado: el selector de barcos en donaciones solo mostraba un barco por jugador). `[32.1]` `Donation`/`Retorno` migrados de `userId` a `shipId`. `[32.2]` reglas/multas/retornos evalúan y generan por barco, no por jugador; `GET /donations/me` expone el nombre del barco. `[32.3]` `RequestDonationForm.tsx` deja elegir el barco cuando el jugador tiene 2+ cuentas. Fix urgente fuera de orden: `AdminDonationForm.tsx` quedó roto tras `[32.1]`, corregido de inmediato.
 - **Etapa 33** — "Asociar retroactivamente una regla de donación obligatoria a un barco nuevo". `[33.1]` endpoint `POST /donation-rules/:id/aplicar`. `[33.2]` acción "Asociar a un barco" en `DonationRulesPage.tsx`.
@@ -90,6 +112,7 @@ Después de `[40.1]`, sigue `[40.2]` (Frontend: `OnboardingModal.tsx` con recorr
 - **Etapa 37 — "Contador de solicitudes pendientes en el menú lateral" (COMPLETA):** `[37.1]` badge en el ítem "Solicitudes pendientes" del `Sidebar`, con polling admin-only.
 - **Etapa 38 — "Agrupar 'Donaciones' y 'Retornos' en un submenú del menú lateral" (COMPLETA):** `[38.1]` acordeón "Donaciones" en `Sidebar.tsx`, solo para admin/super admin.
 - **Etapa 39 — "Formatear todos los montos con separador de miles" (COMPLETA):** `[39.1]` componente `MontoInput` + helper `formatMonto`. `[39.2]` integrado en los 5 formularios y ~10 visualizaciones de montos del sitio.
+- **Etapa 40 — "Onboarding para un jugador recién aprobado" (COMPLETA):** `[40.1]` campo `onboardingVisto` en `User` + `PATCH /api/users/me/onboarding`. `[40.2]` `OnboardingModal.tsx`, montado en `AppLayout.tsx`.
 
 ### Pendientes/dudas heredadas (siguen relevantes, no bloquean nada puntual)
 
@@ -114,6 +137,10 @@ Después de `[40.1]`, sigue `[40.2]` (Frontend: `OnboardingModal.tsx` con recorr
 - **El linter también prohíbe reasignar en el cuerpo de un componente/hook una variable declarada fuera de él** (`react-hooks/globals` en tests con un wrapper de React que muta una variable externa para "espiar" el último valor) — usar `vi.fn()` y `toHaveBeenLastCalledWith(...)` en vez de una variable capturada por closure. Encontrado escribiendo `MontoInput.test.tsx` (`[39.1]`).
 - **Un input de texto controlado que reemplaza a un `<input type="number">` con `defaultValue`/valor inicial en `0` puede mostrar un bug de "cero pegado"** si el usuario escribe sin seleccionar/borrar primero (ej. "0" + "150000" tipeado = "0150000"): a diferencia de `type="number"`, un input de texto no descarta ceros a la izquierda solo. Si se construye un componente de este tipo, sanear ceros a la izquierda de la parte entera explícitamente (cuidando no romper el caso de un "0" suelto o un decimal tipo "0,5"). Encontrado integrando `MontoInput` en `AdminDonationForm` (`[39.2]`), donde `monto: 0` es el valor por defecto del formulario.
 - **Antes de escribir un `cell` de columna que usa el valor "en crudo" (ej. para pasarlo a un helper de formateo), revisar el tipo real del campo en la interfaz TS del feature (`types/*.ts`, `features/*/api.ts`), no asumir `number`** — varios montos de este proyecto llegan como `string` desde el backend (`Decimal` serializado) aunque semánticamente sean numéricos; tipar el `getValue<...>()` como `number | string` en vez de forzar `number` evita una aserción de tipo incorrecta que igual "funciona" en runtime porque el helper de formateo acepta ambos. Encontrado en `[39.2]`.
+- **El backend tiene un prefijo global `/api`** (visible en el log de arranque de Nest, `Mapped {/api/...}`) — al probar un endpoint nuevo con curl, la ruta real es `/api/<lo que está en el @Controller>`, no la ruta "pelada". Fácil de olvidar y confundirlo con un 404 real de ruteo. Redescubierto en `[40.1]`.
+- **Un controller con `@Roles(Role.ADMIN)` a nivel de clase puede exponer un endpoint self-service para cualquier rol** sobreescribiendo con `@Roles(Role.JUGADOR, Role.ADMIN, Role.SUPER_ADMIN)` a nivel de método — no hace falta mover el endpoint a otro controller ni quitar el `@Roles` de clase. Patrón usado en `UsersController#markOnboardingVisto` (`[40.1]`), mismo mecanismo `Reflector.getAllAndOverride` ya documentado para la Etapa 36.
+- **Agregar un campo `required` (no opcional) a una interfaz TS compartida (ej. `User`) rompe la compilación de todos los objetos literales de ese tipo ya escritos en tests** — no hay atajo, hay que tocar cada archivo. Un `perl`/`sed` que inserte la línea nueva justo después de un campo vecino predecible (ej. después de `estado: '...',`) resuelve el caso común en un solo pase; confirmar después con `tsc -b --force` que no quedó ninguno suelto con una forma distinta. Encontrado al agregar `onboardingVisto` a `User` en `[40.2]` (~11 archivos de test afectados).
+- **Un modal "obligatorio" (que el usuario no puede cerrar clickeando afuera) con Radix `Dialog` se logra con `onPointerDownOutside`/`onEscapeKeyDown` llamando `event.preventDefault()`** en `Dialog.Content`, dejando `Dialog.Root` sin `onOpenChange` (ya que no hay necesidad de manejar el cierre implícito) y renderizando el componente entero como `null` cuando la condición para mostrarlo no se cumple, en vez de controlar `open`/`onOpenChange` explícitamente. Usado en `OnboardingModal` (`[40.2]`).
 - **Si la usuaria pide desplegar a producción (Railway):** las migraciones de la Etapa 23, `[31.1]` y `20260726171813_donation_retorno_by_ship` (`[32.1]`) tienen backfill pensado para datos reales pero **ninguna fue probada contra producción**, solo local. Recomendar backup antes de aplicar cualquiera en Railway.
 - **Credenciales de Cloudinary inválidas en `backend/.env`** (`CLOUDINARY_API_KEY`) — detectado en `[17.2]`, sigue sin resolver. Relevante para `[46.1]`/`[46.2]` (imagen de perfil por barco), que también reutilizará Cloudinary.
 - **Bug de build local de backend:** si `npm run build` "termina bien" pero `backend/dist/` queda desactualizado, borrar `backend/tsconfig.build.tsbuildinfo` y `backend/tsconfig.tsbuildinfo` antes de reconstruir.
@@ -130,4 +157,4 @@ Después de `[40.1]`, sigue `[40.2]` (Frontend: `OnboardingModal.tsx` con recorr
 - **Trabajo en curso fuera del plan (configuración de dominio):** migración DNS de `clanes.site` a Cloudflare — sin tocar en sesiones recientes.
 - **Fixes puntuales fuera del orden del plan** (documentados en `tareas_realizadas.md`, sin ítem propio en `plan_de_trabajo.md`): ver historial completo ahí — incluye el rename del botón "Solicitar donación" → "Notificar nueva donación" en `RequestDonationForm.tsx`.
 - **Análisis de mercado (no es una tarea del plan):** `.docs/analisis_agentes/comparativa_mercado.md`.
-- **Commit/push:** al momento de escribir esto, **`[39.2]`, `[39.1]` y `[38.1]` (código + `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo) siguen sin commitear**, junto con `[37.1]`, `[36.6]`-`[36.9]` y el rename del botón de donación — todo pendiente de turnos anteriores de esta misma sesión, nunca commiteado. `[36.1]`-`[36.5]`, `[43.1]`, la regeneración de `package-lock.json` (fix de Railway) y las Etapas 36-49 agregadas al plan sí estaban commiteados y pusheados antes de este turno (verificar con `git log`/`git status` antes de asumir — este repo se commitea también por fuera de la conversación con Claude entre turnos).
+- **Commit/push:** al momento de escribir esto, **`[40.2]`, `[40.1]`, `[39.2]`, `[39.1]` y `[38.1]` (código + `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo) siguen sin commitear**, junto con `[37.1]`, `[36.6]`-`[36.9]` y el rename del botón de donación — todo pendiente de turnos anteriores de esta misma sesión, nunca commiteado. `[36.1]`-`[36.5]`, `[43.1]`, la regeneración de `package-lock.json` (fix de Railway) y las Etapas 36-49 agregadas al plan sí estaban commiteados y pusheados antes de este turno (verificar con `git log`/`git status` antes de asumir — este repo se commitea también por fuera de la conversación con Claude entre turnos).

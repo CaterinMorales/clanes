@@ -81,6 +81,7 @@ describe('AuthService', () => {
         googleId: 'google-123',
         rol: 'JUGADOR' as const,
         estado: 'PENDIENTE' as const,
+        onboardingVisto: false,
         createdAt: new Date(),
         updatedAt: new Date(),
       };

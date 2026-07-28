@@ -8,6 +8,7 @@ export interface User {
   googleId: string;
   rol: Role;
   estado: UserStatus;
+  onboardingVisto: boolean;
   createdAt: string;
   updatedAt: string;
 }

@@ -1022,7 +1022,7 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 
 ---
 
-## Etapa 40 — Onboarding para un jugador recién aprobado, en su primer ingreso
+## Etapa 40 — Onboarding para un jugador recién aprobado, en su primer ingreso (COMPLETA)
 
 **Origen:** pedido explícito de la usuaria. Hoy, apenas un admin aprueba a un jugador, la próxima vez que entra cae directo a "Inicio" sin ninguna guía — nada le explica qué secciones tiene disponibles ni le indica que lo primero que tiene que hacer es declarar sus barcos (paso del que depende prácticamente todo el resto del sistema: donaciones, retornos, sorteos, etc.).
 
@@ -1036,13 +1036,13 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **`GET /auth/me` ya devuelve el objeto `User` completo tal cual viene de Prisma** (`AuthController#me` retorna `req.user` directo) — no hace falta tocar ese endpoint para que `onboardingVisto` viaje al frontend, alcanza con el campo nuevo en el modelo.
 
 #### [40.1] Backend: campo `onboardingVisto` + endpoint para marcarlo
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** agregar `onboardingVisto Boolean @default(false)` a `User` en `schema.prisma`. Migración escrita a mano (aditiva pero con backfill: `UPDATE "User" SET "onboardingVisto" = true WHERE "estado" = 'APROBADO'`, mismo criterio que otras migraciones con backfill de este proyecto). Nuevo endpoint self-service `PATCH /users/me/onboarding` (cualquier usuario autenticado y aprobado, no admin-only) que marca `onboardingVisto = true` para el usuario del token.
 - **Verificación:** aplicar la migración sobre una copia de la base local y confirmar que los jugadores ya aprobados quedan con `onboardingVisto = true`, y que un jugador recién aprobado después de la migración queda en `false`. Llamar al endpoint con el JWT de un jugador y confirmar que pasa a `true`.
 - **Prueba unitaria:** test de servicio para el marcado de `onboardingVisto`; test de que la migración backfillea correctamente (si el proyecto tiene precedente de testear migraciones directamente, si no, alcanza con la verificación manual documentada).
 
 #### [40.2] Frontend: recorrido de onboarding con foco en declarar barcos
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** componente nuevo (ej. `OnboardingModal.tsx`) con varios pasos (Radix `Dialog`, no cerrable con click afuera para asegurar que se vea al menos una vez, pero sí con un botón "Omitir" explícito) mostrando un resumen de las secciones disponibles para el rol del usuario, terminando en un paso destacado con un botón que lleva a `/barcos`. Se monta condicionalmente donde ya se resuelve el usuario actual (`AppLayout` o equivalente), evaluando `estado === 'APROBADO' && !onboardingVisto`. Al completar o al "Omitir", llama a `PATCH /users/me/onboarding` e invalida el query de `useCurrentUser` para que no se vuelva a mostrar en esa misma sesión.
 - **Verificación:** como jugador recién aprobado (con `onboardingVisto: false` desde el backend), entrar a la app y confirmar que aparece el onboarding antes de poder usar el resto de la pantalla; completarlo/omitirlo y confirmar que no vuelve a aparecer al navegar ni al volver a loguearse. Como jugador ya aprobado antes de esta etapa (`onboardingVisto: true` por el backfill), confirmar que no ve nada nuevo.
 - **Prueba unitaria:** test de componente para `OnboardingModal` (se muestra cuando corresponde según el usuario actual; el botón final navega a `/barcos`; completar/omitir llama al endpoint).

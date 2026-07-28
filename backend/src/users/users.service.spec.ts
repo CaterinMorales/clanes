@@ -263,4 +263,21 @@ describe('UsersService', () => {
       expect(prisma.user.update).not.toHaveBeenCalled();
     });
   });
+
+  describe('markOnboardingVisto', () => {
+    it('marca onboardingVisto en true para el usuario', async () => {
+      prisma.user.update.mockResolvedValue({
+        id: 'user-1',
+        onboardingVisto: true,
+      });
+
+      const result = await service.markOnboardingVisto('user-1');
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { onboardingVisto: true },
+      });
+      expect(result.onboardingVisto).toBe(true);
+    });
+  });
 });
