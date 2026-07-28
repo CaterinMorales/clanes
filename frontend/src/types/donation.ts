@@ -16,6 +16,8 @@ export interface DonationRow {
 
 export interface MyDonationRow {
   id: string;
+  barco: string;
+  idCuenta: string;
   monto: string;
   moneda: string;
   fecha: string;

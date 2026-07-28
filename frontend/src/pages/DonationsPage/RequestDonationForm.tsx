@@ -1,13 +1,15 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { createDonationRequest } from '../../features/donations/api';
+import { fetchMyShips } from '../../features/ships/api';
 import { ApiError } from '../../lib/api';
 import { Alert } from '../../components/Alert/Alert';
 import styles from './DonationsPage.module.scss';
 
 const requestSchema = z.object({
+  shipId: z.string(),
   monto: z.number().positive('El monto debe ser mayor a 0.'),
   moneda: z.enum(['ORO', 'PERLAS']),
   motivo: z.string().trim().min(1, 'Ingresá el motivo.'),
@@ -20,6 +22,12 @@ const requestSchema = z.object({
 type FormValues = z.infer<typeof requestSchema>;
 
 export function RequestDonationForm() {
+  const shipsQuery = useQuery({
+    queryKey: ['ships-me'],
+    queryFn: fetchMyShips,
+    retry: false,
+  });
+
   const {
     register,
     handleSubmit,
@@ -27,18 +35,22 @@ export function RequestDonationForm() {
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(requestSchema),
-    defaultValues: { moneda: 'ORO' },
+    defaultValues: { moneda: 'ORO', shipId: '' },
   });
 
   const mutation = useMutation({
     mutationFn: (values: FormValues) =>
       createDonationRequest({
+        shipId: values.shipId || undefined,
         monto: values.monto,
         moneda: values.moneda,
         motivo: values.motivo,
         evidencia: values.evidencia[0],
       }),
   });
+
+  const misBarcos = shipsQuery.data ?? [];
+  const necesitaElegirBarco = misBarcos.length > 1;
 
   return (
     <>
@@ -53,6 +65,27 @@ export function RequestDonationForm() {
         })}
         className={styles.form}
       >
+        {necesitaElegirBarco && (
+          <div className={styles.field}>
+            <label htmlFor="shipId">Barco</label>
+            <select
+              id="shipId"
+              required={necesitaElegirBarco}
+              {...register('shipId')}
+            >
+              <option value="">Seleccioná un barco…</option>
+              {misBarcos.map((barco) => (
+                <option key={barco.id} value={barco.id}>
+                  {barco.nombreBarco} ({barco.idCuenta})
+                </option>
+              ))}
+            </select>
+            {errors.shipId && (
+              <span className={styles.error}>{errors.shipId.message}</span>
+            )}
+          </div>
+        )}
+
         <div className={styles.row}>
           <div className={styles.field}>
             <label htmlFor="monto">Monto</label>

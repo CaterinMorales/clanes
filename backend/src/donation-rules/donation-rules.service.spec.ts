@@ -56,10 +56,9 @@ describe('DonationRulesService', () => {
     service = module.get<DonationRulesService>(DonationRulesService);
   });
 
-  // Dataset mixto: jugador-1 tiene 2 barcos (niveles 10 y 25 → se evalúa por
-  // el más alto, 25), jugador-2 un solo barco de nivel 20, jugador-3 nivel 15.
-  // La donación generada hoy (pendiente [32.2]) se le imputa al barco más
-  // antiguo del jugador — para jugador-1 es "ship-1a" (aparece primero).
+  // Dataset mixto: jugador-1 tiene 2 barcos (niveles 10 y 25, evaluados de
+  // forma independiente), jugador-2 un solo barco de nivel 20, jugador-3
+  // nivel 15.
   function mockShips() {
     prisma.ship.findMany.mockResolvedValue([
       { id: 'ship-1a', userId: 'jugador-1', nivelMapa: 10 },
@@ -69,7 +68,7 @@ describe('DonationRulesService', () => {
     ]);
   }
 
-  it('MAYOR_IGUAL: genera donaciones solo para jugadores con nivel >= al de referencia', async () => {
+  it('MAYOR_IGUAL: genera donaciones solo para barcos con nivel >= al de referencia', async () => {
     mockShips();
 
     await service.create({
@@ -80,13 +79,13 @@ describe('DonationRulesService', () => {
 
     expect(tx.donation.createMany).toHaveBeenCalledWith({
       data: [
-        expect.objectContaining({ shipId: 'ship-1a' }),
+        expect.objectContaining({ shipId: 'ship-1b' }),
         expect.objectContaining({ shipId: 'ship-2' }),
       ],
     });
   });
 
-  it('MENOR_IGUAL: genera donaciones solo para jugadores con nivel <= al de referencia', async () => {
+  it('MENOR_IGUAL: genera donaciones solo para barcos con nivel <= al de referencia', async () => {
     mockShips();
 
     await service.create({
@@ -97,13 +96,14 @@ describe('DonationRulesService', () => {
 
     expect(tx.donation.createMany).toHaveBeenCalledWith({
       data: [
+        expect.objectContaining({ shipId: 'ship-1a' }),
         expect.objectContaining({ shipId: 'ship-2' }),
         expect.objectContaining({ shipId: 'ship-3' }),
       ],
     });
   });
 
-  it('IGUAL: genera donación solo para el jugador con nivel exactamente igual', async () => {
+  it('IGUAL: genera donación solo para el barco con nivel exactamente igual', async () => {
     mockShips();
 
     await service.create({ ...validInput, condicion: 'IGUAL', nivel: 15 });
@@ -113,15 +113,32 @@ describe('DonationRulesService', () => {
     });
   });
 
-  it('usa el nivel más alto entre los barcos de un jugador con varios', async () => {
+  it('evalúa cada barco de un jugador con varios de forma independiente, no por el máximo', async () => {
     mockShips();
 
-    // jugador-1 tiene barcos en 10 y 25 — con IGUAL a 25 debe calificar,
-    // con IGUAL a 10 no (se evalúa por el máximo, no por cualquiera).
+    // jugador-1 tiene barcos en 10 y 25 — con IGUAL a 25 debe calificar solo
+    // "ship-1b" (25), no "ship-1a" (10): cada barco se evalúa por su propio
+    // nivel, no por el máximo entre los barcos del jugador.
     await service.create({ ...validInput, condicion: 'IGUAL', nivel: 25 });
     expect(tx.donation.createMany).toHaveBeenCalledWith({
-      data: [expect.objectContaining({ shipId: 'ship-1a' })],
+      data: [expect.objectContaining({ shipId: 'ship-1b' })],
     });
+  });
+
+  it('genera una donación por cada barco calificado de un mismo jugador, no una sola', async () => {
+    mockShips();
+
+    // Con MAYOR_IGUAL a 10, ambos barcos de jugador-1 (10 y 25) califican:
+    // deben generarse 2 donaciones distintas, una por cada shipId.
+    await service.create({ ...validInput, condicion: 'MAYOR_IGUAL', nivel: 10 });
+
+    const shipIdsGenerados = (
+      tx.donation.createMany.mock.calls[0][0].data as { shipId: string }[]
+    ).map((donation) => donation.shipId);
+
+    expect(shipIdsGenerados).toEqual(
+      expect.arrayContaining(['ship-1a', 'ship-1b']),
+    );
   });
 
   it('las donaciones generadas son tipo OBLIGATORIA y estado PENDIENTE, sin evidencia', async () => {
@@ -136,7 +153,7 @@ describe('DonationRulesService', () => {
     expect(tx.donation.createMany).toHaveBeenCalledWith({
       data: [
         {
-          shipId: 'ship-1a',
+          shipId: 'ship-1b',
           monto: 100,
           moneda: 'ORO',
           motivo: 'Aporte obligatorio de temporada',
@@ -174,7 +191,7 @@ describe('DonationRulesService', () => {
     });
   });
 
-  it('no llama a createMany si ningún jugador cumple la condición', async () => {
+  it('no llama a createMany si ningún barco cumple la condición', async () => {
     mockShips();
 
     await service.create({ ...validInput, condicion: 'IGUAL', nivel: 999 });
@@ -182,7 +199,7 @@ describe('DonationRulesService', () => {
     expect(tx.donation.createMany).not.toHaveBeenCalled();
   });
 
-  it('crea una notificación OBLIGACION_GENERADA para cada jugador que califica', async () => {
+  it('crea una notificación OBLIGACION_GENERADA por cada barco que califica', async () => {
     mockShips();
 
     await service.create({
@@ -203,7 +220,7 @@ describe('DonationRulesService', () => {
     ]);
   });
 
-  it('no notifica si ningún jugador califica', async () => {
+  it('no notifica si ningún barco califica', async () => {
     mockShips();
 
     await service.create({ ...validInput, condicion: 'IGUAL', nivel: 999 });

@@ -22,7 +22,7 @@ const columns: ColumnDef<ReturnSummaryRow, unknown>[] = [
     id: 'nuevoRetorno',
     header: 'Nuevo retorno',
     cell: ({ row }) => (
-      <ReturnRowForm userId={row.original.userId} barco={row.original.barco} />
+      <ReturnRowForm shipId={row.original.shipId} barco={row.original.barco} />
     ),
   },
 ];

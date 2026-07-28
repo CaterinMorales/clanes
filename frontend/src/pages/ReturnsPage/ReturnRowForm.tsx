@@ -7,11 +7,11 @@ import { Alert } from '../../components/Alert/Alert';
 import styles from './ReturnsPage.module.scss';
 
 interface ReturnRowFormProps {
-  userId: string;
+  shipId: string;
   barco: string;
 }
 
-export function ReturnRowForm({ userId, barco }: ReturnRowFormProps) {
+export function ReturnRowForm({ shipId, barco }: ReturnRowFormProps) {
   const queryClient = useQueryClient();
   const [monto, setMonto] = useState('');
   const [moneda, setMoneda] = useState<Moneda>('ORO');
@@ -31,7 +31,7 @@ export function ReturnRowForm({ userId, barco }: ReturnRowFormProps) {
         event.preventDefault();
         const montoNumero = Number(monto);
         if (montoNumero > 0) {
-          mutation.mutate({ userId, monto: montoNumero, moneda });
+          mutation.mutate({ shipId, monto: montoNumero, moneda });
         }
       }}
     >

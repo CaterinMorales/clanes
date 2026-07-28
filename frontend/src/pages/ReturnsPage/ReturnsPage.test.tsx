@@ -43,7 +43,8 @@ const jugador: User = {
 };
 
 const fila: ReturnSummaryRow = {
-  userId: 'ship-user-1',
+  shipId: 'ship-1',
+  userId: 'user-1',
   barco: 'El Halcón',
   donadoOro: '93',
   donadoPerlas: '33',
@@ -84,7 +85,7 @@ describe('ReturnsPage', () => {
     expect(screen.getByText('26')).toBeInTheDocument();
   });
 
-  it('registrar un retorno en la fila dispara la mutación con userId/monto/moneda correctos', async () => {
+  it('registrar un retorno en la fila dispara la mutación con shipId/monto/moneda correctos', async () => {
     mockedFetchCurrentUser.mockResolvedValue(admin);
     mockedFetchReturnsSummary.mockResolvedValue([fila]);
     mockedCreateReturn.mockResolvedValue({ id: 'retorno-1' });
@@ -106,7 +107,7 @@ describe('ReturnsPage', () => {
       expect(mockedCreateReturn).toHaveBeenCalled();
     });
     expect(mockedCreateReturn.mock.calls[0][0]).toEqual({
-      userId: 'ship-user-1',
+      shipId: 'ship-1',
       monto: 25,
       moneda: 'PERLAS',
     });

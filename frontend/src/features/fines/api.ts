@@ -7,7 +7,7 @@ export interface CreateFineInput {
   motivo: string;
   fechaLimite: string;
   paraTodos: boolean;
-  userIds?: string[];
+  shipIds?: string[];
 }
 
 export interface CreateFineResult {
