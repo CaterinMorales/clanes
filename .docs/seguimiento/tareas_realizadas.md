@@ -1,3 +1,14 @@
+## [2026-07-27] [33.1] Endpoint para aplicar retroactivamente una regla de donación a un barco puntual
+
+- **Pedido de la usuaria:** primera sub-tarea de la Etapa 33. Hoy una regla de donación obligatoria solo evalúa/genera contra los barcos que existen en el momento de crearla; un barco declarado después nunca queda "al día" con las reglas vigentes.
+- **`donation-rules.service.ts#aplicarReglaABarco(reglaId, shipId)`:** valida que la regla y el barco existan (`NotFoundException`); rechaza si el barco ya tiene una donación generada por esa regla (`donationRuleId` + `shipId`, evita duplicados); evalúa la condición de la regla contra el `nivelMapa` del barco reutilizando el mismo criterio que `[32.2]` (se extrajo `cumpleCondicion` como método privado compartido con `findBarcosQueCumplen`, para que "aplicar retroactivamente" y "evaluar al crear la regla" nunca diverjan); si no califica, rechaza explicando el nivel del barco y lo que exige la regla. Si califica, crea la `Donation` `OBLIGATORIA`/`PENDIENTE` y notifica al dueño del barco.
+- **Endpoint nuevo:** `POST /donation-rules/:id/aplicar` (body `{ shipId }`), admin-only (mismo guard de clase que el resto de `DonationRulesController`).
+- **Verificado en vivo contra la base local real:** creada una regla `MENOR_IGUAL 3` (con la que ningún barco de prueba calificaba al crearla, salvo el del propio admin en nivel 0). Aplicarla al barco `chilenita` (nivel 10, no calificaba) → 400 explicando el nivel exigido. Aplicarla al barco del admin, que ya tenía la donación de la creación → 400 por duplicado. Bajado temporalmente el nivel de `chilenita` a 3, aplicada la regla → donación generada correctamente. Todo revertido al finalizar (nivel del barco restaurado a 10, donación y regla de prueba borradas) — estado final idéntico al inicial (3 donaciones).
+- **Verificado con `docker build --no-cache -f Dockerfile .`** desde la raíz (build exitoso).
+- Suite backend 256/256 (250 + 6 nuevos en `donation-rules.service.spec.ts`). `tsc -b --force` limpio.
+- **Pendiente explícito para `[33.2]`:** todavía no hay ninguna pantalla — el endpoint se probó a nivel HTTP directo con `curl`.
+- Archivos tocados: `backend/src/donation-rules/{donation-rules.service.ts,donation-rules.controller.ts,donation-rules.service.spec.ts}`.
+
 ## [2026-07-27] [32.3] Selector de barco en `RequestDonationForm.tsx` — cierra Etapa 32
 
 - **Pedido de la usuaria:** última sub-tarea de la Etapa 32. La mayor parte de `[32.3]` ya se había adelantado durante `[32.1]`/`[32.2]` (ver esas entradas) — solo quedaba pendiente que un jugador con más de una cuenta pueda elegir para cuál barco es una donación voluntaria.

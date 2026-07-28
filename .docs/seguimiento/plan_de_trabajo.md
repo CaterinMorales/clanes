@@ -804,7 +804,7 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **No es obligatorio que el barco cumpla la condición hoy:** si el admin intenta asociar una regla a un barco que no cumple la condición de nivel, se rechaza explicando por qué (mismo criterio de validación que ya usa la regla al crearse).
 
 #### [33.1] Backend: endpoint para aplicar una regla existente a un barco puntual
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** en `donation-rules.service.ts`, nuevo método `aplicarReglaABarco(reglaId, shipId)`: valida que la regla exista, que el barco exista, que el barco no tenga ya una donación de esa regla, evalúa la condición de la regla contra el `nivelMapa` del barco y, si califica, crea la `Donation` `OBLIGATORIA`/`PENDIENTE` correspondiente (mismo criterio que `[32.2]`) y notifica al jugador dueño del barco. Nuevo endpoint `POST /donation-rules/:id/aplicar` (body `{ shipId }`), admin-only.
 - **Verificación:** crear una regla, declarar un barco nuevo que califica, aplicarle la regla desde el endpoint y confirmar que se genera la donación pendiente. Intentar aplicar la misma regla dos veces al mismo barco y confirmar el rechazo por duplicado. Intentar aplicarla a un barco que no califica y confirmar el rechazo explicando la condición no cumplida.
 - **Prueba unitaria:** casos nuevos en `donation-rules.service.spec.ts` (genera la donación si el barco califica; rechaza duplicados; rechaza si no califica; notifica al dueño del barco).
