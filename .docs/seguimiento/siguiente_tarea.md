@@ -1,6 +1,37 @@
-## Estado: no hay tareas pendientes en `plan_de_trabajo.md`
+## Estado: hay tareas pendientes en `plan_de_trabajo.md` — próxima: `[36.1]`
 
-Confirmado con `grep -c "\[ \] Pendiente" plan_de_trabajo.md` → 0 resultados. Las Etapas 32 a 35 (todas agregadas y completadas en esta sesión, a partir del reporte original de la usuaria sobre el selector de barcos en donaciones) quedaron cerradas. No hay ninguna etapa nueva propuesta todavía — si la usuaria reporta un bug o pide una funcionalidad nueva, seguir el patrón de este proyecto: agregar la etapa a `plan_de_trabajo.md` primero (posiblemente solo como texto, sin implementar, si así lo pide explícitamente) y recién después implementar cuando lo confirme.
+Se agregaron cinco etapas nuevas al plan, pedidas explícitamente por la usuaria, todas sin implementar todavía:
+- **Etapa 36 — "Sorteos del clan"** (grande, 9 sub-tareas `[36.1]`-`[36.9]`): sorteos por azar/tickets/ranking entre barcos, ruleta animada, transparencia del listado de participantes, integración con notificaciones/anuncios/inicio, "tirar al agua".
+- **Etapa 37 — "Contador de solicitudes pendientes en el menú lateral"** (`[37.1]`, chica): círculo con la cantidad de solicitudes de ingreso pendientes al lado de "Solicitudes pendientes", mismo patrón de polling que `NotificationsBell.tsx`.
+- **Etapa 38 — "Agrupar 'Donaciones' y 'Retornos' en un submenú del menú lateral"** (`[38.1]`, chica): submenú desplegable en `Sidebar.tsx`, solo para admin/super admin (un jugador nunca ve "Retornos").
+- **Etapa 39 — "Formatear todos los montos con separador de miles"** (2 sub-tareas `[39.1]`/`[39.2]`): componente `MontoInput` (formatea mientras se escribe) + helper `formatMonto` (visualización), aplicados en los 5 formularios y ~10 visualizaciones de montos del sitio (donaciones, multas, reglas, retornos).
+- **Etapa 40 — "Onboarding para un jugador recién aprobado, en su primer ingreso"** (2 sub-tareas `[40.1]`/`[40.2]`): campo `onboardingVisto` en `User` (con backfill para no afectar a jugadores ya aprobados), endpoint self-service para marcarlo, y un recorrido guiado (modal) que termina con un botón directo a declarar barcos.
+
+Confirmado con `grep "\[ \] Pendiente" plan_de_trabajo.md` (15 resultados: `[36.1]`-`[36.9]`, `[37.1]`, `[38.1]`, `[39.1]`, `[39.2]`, `[40.1]`, `[40.2]`).
+
+**`[37.1]`, `[38.1]`, `[39.1]`/`[39.2]` y `[40.1]`/`[40.2]` son tareas chicas y autocontenidas** que se pueden resolver en un turno cada una — no dependen de terminar la Etapa 36 primero. El orden en el plan es solo el orden en que se agregaron, no una prioridad obligatoria. Si se hacen `[37.1]` y `[38.1]` en la misma sesión, conviene revisar que no se pisen entre sí en `Sidebar.tsx` (tocan partes distintas del array de ítems). `[39.2]` toca casi todas las pantallas de donaciones/multas/retornos — conviene hacerla después de `[38.1]` si se van a tocar los mismos archivos de todos modos, para no generar conflictos de merge innecesarios entre sub-tareas del mismo turno (no es un requisito estricto, solo orden sugerido). `[40.1]` es la única de las cuatro chicas que toca backend (migración con backfill sobre `User`).
+
+**Antes de arrancar, releer `plan_de_trabajo.md` — sección "Etapa 36" completa** (tiene el modelo de datos y todas las decisiones de diseño ya conversadas con la usuaria vía `AskUserQuestion`, no volver a preguntarlas) — esto es solo un índice de estado.
+
+### Decisiones de diseño ya cerradas (no volver a preguntar)
+
+- **Los sorteos son siempre por barco**, no por jugador (consistente con donaciones/multas/retornos desde la Etapa 32).
+- **"Asistencia a guerras" queda diseñada pero bloqueada en la UI** ("Próximamente") hasta que exista un módulo de guerras — no implementar esa parte todavía, solo dejar el enum/hook listo.
+- **Un sorteo por tickets puede combinar varias reglas** (ej. oro + perlas), sumando al mismo pozo de tickets.
+- **Etapa grande, una sola con 9 sub-tareas**, mismo patrón que la Etapa 32 — implementar de a una por turno.
+- **La ruleta es solo para `AZAR`/`TICKETS`** (ponderada por tickets en este último caso); `RANKING` es determinístico, sin ruleta.
+- **"Tirar al agua" no borra historial** — el ganador anulado queda con `estado: ANULADO`.
+
+### Próxima tarea a ejecutar: `[36.1]` Backend — modelo de datos y CRUD de sorteos en estado borrador
+
+Puntos clave (detalle completo en el plan, sección "Modelo de datos propuesto"):
+
+- Modelos nuevos en `schema.prisma`: `Sorteo`, `SorteoParticipante`, `SorteoPremio`, `SorteoReglaTicket`, `SorteoCriterioRanking`, `SorteoGanador` + enums `SorteoTipo`/`SorteoEstado`/`TicketCriterio`/`RankingCriterio`/`GanadorEstado`. Migración puramente aditiva (sin backfill, no debería necesitar partirse en dos pasos como pasó con `[31.1]`).
+- Nuevo módulo `raffles`/`sorteos`: crear/editar/consultar sorteos en `BORRADOR` (admin-only), con su config específica según tipo (participantes para `AZAR`, reglas de ticket para `TICKETS`, criterio+fechas para `RANKING`).
+- **Verificación:** crear un sorteo de cada tipo con sus premios, confirmar que se guarda y que un jugador no lo ve todavía (sigue en `BORRADOR`).
+- **Tests:** creación de cada tipo, validación de campos obligatorios según el tipo.
+
+Después sigue `[36.2]` (motor de cálculo de tickets/ranking, la transparencia pedida en el punto 5 del pedido original) y el resto de las sub-tareas en orden — ver el detalle de cada una en el plan antes de arrancarla.
 
 ### Última tarea cerrada: `[35.1]`/`[35.2]` El selector "Asociar a un barco" solo lista barcos sin esa donación ya generada — cierra Etapa 35
 
