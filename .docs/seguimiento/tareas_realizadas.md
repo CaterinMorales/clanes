@@ -1,3 +1,14 @@
+## [2026-07-27] [32.3] Selector de barco en `RequestDonationForm.tsx` — cierra Etapa 32
+
+- **Pedido de la usuaria:** última sub-tarea de la Etapa 32. La mayor parte de `[32.3]` ya se había adelantado durante `[32.1]`/`[32.2]` (ver esas entradas) — solo quedaba pendiente que un jugador con más de una cuenta pueda elegir para cuál barco es una donación voluntaria.
+- **`RequestDonationForm.tsx`:** agrega un selector "Barco" (usando `GET /ships/me`, ya existente) que **solo se muestra si el jugador tiene 2+ barcos declarados** — con una sola cuenta no aparece nada (el backend ya la infiere automáticamente desde `[32.1]`). El `<select>` es `required` cuando hay 2+ barcos.
+- **`features/donations/api.ts#CreateDonationRequestInput`** gana un `shipId` opcional, agregado al `FormData` solo si viene definido.
+- **Tests nuevos** `RequestDonationForm.test.tsx` (no existía cobertura previa de este formulario): sin selector con 1 barco; selector visible con 2+ barcos; envía el `shipId` elegido; con 1 solo barco no envía `shipId` (el backend lo infiere).
+- **Verificado en vivo contra la base local real:** `GET /ships/me` del jugador de prueba devuelve sus 2 barcos correctamente; `POST /donations/request` con `shipId` explícito del segundo barco (`chilenita`) aceptado y la donación quedó correctamente asociada a ese barco (verificado con una imagen real, ya que Cloudinary rechaza archivos no-imagen — no relacionado con este cambio). Dato de prueba borrado al finalizar.
+- Suite frontend 82/82 (78 + 4 nuevos), `tsc -b --force` y `npm run build` limpios. Sin cambios de backend en esta sub-tarea, no aplicó el gate de `docker build`.
+- **Etapa 32 completa** (`[32.1]` a `[32.3]`) — un jugador con más de una cuenta declarada puede donar, recibir multas y ver sus retornos de forma independiente por cada barco, sin que ningún selector del sistema colapse sus cuentas en una sola.
+- Archivos tocados: `frontend/src/pages/DonationsPage/{RequestDonationForm.tsx,RequestDonationForm.test.tsx (nuevo)}`, `frontend/src/features/donations/api.ts`.
+
 ## [2026-07-27] [32.2] Donaciones obligatorias, multas y retornos evaluados/generados por barco, no por jugador
 
 - **Pedido de la usuaria:** segunda sub-tarea de la Etapa 32, reemplaza el comportamiento transitorio que dejó `[32.1]` (una sola donación/multa por jugador, imputada a su barco más antiguo vía `resolveShipIdsPorUsuario`) por el real: evaluar y generar **por barco**.

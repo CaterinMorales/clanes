@@ -24,6 +24,7 @@ export function createDonation(data: CreateDonationInput) {
 }
 
 export interface CreateDonationRequestInput {
+  shipId?: string;
   monto: number;
   moneda: Moneda;
   motivo: string;
@@ -32,6 +33,7 @@ export interface CreateDonationRequestInput {
 
 export function createDonationRequest(data: CreateDonationRequestInput) {
   const formData = new FormData();
+  if (data.shipId) formData.append('shipId', data.shipId);
   formData.append('monto', String(data.monto));
   formData.append('moneda', data.moneda);
   formData.append('motivo', data.motivo);
