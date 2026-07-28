@@ -1,15 +1,20 @@
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
+  aplicarDonationRule,
   createDonationRule,
   fetchDonationRules,
 } from '../../features/donationRules/api';
+import { fetchPlayers } from '../../features/players/api';
 import type { DonationRuleSummary } from '../../types/donationRule';
+import type { PlayerRow } from '../../types/player';
 import { DataTable } from '../../components/DataTable/DataTable';
 import { Alert } from '../../components/Alert/Alert';
+import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
@@ -22,23 +27,43 @@ const CONDICION_LABELS: Record<string, string> = {
   MENOR_IGUAL: 'Menor o igual a',
 };
 
-const rulesColumns: ColumnDef<DonationRuleSummary, unknown>[] = [
-  { accessorKey: 'motivo', header: 'Motivo' },
-  {
-    id: 'condicionNivel',
-    header: 'Condición',
-    cell: ({ row }) =>
-      `${CONDICION_LABELS[row.original.condicion] ?? row.original.condicion} ${row.original.nivel}`,
-  },
-  {
-    id: 'montoMoneda',
-    header: 'Monto',
-    cell: ({ row }) => `${row.original.monto} ${row.original.moneda}`,
-  },
-  { accessorKey: 'donacionesGeneradas', header: 'Generadas' },
-  { accessorKey: 'donacionesAprobadas', header: 'Aprobadas' },
-  { accessorKey: 'donacionesPendientes', header: 'Pendientes' },
-];
+function AplicarReglaCell({
+  barcos,
+  onConfirm,
+}: {
+  barcos: PlayerRow[];
+  onConfirm: (shipId: string) => void;
+}) {
+  const [shipId, setShipId] = useState('');
+
+  return (
+    <div className={styles.applyCell}>
+      <select
+        aria-label="Elegir barco para asociar la regla"
+        value={shipId}
+        onChange={(event) => setShipId(event.target.value)}
+      >
+        <option value="">Elegí un barco…</option>
+        {barcos.map((barco) => (
+          <option key={barco.id} value={barco.id}>
+            {barco.nombreBarco} ({barco.idCuenta})
+          </option>
+        ))}
+      </select>
+      <ConfirmDialog
+        trigger={
+          <button type="button" className="btn-secondary" disabled={!shipId}>
+            Asociar
+          </button>
+        }
+        title="Asociar regla a un barco"
+        description="¿Confirmás generar una donación obligatoria pendiente para este barco según esta regla?"
+        confirmLabel="Asociar"
+        onConfirm={() => shipId && onConfirm(shipId)}
+      />
+    </div>
+  );
+}
 
 const ruleSchema = z.object({
   monto: z.number().positive('El monto debe ser mayor a 0.'),
@@ -53,11 +78,34 @@ type FormValues = z.infer<typeof ruleSchema>;
 export function DonationRulesPage() {
   const currentUserQuery = useCurrentUser();
   const queryClient = useQueryClient();
+  const [applyError, setApplyError] = useState<string | null>(null);
 
   const rulesQuery = useQuery({
     queryKey: ['donation-rules'],
     queryFn: fetchDonationRules,
     retry: false,
+  });
+
+  const playersQuery = useQuery({
+    queryKey: ['players'],
+    queryFn: fetchPlayers,
+    retry: false,
+  });
+
+  const applyMutation = useMutation({
+    mutationFn: ({ ruleId, shipId }: { ruleId: string; shipId: string }) =>
+      aplicarDonationRule(ruleId, shipId),
+    onSuccess: () => {
+      setApplyError(null);
+      void queryClient.invalidateQueries({ queryKey: ['donation-rules'] });
+    },
+    onError: (error: unknown) => {
+      setApplyError(
+        error instanceof ApiError
+          ? error.message
+          : 'No se pudo asociar la regla al barco.',
+      );
+    },
   });
 
   const {
@@ -101,6 +149,36 @@ export function DonationRulesPage() {
       </p>
     );
   }
+
+  const columns: ColumnDef<DonationRuleSummary, unknown>[] = [
+    { accessorKey: 'motivo', header: 'Motivo' },
+    {
+      id: 'condicionNivel',
+      header: 'Condición',
+      cell: ({ row }) =>
+        `${CONDICION_LABELS[row.original.condicion] ?? row.original.condicion} ${row.original.nivel}`,
+    },
+    {
+      id: 'montoMoneda',
+      header: 'Monto',
+      cell: ({ row }) => `${row.original.monto} ${row.original.moneda}`,
+    },
+    { accessorKey: 'donacionesGeneradas', header: 'Generadas' },
+    { accessorKey: 'donacionesAprobadas', header: 'Aprobadas' },
+    { accessorKey: 'donacionesPendientes', header: 'Pendientes' },
+    {
+      id: 'aplicar',
+      header: 'Asociar a un barco',
+      cell: ({ row }) => (
+        <AplicarReglaCell
+          barcos={playersQuery.data ?? []}
+          onConfirm={(shipId) =>
+            applyMutation.mutate({ ruleId: row.original.id, shipId })
+          }
+        />
+      ),
+    },
+  ];
 
   return (
     <div className={styles.wrapper}>
@@ -201,10 +279,18 @@ export function DonationRulesPage() {
         )}
       </form>
 
+      {applyError && <Alert variant="error">{applyError}</Alert>}
+      {applyMutation.isSuccess && !applyError && (
+        <Alert variant="success">
+          Regla asociada al barco: se generó una donación obligatoria
+          pendiente.
+        </Alert>
+      )}
+
       {rulesQuery.data && (
         <DataTable
           data={rulesQuery.data}
-          columns={rulesColumns}
+          columns={columns}
           fileName="reglas-donacion"
           emptyMessage="Todavía no hay reglas de donación creadas."
         />
