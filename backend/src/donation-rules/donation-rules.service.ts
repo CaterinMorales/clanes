@@ -1,7 +1,17 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NivelCondicion, Moneda } from '../generated/prisma/enums';
 import { NotificationsService } from '../notifications/notifications.service';
+
+const CONDICION_LABELS: Record<NivelCondicion, string> = {
+  IGUAL: 'igual a',
+  MAYOR_IGUAL: 'mayor o igual a',
+  MENOR_IGUAL: 'menor o igual a',
+};
 
 export interface CreateDonationRuleInput {
   monto: number;
@@ -67,6 +77,57 @@ export class DonationRulesService {
     return result;
   }
 
+  /**
+   * Aplica retroactivamente una regla ya existente a un barco declarado
+   * después de que la regla se creó (Etapa 33) — evita que un barco nuevo
+   * quede fuera de las obligaciones vigentes del clan hasta la próxima
+   * regla. Reutiliza el mismo criterio de evaluación que `create()`.
+   */
+  async aplicarReglaABarco(reglaId: string, shipId: string) {
+    const rule = await this.prisma.donationRule.findUnique({
+      where: { id: reglaId },
+    });
+    if (!rule) {
+      throw new NotFoundException('Regla de donación no encontrada.');
+    }
+
+    const ship = await this.prisma.ship.findUnique({ where: { id: shipId } });
+    if (!ship) {
+      throw new NotFoundException('Barco no encontrado.');
+    }
+
+    const yaAplicada = await this.prisma.donation.findFirst({
+      where: { donationRuleId: reglaId, shipId },
+    });
+    if (yaAplicada) {
+      throw new BadRequestException(
+        'Este barco ya tiene una donación generada por esta regla.',
+      );
+    }
+
+    if (!this.cumpleCondicion(rule.condicion, rule.nivel, ship.nivelMapa)) {
+      throw new BadRequestException(
+        `El barco no cumple la condición de la regla (nivel de mapa ${ship.nivelMapa}, la regla exige ${CONDICION_LABELS[rule.condicion]} ${rule.nivel}).`,
+      );
+    }
+
+    const donation = await this.prisma.donation.create({
+      data: {
+        shipId,
+        monto: rule.monto,
+        moneda: rule.moneda,
+        motivo: rule.motivo,
+        tipo: 'OBLIGATORIA',
+        estado: 'PENDIENTE',
+        donationRuleId: rule.id,
+      },
+    });
+
+    await this.notifyObligacionGenerada([ship.userId], rule.motivo);
+
+    return donation;
+  }
+
   async findAllWithSummary() {
     const rules = await this.prisma.donationRule.findMany({
       orderBy: { createdAt: 'desc' },
@@ -130,22 +191,26 @@ export class DonationRulesService {
       select: { id: true, userId: true, nivelMapa: true },
     });
 
-    const cumple = (nivelBarco: number) => {
-      switch (condicion) {
-        case 'IGUAL':
-          return nivelBarco === nivel;
-        case 'MAYOR_IGUAL':
-          return nivelBarco >= nivel;
-        case 'MENOR_IGUAL':
-          return nivelBarco <= nivel;
-        default:
-          return false;
-      }
-    };
-
     return ships
-      .filter((ship) => cumple(ship.nivelMapa))
+      .filter((ship) => this.cumpleCondicion(condicion, nivel, ship.nivelMapa))
       .map((ship) => ({ shipId: ship.id, userId: ship.userId }));
+  }
+
+  private cumpleCondicion(
+    condicion: NivelCondicion,
+    nivelReferencia: number,
+    nivelBarco: number,
+  ): boolean {
+    switch (condicion) {
+      case 'IGUAL':
+        return nivelBarco === nivelReferencia;
+      case 'MAYOR_IGUAL':
+        return nivelBarco >= nivelReferencia;
+      case 'MENOR_IGUAL':
+        return nivelBarco <= nivelReferencia;
+      default:
+        return false;
+    }
   }
 
   private validate(input: CreateDonationRuleInput) {

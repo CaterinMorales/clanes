@@ -1,41 +1,39 @@
-## Estado: hay tareas pendientes en `plan_de_trabajo.md` — próxima: `[33.1]`
+## Estado: hay tareas pendientes en `plan_de_trabajo.md` — próxima: `[33.2]`
 
-Etapa 32 ("Donaciones, multas y retornos por cuenta declarada, no por jugador") quedó **completa** (`[32.1]` a `[32.3]`). Quedan pendientes las Etapas 33 y 34, agregadas en una sesión anterior. Confirmado con `grep "\[ \] Pendiente" plan_de_trabajo.md` (3 resultados: `[33.1]`, `[33.2]`, `[34.1]`).
+Etapa 32 quedó **completa**. Etapa 33 está en curso: `[33.1]` ya está `[x]` Hecho. Queda `[33.2]` y luego la Etapa 34. Confirmado con `grep "\[ \] Pendiente" plan_de_trabajo.md` (2 resultados: `[33.2]`, `[34.1]`).
 
-**Antes de arrancar, releer `plan_de_trabajo.md` — sección "Etapa 33" completa** (tiene el diseño ya decidido, no solo la descripción de cada tarea) — esto es solo un índice de estado.
+**Antes de arrancar, releer `plan_de_trabajo.md` — sección "Etapa 33" completa** — esto es solo un índice de estado.
 
-### Próxima tarea a ejecutar: `[33.1]` Backend — endpoint para aplicar una regla existente a un barco puntual
+### Próxima tarea a ejecutar: `[33.2]` Frontend — acción "Asociar a un barco" en la pantalla de reglas de donación
 
 Puntos clave (detalle completo en el plan):
 
-- **Ya no depende de nada pendiente:** esta etapa asumía que `[32.2]` (evaluación de reglas por barco, no por jugador) estuviera terminada — ya lo está. Se puede implementar directamente.
-- **`donation-rules.service.ts`:** nuevo método `aplicarReglaABarco(reglaId, shipId)`: valida que la regla exista, que el barco exista, que el barco no tenga ya una donación de esa regla (evitar duplicados por `donationRuleId` + `shipId`), evalúa la condición de la regla contra el `nivelMapa` del barco (reutilizar la misma lógica de evaluación de `findBarcosQueCumplen`, ya implementada en `[32.2]` — no duplicar el criterio) y, si califica, crea la `Donation` `OBLIGATORIA`/`PENDIENTE` correspondiente y notifica al jugador dueño del barco. Si no califica, rechazar explicando por qué.
-- **Endpoint nuevo:** `POST /donation-rules/:id/aplicar` (body `{ shipId }`), admin-only (mismo guard que el resto de `donation-rules.controller.ts`).
-- **Verificación:** crear una regla, declarar un barco nuevo que califica, aplicarle la regla desde el endpoint y confirmar que se genera la donación pendiente. Intentar aplicar la misma regla dos veces al mismo barco y confirmar el rechazo por duplicado. Intentar aplicarla a un barco que no califica y confirmar el rechazo explicando la condición no cumplida.
-- **Prueba unitaria:** casos nuevos en `donation-rules.service.spec.ts` (genera la donación si el barco califica; rechaza duplicados; rechaza si no califica; notifica al dueño del barco).
+- **El endpoint ya existe y está probado:** `POST /donation-rules/:id/aplicar` (body `{ shipId }`), admin-only. Devuelve la `Donation` creada, o 404 (regla/barco inexistente) o 400 (ya aplicada a ese barco / el barco no cumple la condición) con mensajes explícitos listos para mostrar tal cual.
+- **`DonationRulesPage.tsx`:** cada fila de la tabla de reglas gana una acción (ej. botón "Asociar a un barco") que abre un selector de barcos (reutilizar `GET /players`, ya usado en otras pantallas de esta etapa) y llama al endpoint. Confirmación previa vía `ConfirmDialog` (genera una obligación de pago real). Mostrar el error del backend tal cual en un `Alert` si se rechaza (duplicado o no calificado).
+- **Tests:** nuevo caso en `DonationRulesPage.test.tsx` (la acción llama al endpoint con el `shipId` elegido; muestra el error del backend si el barco no califica o ya tiene la regla aplicada).
+- **Verificación:** como admin, declarar un barco nuevo, ir a Reglas de donación, asociarle una regla existente que califica, y confirmar que aparece la donación pendiente en "Donaciones". Intentar asociar una regla ya aplicada al mismo barco y confirmar que se ve el error del backend.
 
-Después sigue `[33.2]` (frontend: acción "Asociar a un barco" en `DonationRulesPage.tsx`) y luego la **Etapa 34** (mover "pendientes de acción" de "Historial" a "Donaciones" — independiente de la 33, se puede hacer en cualquier momento si se prefiere primero).
+Después sigue la **Etapa 34** (mover "pendientes de acción" de "Historial" a "Donaciones").
 
-### Última tarea cerrada: `[32.3]` Selector de barco en `RequestDonationForm.tsx` — cierra Etapa 32
+### Última tarea cerrada: `[33.1]` Backend — endpoint para aplicar una regla existente a un barco puntual
 
-- **`RequestDonationForm.tsx`:** selector "Barco" que solo aparece si el jugador tiene 2+ cuentas (usando `GET /ships/me`); con 1 sola cuenta no muestra nada, el backend la infiere automáticamente.
-- **`features/donations/api.ts`:** `CreateDonationRequestInput` gana `shipId` opcional.
-- **Verificado en vivo:** `POST /donations/request` con `shipId` explícito del segundo barco del jugador de prueba, aceptado correctamente (con una imagen real, ya que Cloudinary rechaza archivos no-imagen).
-- Suite frontend 82/82, `tsc -b --force`/`npm run build` limpios. Sin cambios de backend, no aplicó el gate de Docker.
-- **Etapa 32 completa** (`[32.1]` a `[32.3]`): un jugador con más de una cuenta declarada puede donar, recibir multas y ver sus retornos de forma independiente por cada barco.
-- Archivos tocados: `frontend/src/pages/DonationsPage/{RequestDonationForm.tsx,RequestDonationForm.test.tsx (nuevo)}`, `frontend/src/features/donations/api.ts`.
+- **`donation-rules.service.ts#aplicarReglaABarco(reglaId, shipId)`:** valida regla/barco existentes, rechaza duplicados (`donationRuleId`+`shipId`), evalúa la condición reutilizando el mismo criterio que `[32.2]` (`cumpleCondicion` extraído como método compartido), genera la `Donation` y notifica al dueño del barco.
+- **Endpoint:** `POST /donation-rules/:id/aplicar` (body `{ shipId }`), admin-only.
+- **Verificado en vivo contra la base local real:** rechazo por no calificar (mensaje con el nivel exacto), rechazo por duplicado, y generación exitosa bajando temporalmente el nivel de un barco de prueba y confirmando la donación — todo revertido al finalizar.
+- `docker build --no-cache -f Dockerfile .` exitoso. Suite backend 256/256, `tsc -b --force` limpio.
+- Archivos tocados: `backend/src/donation-rules/{donation-rules.service.ts,donation-rules.controller.ts,donation-rules.service.spec.ts}`.
 - **Sin commitear todavía** — ver nota de "Commit/push" al final.
 
-### Resumen completo de la Etapa 32 (las 3 sub-tareas, para referencia rápida)
+### Resumen de Etapa 32 (completa, para referencia rápida)
 
 - `[32.1]`: `Donation`/`Retorno` migrados de `userId` a `shipId` (migración con backfill, mismo patrón que la Etapa 23).
 - `[32.2]`: `donation-rules.service.ts`/`fines.service.ts`/`returns.service.ts` evalúan y generan por barco, no por jugador; `GET /donations/me` expone el nombre del barco.
 - `[32.3]`: `RequestDonationForm.tsx` deja elegir el barco cuando el jugador tiene 2+ cuentas.
 - **Fix urgente fuera de orden** (entre `[32.1]` y `[32.2]`): `AdminDonationForm.tsx` estaba roto tras `[32.1]` (seguía enviando `userId`), corregido de inmediato.
 
-### Resumen de las Etapas 33 y 34 (siguen sin implementar)
+### Resumen de Etapa 33 (en curso) y Etapa 34 (sin empezar)
 
-- **Etapa 33** — un admin puede aplicar retroactivamente una regla de donación obligatoria ya existente a un barco declarado después de que la regla se creó. `[33.1]` endpoint, `[33.2]` UI en `DonationRulesPage.tsx`.
+- **Etapa 33** — un admin puede aplicar retroactivamente una regla de donación obligatoria ya existente a un barco declarado después de que la regla se creó. `[33.1]` endpoint (hecho), `[33.2]` UI en `DonationRulesPage.tsx` (pendiente).
 - **Etapa 34** — una donación obligatoria recién generada no debe aparecer en "Mi historial de donaciones" hasta que el jugador suba evidencia o el admin la apruebe/rechace directamente; mientras tanto debe verse y poder actuarse desde "Donaciones". `[34.1]` mueve la sección "Pendientes" de `MyDonationsPage.tsx` a `DonationsPage.tsx` y filtra el historial.
 
 ### Pendientes/dudas heredadas (siguen relevantes, no bloquean nada puntual)
@@ -64,4 +62,4 @@ Después sigue `[33.2]` (frontend: acción "Asociar a un barco" en `DonationRule
 - **Trabajo en curso fuera del plan (configuración de dominio):** migración DNS de `clanes.site` a Cloudflare — sin tocar en sesiones recientes.
 - **Fixes puntuales fuera del orden del plan** (documentados en `tareas_realizadas.md`, sin ítem propio en `plan_de_trabajo.md`): ver historial completo ahí.
 - **Análisis de mercado (no es una tarea del plan):** `.docs/analisis_agentes/comparativa_mercado.md`.
-- **Commit/push:** al momento de escribir esto, **`[32.3]` y las actualizaciones de `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo siguen sin commitear**. `[32.2]`, `[32.1]` y todo lo anterior deberían estar commiteados (verificar con `git log`/`git status` antes de asumir — este repo se commitea también por fuera de la conversación con Claude entre turnos).
+- **Commit/push:** verificado con `git log`/`git status` en este turno — **toda la Etapa 32 (`[32.1]` a `[32.3]`) ya está commiteada** (`9932a26`, `e53a5d5`, `52c0e3a`), commiteada por fuera de esta conversación entre turnos. **`[33.1]` de esta sesión (backend + tests) sigue sin commitear**, junto con las actualizaciones de `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo. **No asumir el estado de commits sin correr `git status`/`git log` primero.**

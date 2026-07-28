@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { DonationRulesService } from './donation-rules.service';
 import type { CreateDonationRuleInput } from './donation-rules.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -8,9 +8,9 @@ import { NotificationsService } from '../notifications/notifications.service';
 describe('DonationRulesService', () => {
   let service: DonationRulesService;
   let prisma: {
-    ship: { findMany: jest.Mock };
-    donationRule: { findMany: jest.Mock };
-    donation: { groupBy: jest.Mock };
+    ship: { findMany: jest.Mock; findUnique: jest.Mock };
+    donationRule: { findMany: jest.Mock; findUnique: jest.Mock };
+    donation: { groupBy: jest.Mock; findFirst: jest.Mock; create: jest.Mock };
     $transaction: jest.Mock;
   };
   let tx: {
@@ -36,9 +36,13 @@ describe('DonationRulesService', () => {
     };
 
     prisma = {
-      ship: { findMany: jest.fn() },
-      donationRule: { findMany: jest.fn() },
-      donation: { groupBy: jest.fn() },
+      ship: { findMany: jest.fn(), findUnique: jest.fn() },
+      donationRule: { findMany: jest.fn(), findUnique: jest.fn() },
+      donation: {
+        groupBy: jest.fn(),
+        findFirst: jest.fn(),
+        create: jest.fn(),
+      },
       $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
         callback(tx),
       ),
@@ -282,6 +286,115 @@ describe('DonationRulesService', () => {
     await expect(service.create({ ...validInput, nivel: -1 })).rejects.toThrow(
       BadRequestException,
     );
+  });
+
+  describe('aplicarReglaABarco', () => {
+    const rule = {
+      id: 'rule-1',
+      monto: 100,
+      moneda: 'ORO',
+      motivo: 'Aporte obligatorio de temporada',
+      condicion: 'MAYOR_IGUAL',
+      nivel: 20,
+    };
+
+    it('genera la donación si el barco califica', async () => {
+      prisma.donationRule.findUnique.mockResolvedValue(rule);
+      prisma.ship.findUnique.mockResolvedValue({
+        id: 'ship-nuevo',
+        userId: 'jugador-nuevo',
+        nivelMapa: 25,
+      });
+      prisma.donation.findFirst.mockResolvedValue(null);
+      prisma.donation.create.mockResolvedValue({
+        id: 'donation-1',
+        shipId: 'ship-nuevo',
+      });
+
+      const result = await service.aplicarReglaABarco('rule-1', 'ship-nuevo');
+
+      expect(prisma.donation.create).toHaveBeenCalledWith({
+        data: {
+          shipId: 'ship-nuevo',
+          monto: rule.monto,
+          moneda: rule.moneda,
+          motivo: rule.motivo,
+          tipo: 'OBLIGATORIA',
+          estado: 'PENDIENTE',
+          donationRuleId: 'rule-1',
+        },
+      });
+      expect(result.id).toBe('donation-1');
+    });
+
+    it('notifica al dueño del barco', async () => {
+      prisma.donationRule.findUnique.mockResolvedValue(rule);
+      prisma.ship.findUnique.mockResolvedValue({
+        id: 'ship-nuevo',
+        userId: 'jugador-nuevo',
+        nivelMapa: 25,
+      });
+      prisma.donation.findFirst.mockResolvedValue(null);
+      prisma.donation.create.mockResolvedValue({ id: 'donation-1' });
+
+      await service.aplicarReglaABarco('rule-1', 'ship-nuevo');
+
+      expect(notificationsService.createMany).toHaveBeenCalledWith([
+        expect.objectContaining({
+          userId: 'jugador-nuevo',
+          tipo: 'OBLIGACION_GENERADA',
+        }),
+      ]);
+    });
+
+    it('rechaza si la regla no existe', async () => {
+      prisma.donationRule.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.aplicarReglaABarco('no-existe', 'ship-nuevo'),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.donation.create).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si el barco no existe', async () => {
+      prisma.donationRule.findUnique.mockResolvedValue(rule);
+      prisma.ship.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.aplicarReglaABarco('rule-1', 'no-existe'),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.donation.create).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si el barco ya tiene una donación generada por esta regla (duplicado)', async () => {
+      prisma.donationRule.findUnique.mockResolvedValue(rule);
+      prisma.ship.findUnique.mockResolvedValue({
+        id: 'ship-nuevo',
+        userId: 'jugador-nuevo',
+        nivelMapa: 25,
+      });
+      prisma.donation.findFirst.mockResolvedValue({ id: 'donation-previa' });
+
+      await expect(
+        service.aplicarReglaABarco('rule-1', 'ship-nuevo'),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.donation.create).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si el barco no cumple la condición de la regla', async () => {
+      prisma.donationRule.findUnique.mockResolvedValue(rule);
+      prisma.ship.findUnique.mockResolvedValue({
+        id: 'ship-nuevo',
+        userId: 'jugador-nuevo',
+        nivelMapa: 5,
+      });
+      prisma.donation.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.aplicarReglaABarco('rule-1', 'ship-nuevo'),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.donation.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('findAllWithSummary', () => {

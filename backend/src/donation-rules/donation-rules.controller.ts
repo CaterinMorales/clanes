@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { DonationRulesService } from './donation-rules.service';
 import type { CreateDonationRuleInput } from './donation-rules.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -21,5 +21,10 @@ export class DonationRulesController {
   @Post()
   create(@Body() body: CreateDonationRuleInput) {
     return this.donationRulesService.create(body);
+  }
+
+  @Post(':id/aplicar')
+  aplicarABarco(@Param('id') id: string, @Body('shipId') shipId: string) {
+    return this.donationRulesService.aplicarReglaABarco(id, shipId);
   }
 }
