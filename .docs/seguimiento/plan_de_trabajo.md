@@ -1182,13 +1182,13 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **Límite de tamaño/tipo de archivo** en el `FileInterceptor` del nuevo endpoint, mismo criterio (si existe) que el interceptor de evidencias de donación — revisar `donations.controller.ts` antes de definir un límite distinto sin motivo.
 
 #### [46.1] Backend: campo `imagenUrl` en `Ship` + endpoint self-service de subida
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** migración Prisma que agrega `imagenUrl String?` a `model Ship`. Nuevo endpoint `PATCH /ships/:id/imagen` (multipart, campo `imagen`) en `ships.controller.ts`, usando `CloudinaryService` para subir el archivo y guardar la URL resultante; valida que el `id` del barco pertenezca al usuario autenticado (`ships.service.ts#updateMine` ya tiene ese chequeo — reutilizar el mismo criterio, no duplicarlo). `GET /players` (`players.controller.ts`/`ships.service.ts`, el que alimenta `PlayersPage`) debe incluir `imagenUrl` en su resultado.
 - **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, subir una imagen real a un barco de prueba vía `curl -F` (ruta relativa, no absoluta — ver nota de entorno) con un JWT del dueño, confirmar la URL en `docker exec clanes-postgres psql ...`; confirmar que otro jugador (no dueño) recibe error al intentar subir la imagen de un barco ajeno.
 - **Prueba unitaria:** `ships.service.spec.ts` — sube y guarda la URL correctamente; rechaza si el usuario no es dueño del barco.
 
 #### [46.2] Frontend: subir imagen de barco (self-service) y mostrarla en "Jugadores"
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** en `features/ships/api.ts` (o el archivo equivalente de `ships`), agregar `uploadShipImage(shipId, file)`. En la pantalla donde el jugador ya gestiona sus barcos (`DeclareShipsPage.tsx` u otra si hay una más específica para "mis barcos" — confirmar cuál antes de asumir), agregar un control de subida de imagen por barco, reutilizando el patrón de input de archivo + preview ya usado para evidencias de donación. En `PlayersPage.tsx`, la columna `nombreBarco` (o una nueva antes de ella) muestra la miniatura de `imagenUrl` si existe, o un placeholder si no.
 - **Verificación:** subir una imagen real a un barco propio desde la pantalla correspondiente, confirmar que aparece en "Jugadores" sin recargar (invalidar `['players']` al subir). Confirmar el placeholder en barcos sin imagen.
 - **Prueba unitaria:** test de componente para el control de subida (llama al endpoint con el `shipId` y archivo correctos); `PlayersPage.test.tsx` — muestra la miniatura cuando `imagenUrl` existe, el placeholder cuando no.

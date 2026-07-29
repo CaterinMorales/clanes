@@ -85,6 +85,7 @@ const barco: PlayerRow = {
   fullMastiles: false,
   fullCubiertasOro: false,
   fullCubiertasPerlas: false,
+  imagenUrl: null,
   estadoUsuario: 'APROBADO',
   rolUsuario: 'JUGADOR',
 };
@@ -311,6 +312,7 @@ describe('PlayersPage', () => {
       fullMastiles: false,
       fullCubiertasOro: false,
       fullCubiertasPerlas: false,
+      imagenUrl: null,
       estadoUsuario: 'APROBADO',
       rolUsuario: 'JUGADOR',
     }));
@@ -398,5 +400,33 @@ describe('PlayersPage', () => {
     expect(
       await screen.findByText('Debe existir al menos un super administrador.'),
     ).toBeInTheDocument();
+  });
+
+  it('muestra la miniatura de la imagen cuando el barco tiene imagenUrl', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(jugador);
+    mockedFetchPlayers.mockResolvedValue([
+      {
+        ...barco,
+        imagenUrl: 'https://res.cloudinary.com/demo/image/upload/barco.jpg',
+      },
+    ]);
+
+    renderPage();
+
+    const imagen = await screen.findByAltText('Imagen de El Halcón');
+    expect(imagen).toHaveAttribute(
+      'src',
+      'https://res.cloudinary.com/demo/image/upload/barco.jpg',
+    );
+  });
+
+  it('muestra un placeholder cuando el barco no tiene imagenUrl', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(jugador);
+    mockedFetchPlayers.mockResolvedValue([barco]);
+
+    renderPage();
+
+    await screen.findByText('El Halcón');
+    expect(screen.queryByAltText('Imagen de El Halcón')).not.toBeInTheDocument();
   });
 });

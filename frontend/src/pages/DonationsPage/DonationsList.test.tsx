@@ -36,6 +36,7 @@ const barco: PlayerRow = {
   fullMastiles: false,
   fullCubiertasOro: false,
   fullCubiertasPerlas: false,
+  imagenUrl: null,
   estadoUsuario: 'APROBADO',
   rolUsuario: 'JUGADOR',
 };

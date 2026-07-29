@@ -147,6 +147,20 @@ export function PlayersPage() {
 
   const columns: ColumnDef<PlayerRow, unknown>[] = [
     {
+      id: 'imagen',
+      header: 'Imagen',
+      cell: ({ row }) =>
+        row.original.imagenUrl ? (
+          <img
+            src={row.original.imagenUrl}
+            alt={`Imagen de ${row.original.nombreBarco}`}
+            className={styles.shipThumbnail}
+          />
+        ) : (
+          <div className={styles.shipThumbnailPlaceholder} aria-hidden="true" />
+        ),
+    },
+    {
       accessorKey: 'nombreBarco',
       header: 'Barco',
       cell: ({ row }) =>

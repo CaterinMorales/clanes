@@ -28,6 +28,7 @@ function barco(overrides: Partial<PlayerRow>): PlayerRow {
     fullMastiles: false,
     fullCubiertasOro: false,
     fullCubiertasPerlas: false,
+    imagenUrl: null,
     estadoUsuario: 'APROBADO',
     rolUsuario: 'JUGADOR',
     ...overrides,

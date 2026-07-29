@@ -108,6 +108,7 @@ model Ship {
   fullMastiles        Boolean              @default(false)
   fullCubiertasOro    Boolean              @default(false)
   fullCubiertasPerlas Boolean              @default(false)
+  imagenUrl           String?
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
   designWinners       DesignWinner[]

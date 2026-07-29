@@ -1,46 +1,64 @@
-## Estado: hay tareas pendientes en `plan_de_trabajo.md` — próxima: `[46.1]`
+## Estado: hay tareas pendientes en `plan_de_trabajo.md` — próxima: `[47.1]`
 
-**Etapas 36 (Sorteos del clan, 9/9), 37 (badge de solicitudes pendientes), 38 (submenú "Donaciones"), 39 (montos con separador de miles, 2/2), 40 (onboarding, 2/2), 41 (progreso hacia el próximo ticket, 2/2), 42 (racha de ingreso diario, 2/2), 44 (espacio "Crear regla"/tabla) y 45 (editar donación pendiente, 2/2) ya están completas.** Sigue `[46.1]` (backend: campo `imagenUrl` en `Ship` + endpoint self-service de subida), la primera de dos sub-tareas de la Etapa 46. Detalle más abajo en "Próxima tarea a ejecutar".
+**Etapas 36 (Sorteos del clan, 9/9), 37 (badge de solicitudes pendientes), 38 (submenú "Donaciones"), 39 (montos con separador de miles, 2/2), 40 (onboarding, 2/2), 41 (progreso hacia el próximo ticket, 2/2), 42 (racha de ingreso diario, 2/2), 44 (espacio "Crear regla"/tabla), 45 (editar donación pendiente, 2/2) y 46 (imagen de perfil por barco, 2/2) ya están completas.** Quedan 3 etapas, todas independientes entre sí: 47 (dashboard), 48 (webhooks de Discord), 49 (aviso de acceso pendiente). Por defecto se sigue el orden numérico del plan — `[47.1]` — salvo que la usuaria pida priorizar otra (como ya pasó con la Etapa 43). Detalle más abajo en "Próxima tarea a ejecutar".
 
-De las trece etapas nuevas agregadas al plan en turnos anteriores de esta sesión, las Etapas 43, 36, 37, 38, 39, 40, 41, 42, 44 y 45 ya están completas. Quedan por implementar:
-- **Etapa 46 — "Imagen de perfil por barco, visible en Jugadores"** (2 sub-tareas `[46.1]`/`[46.2]`): subida self-service de imagen por barco (reutiliza Cloudinary), miniatura en `PlayersPage.tsx`.
+De las trece etapas nuevas agregadas al plan en turnos anteriores de esta sesión, las Etapas 43, 36, 37, 38, 39, 40, 41, 42, 44, 45 y 46 ya están completas. Quedan por implementar:
 - **Etapa 47 — "Dashboard / estadísticas del clan"** (2 sub-tareas `[47.1]`/`[47.2]`): totales donados, ranking de aportantes, actividad reciente.
 - **Etapa 48 — "Notificaciones del clan vía Discord (webhook)"** (2 sub-tareas `[48.1]`/`[48.2]`): dos webhooks separados — uno general y uno específico para "requiere acción del administrador" (donaciones pendientes de revisión, solicitudes de ingreso).
 - **Etapa 49 — "Aviso al jugador recién logueado de que su acceso está pendiente de aprobación"** (`[49.1]`, chica): `RoleRedirect.tsx` hoy no distingue `estado: 'PENDIENTE'` y manda a `/inicio` sin explicar nada — se corrige con una ventana de aviso.
 
 **Notas de alcance heredadas de cuando se agregaron las Etapas 47/48:** la usuaria planea a largo plazo ofrecer el sistema a varios clanes con datos separados (multi-clan); hoy es de un solo clan (sin modelo `Clan`/tenant). Esas dos etapas (y cualquier otra futura) deben diseñarse sin asumir "un solo clan" donde sea barato hacerlo (ej. webhook de Discord como config editable, no variable de entorno fija), pero **no construir aislamiento multi-tenant real todavía** — ver `.docs/desiciones.md`, sección "Negocio".
 
-`[36.1]`-`[36.9]` (Etapa 36 completa), `[37.1]`, `[38.1]`, `[39.1]`, `[39.2]`, `[40.1]`, `[40.2]`, `[41.1]`, `[41.2]`, `[42.1]`, `[42.2]`, `[43.1]`, `[44.1]`, `[45.1]` y `[45.2]` ya están `[x] Hecho` en el plan. Quedan 7 pendientes: `[46.1]`, `[46.2]`, `[47.1]`, `[47.2]`, `[48.1]`, `[48.2]`, `[49.1]` (confirmar con `grep "\[ \] Pendiente" plan_de_trabajo.md` antes de asumir que sigue así).
+`[36.1]`-`[36.9]` (Etapa 36 completa), `[37.1]`, `[38.1]`, `[39.1]`, `[39.2]`, `[40.1]`, `[40.2]`, `[41.1]`, `[41.2]`, `[42.1]`, `[42.2]`, `[43.1]`, `[44.1]`, `[45.1]`, `[45.2]`, `[46.1]` y `[46.2]` ya están `[x] Hecho` en el plan. Quedan 5 pendientes: `[47.1]`, `[47.2]`, `[48.1]`, `[48.2]`, `[49.1]` (confirmar con `grep "\[ \] Pendiente" plan_de_trabajo.md` antes de asumir que sigue así).
 
-**Orden de dependencias a respetar:** todas las etapas que quedan (`[45]`-`[49]`) son independientes entre sí — se pueden resolver en cualquier orden, en el turno que la usuaria prefiera.
+**Orden de dependencias a respetar:** todas las etapas que quedan (`[47]`-`[49]`) son independientes entre sí — se pueden resolver en cualquier orden, en el turno que la usuaria prefiera.
 
-### Próxima tarea a ejecutar: `[46.1]` Backend — campo `imagenUrl` en `Ship` + endpoint self-service de subida
+### Próxima tarea a ejecutar: `[47.1]` Backend — endpoint de resumen/estadísticas del clan
 
-Puntos clave (detalle completo en el plan, sección "Etapa 46"):
+Puntos clave (detalle completo en el plan, sección "Etapa 47"):
 
-- **Un `Ship` gana `imagenUrl String?` opcional** — migración puramente aditiva, sin backfill.
-- **Reutiliza `CloudinaryService`**, ya integrado para evidencias de donación — mismo patrón `FileInterceptor` + `memoryStorage` + `uploadImage`. **Recordar deuda técnica:** las credenciales de Cloudinary en `backend/.env` solo aceptan imágenes reales, no cualquier archivo (desde `[17.2]`).
-- **Solo el dueño del barco puede subir/cambiar su imagen** — endpoint self-service bajo el mismo guard/criterio que `ships.controller.ts#updateMine` (`JwtAuthGuard`, valida `userId` del barco contra el usuario autenticado, reutilizar el chequeo existente, no duplicarlo).
-- **Nuevo endpoint `PATCH /ships/:id/imagen`** (multipart, campo `imagen`) en `ships.controller.ts`.
-- **`GET /players`** (el que alimenta `PlayersPage.tsx`) debe incluir `imagenUrl` en su resultado.
-- **Límite de tamaño/tipo de archivo** en el `FileInterceptor` — revisar `donations.controller.ts` antes de definir un límite distinto sin motivo.
-- **Verificación:** con Docker corriendo, subir una imagen real a un barco de prueba vía `curl -F` (ruta relativa, no absoluta) con un JWT del dueño, confirmar la URL por SQL directo; confirmar que otro jugador (no dueño) recibe error al intentar subir la imagen de un barco ajeno.
-- **Tests:** `ships.service.spec.ts` — sube y guarda la URL correctamente; rechaza si el usuario no es dueño del barco.
+- **Revisar si hay un módulo existente más natural antes de crear uno nuevo** (ej. `clan-settings`) — si no, nuevo módulo `dashboard`.
+- **Endpoint `GET /dashboard/resumen?desde=&hasta=`:** total donado por moneda en el rango, ranking de barcos por monto donado (top N configurable), últimos N movimientos aprobados. Todo vía `groupBy`/`aggregate`/`findMany` con `orderBy`+`take` — **no traer todas las donaciones al cliente para sumar ahí**, agregar en la consulta de Prisma.
+- **Nota de alcance heredada:** diseñar sin asumir "un solo clan" donde sea barato (ver nota de alcance más arriba), pero sin construir aislamiento multi-tenant real.
+- **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, pedir el resumen vía `curl` con datos reales de prueba y confirmar que los totales/ranking coinciden con lo esperado calculado a mano.
+- **Tests:** `dashboard.service.spec.ts` — totales correctos por moneda, ranking ordenado correctamente, respeta el rango de fechas.
 
-Después de `[46.1]`, sigue `[46.2]` (Frontend: `uploadShipImage(shipId, file)` en `features/ships/api.ts`, control de subida en la pantalla de "mis barcos" — confirmar cuál es antes de asumir, ej. `DeclareShipsPage.tsx` — y miniatura/placeholder en `PlayersPage.tsx`) para cerrar la Etapa 46 completa.
+Después de `[47.1]` sigue `[47.2]` (frontend: pantalla/sección de Dashboard), que cierra la Etapa 47. Ver el plan para el detalle completo de esa sub-tarea.
 
-### Última tarea cerrada: `[45.2]` Frontend — acción "Editar" en el listado de donaciones (cierra Etapa 45)
+### Última tarea cerrada: `[46.2]` Frontend — subir imagen de barco (self-service) y mostrarla en "Jugadores" (cierra Etapa 46)
 
-- **Extensión de backend necesaria, descubierta al implementar:** `DonationRow` no exponía `shipId` — se agregó a `mapDonation()` en `donations.service.ts` (usado por `findAll`/`findPending`) y a `types/donation.ts`. Sin eso no se puede preseleccionar el barco actual en el edit form.
-- **`features/donations/api.ts`:** `updateDonation(id, data)` → `PATCH /donations/:id`.
-- **`EditDonationForm.tsx`** (nuevo): modal Radix `Dialog` con barco/monto/moneda/motivo, misma validación zod y `MontoInput`+`Controller` que `AdminDonationForm.tsx`, sin el campo `tipo`. Se resetea con los valores actuales cada vez que se abre.
-- **`DonationsList.tsx`:** columna "Acciones" gana `<EditDonationForm donation={donation} />`, dentro del mismo `if (estado !== 'PENDIENTE') return null` ya existente.
-- **Tests:** 3 casos nuevos en `DonationsList.test.tsx` (botón solo en pendientes; submit llama a `updateDonation` con los campos correctos; error del backend en `Alert`).
-- **Verificado:** sin navegador headless disponible — suite de componente + `tsc -b --force`/`eslint`/`npm run build` limpios en ambos paquetes + confirmado en vivo contra Postgres real que `GET /api/donations` ya devuelve `shipId`.
-- `docker build --no-cache -f Dockerfile .` exitoso (frontend+backend). Suite frontend 183/183 (180 + 3 nuevos). Suite backend 331/331 (sin tests nuevos, el ajuste de `mapDonation` no rompió nada existente).
-- **Etapa 45 completa** (`[45.1]`+`[45.2]`).
-- Archivos tocados: `backend/src/donations/{donations.service.ts,donations.service.spec.ts}`, `frontend/src/types/donation.ts`, `frontend/src/features/donations/api.ts`, `frontend/src/pages/DonationsPage/{DonationsList.tsx,DonationsList.test.tsx,EditDonationForm.tsx (nuevo),DonationsPage.module.scss,PendingDonationsReview.test.tsx}`.
+- **`features/ships/api.ts`:** nueva `uploadShipImage(id, imagen)` → `PATCH /ships/${id}/imagen` con `FormData`, mismo patrón que `attachDonationEvidence`.
+- **`types/ship.ts`/`types/player.ts`:** `MyShip`/`PlayerRow` ganaron `imagenUrl: string | null`.
+- **`DeclareShipsPage.tsx`** (confirmada como la pantalla de "mis barcos", sin otra más específica): cada tarjeta de barco propio muestra su imagen (o placeholder "Sin imagen") + control de subida (`<label>`+`<input type="file">` oculto), invalida `['ships-me']`/`['players']` al subir.
+- **`PlayersPage.tsx`:** nueva columna "Imagen" (miniatura 40x40 o placeholder con borde punteado).
+- **Tests:** 2 casos nuevos en `DeclareShipsPage.test.tsx`, 2 en `PlayersPage.test.tsx`. Se agregó `imagenUrl: null` a los objetos `MyShip`/`PlayerRow` literales de 5 archivos de test adicionales que ya construían esos tipos.
+- **Verificado:** sin navegador headless disponible — suite de componente + `tsc -b --force`/`eslint` limpios + backend/frontend ya corrían en vivo desde el turno anterior, confirmados sirviendo sin errores.
+- `docker build --no-cache -f Dockerfile .` (frontend, sin cambios de backend) exitoso. Suite frontend 187/187 (183 + 4 nuevos). Suite backend sin cambios.
+- **Etapa 46 completa** (`[46.1]`+`[46.2]`).
+- Archivos tocados: `frontend/src/types/{ship.ts,player.ts}`, `frontend/src/features/ships/api.ts`, `frontend/src/pages/DeclareShipsPage/{DeclareShipsPage.tsx,DeclareShipsPage.module.scss,DeclareShipsPage.test.tsx}`, `frontend/src/pages/PlayersPage/{PlayersPage.tsx,PlayersPage.module.scss,PlayersPage.test.tsx}`, y `DonationRulesPage.test.tsx`/`AdminDonationForm.test.tsx`/`DonationsList.test.tsx`/`RequestDonationForm.test.tsx`/`RafflesPage.test.tsx` (solo agregar el campo nuevo al tipo).
 - **Sin commitear todavía** — ver nota de "Commit/push" al final.
+
+### Tarea cerrada anterior: `[46.1]` Backend — campo `imagenUrl` en `Ship` + endpoint self-service de subida
+
+- **`schema.prisma`:** `Ship.imagenUrl String?` opcional. Migración a mano `20260728235840_add_ship_imagen_url`, puramente aditiva, sin backfill.
+- **`ShipsService.updateMyImage(userId, shipId, imagenUrl)`:** valida que el barco exista y pertenezca al usuario (mismo criterio que `updateMine`/`removeMine`). `findPlayers()` (alimenta `GET /players`) y `findMine()` (alimenta `GET /ships/me`) ahora incluyen `imagenUrl`.
+- **`ShipsController`:** nuevo `PATCH /ships/:id/imagen` (multipart, campo `imagen`), reutilizando el mismo patrón `FileInterceptor`+`memoryStorage`+`CloudinaryService.uploadImage` de `donations.controller.ts`, sin límite de tamaño/tipo adicional (tampoco existe en el endpoint de evidencias). Carpeta separada `clanes/barcos` en Cloudinary.
+- **`ShipsModule`:** importa `CloudinaryModule`.
+- **Tests:** 3 casos nuevos en `ships.service.spec.ts` para `updateMyImage`.
+- **Verificado en vivo contra Postgres y Cloudinary reales:** subida de una imagen PNG real vía `curl -F` con el JWT del dueño → `200`, `imagenUrl` con URL real de Cloudinary; confirmado en `GET /api/players`. Un usuario distinto del dueño → `404`. Datos de prueba revertidos.
+- `docker build --no-cache -f Dockerfile .` exitoso (con cambios reales de backend). Suite backend 334/334 (331 + 3 nuevos). `tsc`/`eslint`/`npm run build` limpios. Suite frontend sin cambios.
+- **Etapa 46 sigue abierta** — falta `[46.2]` (frontend, ver arriba).
+- Archivos tocados: `backend/prisma/schema.prisma`, `backend/prisma/migrations/20260728235840_add_ship_imagen_url/migration.sql` (nuevo), `backend/src/ships/{ships.service.ts,ships.controller.ts,ships.module.ts,ships.service.spec.ts}`.
+- **Sin commitear todavía** — ver nota de "Commit/push" al final.
+
+### Tarea cerrada anterior: `[45.2]` Frontend — acción "Editar" en el listado de donaciones (cierra Etapa 45)
+
+- **Extensión de backend necesaria, descubierta al implementar:** `DonationRow` no exponía `shipId` — se agregó a `mapDonation()` en `donations.service.ts` (usado por `findAll`/`findPending`) y a `types/donation.ts`.
+- **`features/donations/api.ts`:** `updateDonation(id, data)` → `PATCH /donations/:id`.
+- **`EditDonationForm.tsx`** (nuevo): modal Radix `Dialog` con barco/monto/moneda/motivo, misma validación zod y `MontoInput`+`Controller` que `AdminDonationForm.tsx`, sin el campo `tipo`.
+- **`DonationsList.tsx`:** columna "Acciones" gana `<EditDonationForm donation={donation} />`.
+- `docker build --no-cache -f Dockerfile .` exitoso (frontend+backend). Suite frontend 183/183 (180 + 3 nuevos). Suite backend 331/331.
+- Archivos tocados: `backend/src/donations/{donations.service.ts,donations.service.spec.ts}`, `frontend/src/types/donation.ts`, `frontend/src/features/donations/api.ts`, `frontend/src/pages/DonationsPage/{DonationsList.tsx,DonationsList.test.tsx,EditDonationForm.tsx (nuevo),DonationsPage.module.scss,PendingDonationsReview.test.tsx}`.
 
 ### Tarea cerrada anterior: `[45.1]` Backend — endpoint para editar una donación pendiente
 
@@ -158,7 +176,7 @@ Después de `[46.1]`, sigue `[46.2]` (Frontend: `uploadShipImage(shipId, file)` 
 - Archivos tocados: `frontend/src/components/Sidebar/{Sidebar.tsx,Sidebar.module.scss,Sidebar.test.tsx}`.
 - **Sin commitear todavía** — ver nota de "Commit/push" al final.
 
-### Resumen completo de lo agregado e implementado en esta sesión (Etapas 32-35, 43, 36 completa, 37 completa, 38 completa, 39 completa, 40 completa, 41 completa, 42 completa, 44 completa y 45 completa)
+### Resumen completo de lo agregado e implementado en esta sesión (Etapas 32-35, 43, 36 completa, 37 completa, 38 completa, 39 completa, 40 completa, 41 completa, 42 completa, 44 completa, 45 completa y 46 completa)
 
 - **Etapa 32** — "Donaciones, multas y retornos por cuenta declarada, no por jugador" (el bug original reportado: el selector de barcos en donaciones solo mostraba un barco por jugador). `[32.1]` `Donation`/`Retorno` migrados de `userId` a `shipId`. `[32.2]` reglas/multas/retornos evalúan y generan por barco, no por jugador; `GET /donations/me` expone el nombre del barco. `[32.3]` `RequestDonationForm.tsx` deja elegir el barco cuando el jugador tiene 2+ cuentas. Fix urgente fuera de orden: `AdminDonationForm.tsx` quedó roto tras `[32.1]`, corregido de inmediato.
 - **Etapa 33** — "Asociar retroactivamente una regla de donación obligatoria a un barco nuevo". `[33.1]` endpoint `POST /donation-rules/:id/aplicar`. `[33.2]` acción "Asociar a un barco" en `DonationRulesPage.tsx`.
@@ -183,6 +201,7 @@ Después de `[46.1]`, sigue `[46.2]` (Frontend: `uploadShipImage(shipId, file)` 
 - **Etapa 42 — "Racha de ingreso diario (streak)" (COMPLETA):** `[42.1]` `rachaActual`/`rachaMaxima`/`ultimaFechaRacha` en `User`, calculados en `GET /auth/me` con corte de día en UTC-3. `[42.2]` indicador "🔥 N días seguidos" en `Sidebar.tsx`.
 - **Etapa 44 — "Espacio entre 'Crear regla' y la tabla en Reglas de donación" (COMPLETA):** `[44.1]` `margin-top: 2.5rem` en `DonationRulesPage.module.scss`, confirmado en el CSS compilado.
 - **Etapa 45 — "Permitir modificar una donación ya creada" (COMPLETA):** `[45.1]` `PATCH /donations/:id` (admin-only, solo `PENDIENTE`). `[45.2]` botón "Editar" en `DonationsList.tsx` vía `EditDonationForm.tsx` (requirió exponer `shipId` en `DonationRow`).
+- **Etapa 46 — "Imagen de perfil por barco, visible en Jugadores" (COMPLETA):** `[46.1]` `Ship.imagenUrl` + `PATCH /ships/:id/imagen` (self-service, reutiliza `CloudinaryService`), verificado con subida real. `[46.2]` control de subida en `DeclareShipsPage.tsx` + miniatura/placeholder en `PlayersPage.tsx`.
 
 ### Pendientes/dudas heredadas (siguen relevantes, no bloquean nada puntual)
 
@@ -219,7 +238,7 @@ Después de `[46.1]`, sigue `[46.2]` (Frontend: `uploadShipImage(shipId, file)` 
 - **Al escribir tests de "mismo día calendario" en una zona horaria con offset, no asumir que dos timestamps UTC 'parecen' el mismo día** — hay que calcular explícitamente a qué día local corresponde cada uno restando el offset, porque un timestamp UTC de madrugada puede corresponder al día anterior en la zona local (y viceversa). Un primer intento de test en `[42.1]` tenía justamente este error (dos horas UTC del "mismo día visual" que en realidad caían en días locales distintos); se corrigió recalculando a mano el día local de cada timestamp antes de armar el caso de prueba.
 - **Cuando se agrega un segundo campo `required` seguido al mismo tipo compartido (`User`) en la misma sesión (`onboardingVisto` en `[40.2]`, luego `rachaActual`/`rachaMaxima`/`ultimaFechaRacha` en `[42.2]`), el mismo lote de ~11-12 archivos de test vuelve a romperse cada vez** — el `perl` de inserción-tras-campo-vecino sigue siendo el atajo más rápido (insertar tras `onboardingVisto: (true|false),` en vez de `estado: '...',` la segunda vez), pero conviene tenerlo presente como patrón recurrente: cualquier campo nuevo agregado a `User` en esta sesión va a requerir el mismo barrido.
 - **Si la usuaria pide desplegar a producción (Railway):** las migraciones de la Etapa 23, `[31.1]` y `20260726171813_donation_retorno_by_ship` (`[32.1]`) tienen backfill pensado para datos reales pero **ninguna fue probada contra producción**, solo local. Recomendar backup antes de aplicar cualquiera en Railway.
-- **Credenciales de Cloudinary inválidas en `backend/.env`** (`CLOUDINARY_API_KEY`) — detectado en `[17.2]`, sigue sin resolver. Relevante para `[46.1]`/`[46.2]` (imagen de perfil por barco), que también reutilizará Cloudinary.
+- **Credenciales de Cloudinary en `backend/.env`:** la deuda técnica documentada desde `[17.2]` es que solo aceptan imágenes reales (no cualquier archivo) — no que estén rotas. Reconfirmado en `[46.1]`: subir un PNG real vía `curl -F` funcionó de punta a punta contra Cloudinary real, devolviendo una URL `secure_url` válida.
 - **Bug de build local de backend:** si `npm run build` "termina bien" pero `backend/dist/` queda desactualizado, borrar `backend/tsconfig.build.tsbuildinfo` y `backend/tsconfig.tsbuildinfo` antes de reconstruir.
 - **El typecheck de Docker (`tsc -b` en `frontend/Dockerfile`) es más estricto que `tsc --noEmit` suelto.**
 - **Matar procesos locales por PID de forma confiable en este entorno:** usar `netstat -ano | grep :<puerto> | grep LISTENING` para obtener el PID real antes de `Stop-Process`, no confiar en `$!`.
@@ -237,4 +256,4 @@ Después de `[46.1]`, sigue `[46.2]` (Frontend: `uploadShipImage(shipId, file)` 
 - **NestJS matchea rutas por cantidad de segmentos del path, no por prefijo textual** — `PATCH /donations/:id` (1 segmento tras el recurso) y `PATCH /donations/:id/approve` (2 segmentos) nunca compiten entre sí sin importar el orden de declaración en el controller, a diferencia de la regla ya documentada sobre rutas literales-antes-que-dinámicas (que sí importa cuando dos rutas tienen la MISMA cantidad de segmentos, ej. `/publicados` vs `/:id`). Confirmado en `[45.1]` al agregar `PATCH /donations/:id` junto a los `:id/approve`/`:id/reject`/`:id/evidencia` ya existentes.
 - **Un error de tipo latente en un archivo de test puede quedar "escondido" por el build incremental de TypeScript** (`tsconfig.build.tsbuildinfo`) y no aparecer hasta que se borra ese archivo y se corre `tsc --noEmit` desde cero — no asumir que "`tsc` pasó la última vez" significa que sigue limpio; el ritual ya establecido de borrar los `.tsbuildinfo` antes de cada build sigue siendo la única forma confiable de detectar esto. Encontrado en `[45.1]` (error real en `auth.service.spec.ts`, escrito en `[42.1]`, invisible hasta ahora).
 - **Antes de implementar el frontend de una sub-tarea cuyo backend ya está listo, revisar que la respuesta del endpoint realmente tenga todos los campos que la UI necesita** — no asumir que "el backend ya existe" significa "el contrato es suficiente". `[45.1]` dejó `PATCH /donations/:id` funcionando con `shipId` como campo editable, pero el endpoint de lectura (`GET /donations`, usado por `DonationsList.tsx`) nunca devolvía `shipId` — se descubrió recién al construir el formulario de edición en `[45.2]`, y se resolvió agregándolo a `mapDonation()`. Revisar el contrato de lectura, no solo el de escritura, antes de dar por completo un endpoint "de apoyo" de una sub-tarea anterior.
-- **Commit/push:** al momento de escribir esto, **`[45.2]`, `[45.1]`, `[44.1]`, `[42.2]`, `[42.1]`, `[41.2]`, `[41.1]`, `[40.2]`, `[40.1]`, `[39.2]`, `[39.1]` y `[38.1]` (código + `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo) siguen sin commitear**, junto con `[37.1]`, `[36.6]`-`[36.9]` y el rename del botón de donación — todo pendiente de turnos anteriores de esta misma sesión, nunca commiteado. `[36.1]`-`[36.5]`, `[43.1]`, la regeneración de `package-lock.json` (fix de Railway) y las Etapas 36-49 agregadas al plan sí estaban commiteados y pusheados antes de este turno (verificar con `git log`/`git status` antes de asumir — este repo se commitea también por fuera de la conversación con Claude entre turnos).
+- **Commit/push:** al momento de escribir esto, **`[46.2]`, `[46.1]`, `[45.2]`, `[45.1]`, `[44.1]`, `[42.2]`, `[42.1]`, `[41.2]`, `[41.1]`, `[40.2]`, `[40.1]`, `[39.2]`, `[39.1]` y `[38.1]` (código + `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo) siguen sin commitear**, junto con `[37.1]`, `[36.6]`-`[36.9]` y el rename del botón de donación — todo pendiente de turnos anteriores de esta misma sesión, nunca commiteado. `[36.1]`-`[36.5]`, `[43.1]`, la regeneración de `package-lock.json` (fix de Railway) y las Etapas 36-49 agregadas al plan sí estaban commiteados y pusheados antes de este turno (verificar con `git log`/`git status` antes de asumir — este repo se commitea también por fuera de la conversación con Claude entre turnos).

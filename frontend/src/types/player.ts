@@ -10,6 +10,7 @@ export interface PlayerRow {
   fullMastiles: boolean;
   fullCubiertasOro: boolean;
   fullCubiertasPerlas: boolean;
+  imagenUrl: string | null;
   estadoUsuario: 'APROBADO' | 'DESACTIVADO';
   rolUsuario: Role;
 }

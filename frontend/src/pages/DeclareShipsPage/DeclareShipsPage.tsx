@@ -8,6 +8,7 @@ import {
   deleteMyShip,
   fetchMyShips,
   updateMyShip,
+  uploadShipImage,
 } from '../../features/ships/api';
 import type { MyShip } from '../../types/ship';
 import { ApiError } from '../../lib/api';
@@ -140,6 +141,15 @@ export function DeclareShipsPage() {
     },
   });
 
+  const uploadImageMutation = useMutation({
+    mutationFn: ({ shipId, imagen }: { shipId: string; imagen: File }) =>
+      uploadShipImage(shipId, imagen),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['ships-me'] });
+      void queryClient.invalidateQueries({ queryKey: ['players'] });
+    },
+  });
+
   const misBarcos = myShipsQuery.data ?? [];
 
   return (
@@ -165,6 +175,39 @@ export function DeclareShipsPage() {
                     />
                   ) : (
                     <>
+                      {ship.imagenUrl ? (
+                        <img
+                          src={ship.imagenUrl}
+                          alt={`Imagen de ${ship.nombreBarco}`}
+                          className={styles.shipImage}
+                        />
+                      ) : (
+                        <div className={styles.shipImagePlaceholder}>
+                          Sin imagen
+                        </div>
+                      )}
+                      <label className={styles.uploadImageLabel}>
+                        {uploadImageMutation.isPending &&
+                        uploadImageMutation.variables?.shipId === ship.id
+                          ? 'Subiendo…'
+                          : 'Cambiar imagen'}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          aria-label={`Subir imagen para ${ship.nombreBarco}`}
+                          disabled={uploadImageMutation.isPending}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (file) {
+                              uploadImageMutation.mutate({
+                                shipId: ship.id,
+                                imagen: file,
+                              });
+                            }
+                            event.target.value = '';
+                          }}
+                        />
+                      </label>
                       <p className={styles.shipName}>{ship.nombreBarco}</p>
                       <p className={styles.shipMeta}>
                         ID de cuenta: {ship.idCuenta}

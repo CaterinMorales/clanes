@@ -41,6 +41,39 @@
   background: var(--color-surface);
 }
 
+.shipImage {
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 6px;
+  margin-bottom: 0.5rem;
+}
+
+.shipImagePlaceholder {
+  width: 100%;
+  height: 120px;
+  border-radius: 6px;
+  margin-bottom: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+
+.uploadImageLabel {
+  display: inline-block;
+  font-size: 0.8rem;
+  color: var(--color-accent);
+  cursor: pointer;
+  margin-bottom: 0.5rem;
+
+  input {
+    display: none;
+  }
+}
+
 .shipName {
   font-weight: 600;
   margin: 0 0 0.4rem;

@@ -87,6 +87,7 @@ export class ShipsService {
       fullMastiles: ship.fullMastiles,
       fullCubiertasOro: ship.fullCubiertasOro,
       fullCubiertasPerlas: ship.fullCubiertasPerlas,
+      imagenUrl: ship.imagenUrl,
       estadoUsuario: ship.user.estado,
       rolUsuario: ship.user.rol,
     }));
@@ -107,6 +108,7 @@ export class ShipsService {
       fullMastiles: ship.fullMastiles,
       fullCubiertasOro: ship.fullCubiertasOro,
       fullCubiertasPerlas: ship.fullCubiertasPerlas,
+      imagenUrl: ship.imagenUrl,
     }));
   }
 
@@ -165,6 +167,18 @@ export class ShipsService {
     return this.updateShip(shipId, {
       idCuenta: data.idCuenta,
       nombre: data.nombre,
+    });
+  }
+
+  async updateMyImage(userId: string, shipId: string, imagenUrl: string) {
+    const ship = await this.prisma.ship.findUnique({ where: { id: shipId } });
+    if (!ship || ship.userId !== userId) {
+      throw new NotFoundException('Barco no encontrado.');
+    }
+
+    return this.prisma.ship.update({
+      where: { id: shipId },
+      data: { imagenUrl },
     });
   }
 

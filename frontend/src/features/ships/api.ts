@@ -34,3 +34,13 @@ export function deleteMyShip(id: string) {
     method: 'DELETE',
   });
 }
+
+export function uploadShipImage(id: string, imagen: File) {
+  const formData = new FormData();
+  formData.append('imagen', imagen);
+
+  return apiFetch<MyShip>(`/ships/${id}/imagen`, {
+    method: 'PATCH',
+    body: formData,
+  });
+}
