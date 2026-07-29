@@ -81,6 +81,17 @@ describe('DashboardPage', () => {
     vi.clearAllMocks();
   });
 
+  it('muestra el título "Panel" en vez de "Dashboard"', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(jugador);
+    mockedFetchDashboardResumen.mockResolvedValue(resumen);
+
+    renderPage();
+
+    expect(
+      await screen.findByRole('heading', { name: 'Panel' }),
+    ).toBeInTheDocument();
+  });
+
   it('muestra los totales por moneda', async () => {
     mockedFetchCurrentUser.mockResolvedValue(jugador);
     mockedFetchDashboardResumen.mockResolvedValue(resumen);
@@ -110,16 +121,25 @@ describe('DashboardPage', () => {
     renderPage();
 
     await screen.findByText('Actividad reciente');
-    expect(screen.queryByText('Ranking de aportantes')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Ranking de aportantes/),
+    ).not.toBeInTheDocument();
   });
 
-  it('un admin ve el ranking de aportantes', async () => {
+  it('un admin ve dos rankings de aportantes separados por moneda', async () => {
     mockedFetchCurrentUser.mockResolvedValue(admin);
     mockedFetchDashboardResumen.mockResolvedValue(resumen);
 
     renderPage();
 
-    expect(await screen.findByText('Ranking de aportantes')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Ranking de aportantes (ORO)'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Ranking de aportantes (PERLAS)'),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('chilenitaa')[0]).toBeInTheDocument();
+    expect(screen.getByText('Sin aportantes en este rango.')).toBeInTheDocument();
   });
 
   it('cambiar el rango de fechas dispara un nuevo fetch con los parámetros correctos', async () => {

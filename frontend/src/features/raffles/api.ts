@@ -13,6 +13,7 @@ export interface CreateSorteoPremioInput {
   descripcion?: string;
   imagenUrl?: string;
   orden: number;
+  cantidadAlAgua: number;
 }
 
 export interface CreateSorteoReglaTicketInput {

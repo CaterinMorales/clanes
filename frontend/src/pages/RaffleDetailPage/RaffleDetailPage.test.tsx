@@ -36,6 +36,7 @@ const sorteoTickets: Sorteo = {
       descripcion: 'Un cofre especial',
       imagenUrl: null,
       orden: 0,
+      cantidadAlAgua: 0,
     },
     {
       id: 'premio-2',
@@ -43,6 +44,7 @@ const sorteoTickets: Sorteo = {
       descripcion: null,
       imagenUrl: null,
       orden: 1,
+      cantidadAlAgua: 0,
     },
   ],
   participantes: [],

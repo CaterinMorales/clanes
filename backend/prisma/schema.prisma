@@ -331,16 +331,17 @@ model SorteoParticipante {
 }
 
 model SorteoPremio {
-  id          String          @id @default(cuid())
-  sorteoId    String
-  sorteo      Sorteo          @relation(fields: [sorteoId], references: [id])
-  nombre      String
-  descripcion String?
-  imagenUrl   String?
-  orden       Int
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
-  ganadores   SorteoGanador[]
+  id             String          @id @default(cuid())
+  sorteoId       String
+  sorteo         Sorteo          @relation(fields: [sorteoId], references: [id])
+  nombre         String
+  descripcion    String?
+  imagenUrl      String?
+  orden          Int
+  cantidadAlAgua Int             @default(0)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  ganadores      SorteoGanador[]
 }
 
 model SorteoReglaTicket {
