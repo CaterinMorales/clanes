@@ -1215,13 +1215,13 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **Reutiliza `DataTable`** para el ranking/actividad reciente, consistente con el resto del sistema.
 
 #### [47.1] Backend: endpoint de resumen/estadísticas del clan
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** nuevo módulo `dashboard` (o extender uno existente si hay un candidato más natural — revisar `clan-settings` antes de crear uno nuevo). Endpoint `GET /dashboard/resumen?desde=&hasta=` que devuelve: total donado por moneda en el rango, ranking de barcos por monto donado (top N configurable), últimos N movimientos aprobados. Todo vía `groupBy`/`aggregate`/`findMany` con `orderBy`+`take`, sin traer registros de más.
 - **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, pedir el resumen vía `curl` con datos reales de prueba y confirmar que los totales/ranking coinciden con lo esperado calculado a mano.
 - **Prueba unitaria:** `dashboard.service.spec.ts` — totales correctos por moneda, ranking ordenado correctamente, respeta el rango de fechas.
 
 #### [47.2] Frontend: pantalla/sección de Dashboard
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** nueva pantalla (o sección de "Inicio") que consume `GET /dashboard/resumen`, con selector de rango de fechas, tarjetas de totales, tabla de ranking (`DataTable`) y lista de actividad reciente. Contenido ajustado por rol (jugador ve agregados generales, admin ve el detalle completo).
 - **Verificación:** revisar visualmente con datos reales de prueba que los números coinciden con el backend.
 - **Prueba unitaria:** test de componente — renderiza totales/ranking/actividad a partir de datos mockeados; selector de fechas dispara un nuevo fetch con los parámetros correctos.
