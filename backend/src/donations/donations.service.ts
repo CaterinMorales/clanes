@@ -11,6 +11,7 @@ import {
   Moneda,
 } from '../generated/prisma/enums';
 import { NotificationsService } from '../notifications/notifications.service';
+import { DiscordNotifierService } from '../discord/discord-notifier.service';
 
 export interface CreateDonationInput {
   shipId: string;
@@ -48,6 +49,7 @@ export class DonationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
+    private readonly discordNotifierService: DiscordNotifierService,
   ) {}
 
   async createDirect(input: CreateDonationInput) {
@@ -89,7 +91,7 @@ export class DonationsService {
     }
     const shipId = await this.resolveShipId(userId, input.shipId);
 
-    return this.prisma.donation.create({
+    const donation = await this.prisma.donation.create({
       data: {
         shipId,
         monto: input.monto,
@@ -99,7 +101,12 @@ export class DonationsService {
         estado: 'PENDIENTE',
         evidenciaUrl,
       },
+      include: { ship: { select: { nombre: true } } },
     });
+    await this.discordNotifierService.enviarAccionAdmin(
+      `Donación pendiente de revisión: ${donation.ship.nombre} — ${donation.motivo}.`,
+    );
+    return donation;
   }
 
   async findAll(filters: FindDonationsFilters) {
@@ -138,7 +145,7 @@ export class DonationsService {
   async attachEvidence(id: string, userId: string, evidenciaUrl: string) {
     const donation = await this.prisma.donation.findUnique({
       where: { id },
-      include: { ship: { select: { userId: true } } },
+      include: { ship: { select: { userId: true, nombre: true } } },
     });
     if (!donation) {
       throw new NotFoundException('Donación no encontrada.');
@@ -159,10 +166,14 @@ export class DonationsService {
       );
     }
 
-    return this.prisma.donation.update({
+    const updated = await this.prisma.donation.update({
       where: { id },
       data: { evidenciaUrl },
     });
+    await this.discordNotifierService.enviarAccionAdmin(
+      `Donación pendiente de revisión: ${donation.ship.nombre} — ${donation.motivo}.`,
+    );
+    return updated;
   }
 
   /**

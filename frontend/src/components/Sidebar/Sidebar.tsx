@@ -60,6 +60,7 @@ const JUGADOR_ITEMS: NavItem[] = [
   { to: '/mis-donaciones', label: 'Mi historial de donaciones' },
   { to: '/eventos', label: 'Eventos y diseños' },
   { to: '/enemigos', label: 'Enemigos' },
+  { to: '/sorteos', label: 'Sorteos' },
 ];
 
 export function Sidebar() {

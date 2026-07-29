@@ -2,11 +2,16 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { DiscordNotifierService } from '../discord/discord-notifier.service';
 
 describe('AuthService', () => {
   let service: AuthService;
   let prisma: {
     user: { findUnique: jest.Mock; create: jest.Mock; update: jest.Mock };
+  };
+  let discordNotifierService: {
+    enviarGeneral: jest.Mock;
+    enviarAccionAdmin: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -17,6 +22,10 @@ describe('AuthService', () => {
         update: jest.fn(),
       },
     };
+    discordNotifierService = {
+      enviarGeneral: jest.fn(),
+      enviarAccionAdmin: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -26,6 +35,7 @@ describe('AuthService', () => {
           provide: JwtService,
           useValue: { sign: jest.fn(() => 'signed-jwt') },
         },
+        { provide: DiscordNotifierService, useValue: discordNotifierService },
       ],
     }).compile();
 
@@ -59,6 +69,22 @@ describe('AuthService', () => {
       expect(result.estado).toBe('PENDIENTE');
     });
 
+    it('avisa por el canal de acciones de Discord al crear un usuario nuevo', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      prisma.user.create.mockResolvedValue({
+        id: 'user-1',
+        ...googleProfile,
+        rol: 'JUGADOR',
+        estado: 'PENDIENTE',
+      });
+
+      await service.validateGoogleUser(googleProfile);
+
+      expect(discordNotifierService.enviarAccionAdmin).toHaveBeenCalledWith(
+        expect.stringContaining(googleProfile.email),
+      );
+    });
+
     it('retorna el usuario existente sin duplicarlo si ya está registrado', async () => {
       const existingUser = {
         id: 'user-1',
@@ -72,6 +98,7 @@ describe('AuthService', () => {
 
       expect(result).toBe(existingUser);
       expect(prisma.user.create).not.toHaveBeenCalled();
+      expect(discordNotifierService.enviarAccionAdmin).not.toHaveBeenCalled();
     });
   });
 

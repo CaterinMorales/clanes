@@ -8,6 +8,8 @@ export interface UpdateClanSettingsInput {
   discordUrl?: string | null;
   whatsappUrl?: string | null;
   youtubeUrl?: string | null;
+  discordWebhookUrl?: string | null;
+  discordWebhookAccionesUrl?: string | null;
 }
 
 @Injectable()
@@ -26,6 +28,8 @@ export class ClanSettingsService {
         discordUrl: null,
         whatsappUrl: null,
         youtubeUrl: null,
+        discordWebhookUrl: null,
+        discordWebhookAccionesUrl: null,
         updatedAt: null,
       }
     );
@@ -37,6 +41,8 @@ export class ClanSettingsService {
       discordUrl: normalize(input.discordUrl),
       whatsappUrl: normalize(input.whatsappUrl),
       youtubeUrl: normalize(input.youtubeUrl),
+      discordWebhookUrl: normalize(input.discordWebhookUrl),
+      discordWebhookAccionesUrl: normalize(input.discordWebhookAccionesUrl),
     };
 
     return this.prisma.clanSettings.upsert({

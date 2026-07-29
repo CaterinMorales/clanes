@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import type { Request } from 'express';
 import { RafflesService } from './raffles.service';
 import type { CreateSorteoInput, UpdateSorteoInput } from './raffles.service';
@@ -54,6 +63,14 @@ export class RafflesController {
   @Post(':id/publicar')
   publicar(@Param('id') id: string, @Req() req: RequestWithUser) {
     return this.rafflesService.publicar(id, req.user.id);
+  }
+
+  @Patch(':id/visibilidad')
+  actualizarVisibilidad(
+    @Param('id') id: string,
+    @Body() body: { visible: boolean },
+  ) {
+    return this.rafflesService.actualizarVisibilidad(id, body.visible);
   }
 
   @Post(':id/premios/:premioId/sortear')

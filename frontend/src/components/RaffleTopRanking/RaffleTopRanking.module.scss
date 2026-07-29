@@ -1,0 +1,37 @@
+.wrapper {
+  margin-top: 0.75rem;
+  padding: 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.title {
+  font-size: 0.95rem;
+  margin: 0 0 0.5rem;
+}
+
+.list {
+  list-style: decimal;
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.item {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.barco {
+  font-weight: 600;
+}
+
+.valor {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}

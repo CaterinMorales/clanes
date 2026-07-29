@@ -250,12 +250,14 @@ model Announcement {
 }
 
 model ClanSettings {
-  id           String   @id @default("singleton")
-  teamspeakUrl String?
-  discordUrl   String?
-  whatsappUrl  String?
-  youtubeUrl   String?
-  updatedAt    DateTime @updatedAt
+  id                        String   @id @default("singleton")
+  teamspeakUrl              String?
+  discordUrl                String?
+  whatsappUrl               String?
+  youtubeUrl                String?
+  discordWebhookUrl         String?
+  discordWebhookAccionesUrl String?
+  updatedAt                 DateTime @updatedAt
 }
 
 enum NotificationType {
@@ -307,6 +309,7 @@ model Sorteo {
   estado                SorteoEstado            @default(BORRADOR)
   fechaInicio           DateTime
   incluirTodosLosBarcos Boolean                 @default(false)
+  visibleParaJugadores  Boolean                 @default(true)
   createdAt             DateTime                @default(now())
   updatedAt             DateTime                @updatedAt
   participantes         SorteoParticipante[]

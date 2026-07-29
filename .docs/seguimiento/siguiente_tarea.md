@@ -1,31 +1,139 @@
-## Estado: hay tareas pendientes en `plan_de_trabajo.md` — próxima: `[48.1]`
+## Estado: no quedan tareas pendientes en `plan_de_trabajo.md`
 
-**Etapas 36 (Sorteos del clan, 9/9), 37 (badge de solicitudes pendientes), 38 (submenú "Donaciones"), 39 (montos con separador de miles, 2/2), 40 (onboarding, 2/2), 41 (progreso hacia el próximo ticket, 2/2), 42 (racha de ingreso diario, 2/2), 44 (espacio "Crear regla"/tabla), 45 (editar donación pendiente, 2/2), 46 (imagen de perfil por barco, 2/2) y 47 (dashboard, 2/2) ya están completas.** Quedan 2 etapas, independientes entre sí: 48 (webhooks de Discord) y 49 (aviso de acceso pendiente). Por defecto se sigue el orden numérico del plan — `[48.1]` — salvo que la usuaria pida priorizar `[49.1]` (bastante más chica, un solo componente). Detalle más abajo en "Próxima tarea a ejecutar".
+**Las veinte etapas del plan actual (32-50) están completas.** La última en cerrarse fue la Etapa 50 (`[50.8]`, el listado de participantes de un sorteo ahora incluye a todos los barcos con cuenta activa), confirmada con `grep -c "\[ \] Pendiente" plan_de_trabajo.md` → `0`. Esta es la **segunda vez en esta sesión** que el plan queda sin tareas pendientes — la primera fue después de cerrarse la Etapa 49, y la usuaria agregó la Etapa 50 (8 sub-tareas) en el mismo turno. No hay ninguna sub-tarea lista para ejecutar de inmediato.
 
-De las trece etapas nuevas agregadas al plan en turnos anteriores de esta sesión, las Etapas 43, 36, 37, 38, 39, 40, 41, 42, 44, 45, 46 y 47 ya están completas. Quedan por implementar:
-- **Etapa 48 — "Notificaciones del clan vía Discord (webhook)"** (2 sub-tareas `[48.1]`/`[48.2]`): dos webhooks separados — uno general y uno específico para "requiere acción del administrador" (donaciones pendientes de revisión, solicitudes de ingreso).
-- **Etapa 49 — "Aviso al jugador recién logueado de que su acceso está pendiente de aprobación"** (`[49.1]`, chica): `RoleRedirect.tsx` hoy no distingue `estado: 'PENDIENTE'` y manda a `/inicio` sin explicar nada — se corrige con una ventana de aviso.
+**Qué hacer si se retoma esta sesión sin instrucciones nuevas:**
+1. Confirmar con `grep "\[ \] Pendiente" plan_de_trabajo.md` que sigue sin haber tareas pendientes (por si la usuaria agregó algo entre turnos — como ya pasó una vez).
+2. Si sigue vacío, **no inventar trabajo nuevo** — preguntarle a la usuaria qué quiere hacer. El punto más urgente pendiente de esta sesión sigue siendo el commit/push (ver nota al final): hay **27 sub-tareas completas desde `[38.1]` hasta `[50.8]` sin commitear**, acumuladas a lo largo de toda la sesión.
+3. Si la usuaria pide una etapa nueva, seguir el mismo ciclo de siempre (implementación + tests + `docker build --no-cache` + verificación en vivo + actualizar los tres documentos de seguimiento) documentado en las entradas de abajo.
 
-**Nota de alcance heredada de cuando se agregó la Etapa 48:** la usuaria planea a largo plazo ofrecer el sistema a varios clanes con datos separados (multi-clan); hoy es de un solo clan (sin modelo `Clan`/tenant). Por eso los dos webhooks de Discord se guardan como configuración editable en `ClanSettings`, no como variable de entorno fija — pero **no construir aislamiento multi-tenant real todavía** — ver `.docs/desiciones.md`, sección "Negocio".
+### Última tarea cerrada: `[50.8]` Backend — el listado de participantes debe incluir todos los barcos con cuenta activa (cierra Etapa 50 y todo el plan actual)
 
-`[36.1]`-`[36.9]` (Etapa 36 completa), `[37.1]`, `[38.1]`, `[39.1]`, `[39.2]`, `[40.1]`, `[40.2]`, `[41.1]`, `[41.2]`, `[42.1]`, `[42.2]`, `[43.1]`, `[44.1]`, `[45.1]`, `[45.2]`, `[46.1]`, `[46.2]`, `[47.1]` y `[47.2]` ya están `[x] Hecho` en el plan. Quedan 3 pendientes: `[48.1]`, `[48.2]`, `[49.1]` (confirmar con `grep "\[ \] Pendiente" plan_de_trabajo.md` antes de asumir que sigue así).
+- **`participantesTickets` (`raffles.service.ts`):** se quitó el filtro que excluía barcos con 0 tickets — ahora todos los barcos de `findBarcosAprobados()` aparecen, con `tickets: 0` y progreso completo pendiente para los sin actividad.
+- **`participantesRanking`:** reescrito para partir de `findBarcosAprobados()` en vez de solo los resultados del `groupBy` — un barco sin ninguna donación ahora aparece con `valor: 0` en vez de quedar fuera.
+- **`participantesAzar` no requirió cambios** — ya incluía todos los barcos activos.
+- **"Cuenta activa"** es el mismo criterio ya usado en `findBarcosAprobados()`: `user.estado === 'APROBADO'`.
+- **Tests:** 3 casos nuevos en `raffles.service.spec.ts`; 1 test existente actualizado (esperaba solo 1 barco, ahora el mock tenía un segundo barco que antes quedaba fuera del resultado).
+- **Verificado en vivo contra Postgres real:** sorteo `TICKETS` de prueba con una regla en un rango de fechas futuro sin ninguna donación → los 3 barcos con cuenta activa existentes en la base aparecieron, cada uno con `tickets: 0`. Datos de prueba borrados.
+- `docker build --no-cache -f Dockerfile .` exitoso (con cambios reales de backend). Suite backend 365/365 (362 + 3 nuevos). `tsc`/`npm run build` limpios; `eslint` limpio salvo los mismos 6 `no-unsafe-assignment` pre-existentes (no una regresión). Suite frontend sin cambios.
+- **Etapa 50 completa** (`[50.1]`-`[50.8]`) — **cierra las veinte etapas del plan actual, sin sub-tareas `[ ] Pendiente` restantes**.
+- Archivo tocado: `backend/src/raffles/{raffles.service.ts,raffles.service.spec.ts}`.
+- **Sin commitear todavía** — ver nota de "Commit/push" al final.
 
-**Orden de dependencias a respetar:** las etapas 48 y 49 son independientes entre sí — se pueden resolver en cualquier orden, en el turno que la usuaria prefiera. `[48.2]` sí depende de `[48.1]` (mismo módulo).
+### Tarea cerrada anterior: `[50.7]` Frontend — top 10 del sorteo vigente visible en Inicio
 
-### Próxima tarea a ejecutar: `[48.1]` Backend — servicio de envío a Discord + configuración de los dos webhooks
+- **`RaffleTopRanking.tsx`** (nuevo): reutiliza `getRelevantSorteo` para elegir el mismo sorteo "vigente" que ya destaca `RaffleCountdown`. Si es `TICKETS`/`RANKING`, dispara `fetchSorteoParticipantes(id)` y muestra los primeros 10 recortados en el frontend (el backend ya los devuelve ordenados). Si es `AZAR`, sin sorteo vigente, o sin participantes, no renderiza nada.
+- **`HomePage.tsx`:** `<RaffleTopRanking>` agregado junto al `<RaffleCountdown>` existente.
+- **Detalle de lint:** llamar `Date.now()` directamente en el cuerpo del componente disparó `react-hooks/purity` ("Cannot call impure function during render") — corregido con `useState(() => Date.now())`, mismo patrón que `RaffleCountdown.tsx` (sin el `setInterval`, ya que el top 10 no necesita refrescarse en tiempo real).
+- **Tests:** 5 casos nuevos en `RaffleTopRanking.test.tsx`.
+- **Verificado:** sin navegador headless disponible — suite de componente + `tsc -b --force`/`eslint`/`npm run build` limpios + frontend ya corría en vivo, confirmado sirviendo ambos módulos sin errores. Los endpoints reutilizados ya se habían verificado end-to-end contra Postgres real en `[50.1]`/`[50.2]`.
+- `docker build --no-cache -f Dockerfile .` (frontend, sin cambios de backend) exitoso. Suite frontend 212/212 (207 + 5 nuevos). Suite backend sin cambios.
+- **Etapa 50 sigue abierta** — falta `[50.8]` (última sub-tarea, ver arriba).
+- Archivos nuevos: `frontend/src/components/RaffleTopRanking/{RaffleTopRanking.tsx,RaffleTopRanking.module.scss,RaffleTopRanking.test.tsx}`. Archivos tocados: `frontend/src/pages/HomePage/{HomePage.tsx,HomePage.test.tsx}`.
+- **Sin commitear todavía** — ver nota de "Commit/push" al final.
 
-Puntos clave (detalle completo en el plan, sección "Etapa 48"):
+### Tarea cerrada anterior: `[50.6]` Frontend — pantalla de "Sorteos" visible para jugadores
 
-- **Migración:** agregar `discordWebhookUrl String?` y `discordWebhookAccionesUrl String?` a `ClanSettings` (distintos del `discordUrl` ya existente, que es el link de invitación, no un webhook de envío).
-- **Nuevo `DiscordNotifierService`** con `enviarGeneral(mensaje: string)` y `enviarAccionAdmin(mensaje: string)` — cada uno hace `POST` al webhook correspondiente (si está configurado) usando `fetch`, envuelto en try/catch que solo loguea el error sin relanzar (**best-effort, no bloqueante** — si Discord falla o el webhook no está configurado, la acción principal igual se completa).
-- **Puntos de invocación** (revisar `donations.service.ts` y `users.service.ts` antes de decidir el mejor lugar, sin duplicar la lógica de "cuándo notificar" en dos sitios): `enviarGeneral` desde donde ya se crea una `Notification` interna para donaciones/multas/sorteos; `enviarAccionAdmin` desde el punto donde una donación queda con evidencia lista para revisión (`attachEvidence` o equivalente) y desde el alta de un usuario nuevo en estado pendiente.
-- **No reemplaza las notificaciones internas (`Notification`)** — canal adicional en paralelo, mismo criterio que la Etapa 43.
-- **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, configurar ambos webhooks reales apuntando a dos canales de prueba distintos, disparar una donación pendiente de revisión y una solicitud de ingreso nueva, confirmar que cada una llega al canal correcto y no al otro. Confirmar que sin ningún webhook configurado el flujo normal sigue funcionando sin error.
-- **Tests:** `discord-notifier.service.spec.ts` — construye el mensaje esperado por tipo de evento; cada método llama solo a su webhook correspondiente; no lanza si el `POST` falla; no intenta enviar si el webhook correspondiente no está configurado.
+- **Se reutilizó `RafflesPage.tsx`/la ruta `/sorteos`** (mismo criterio que `PlayersPage.tsx`) — un jugador no-admin ahora ve `<PlayerRafflesList />` en vez del mensaje bloqueante anterior.
+- **`PlayerRafflesList.tsx`** (nuevo), **`Sidebar.tsx`** (nueva entrada "Sorteos" en `JUGADOR_ITEMS`).
+- **Bug real encontrado y corregido:** flash momentáneo de `PlayerRafflesList` para cualquier usuario (incluidos admins) antes de resolverse el rol real — corregido con `if (currentUserQuery.isPending) return null;`.
+- Suite frontend 207/207 (203 + 4 nuevos). `docker build --no-cache` exitoso.
+- **Etapa 50 sigue abierta.**
+- Archivos nuevos: `frontend/src/pages/RafflesPage/{PlayerRafflesList.tsx,PlayerRafflesList.test.tsx}`. Archivos tocados: `frontend/src/pages/RafflesPage/{RafflesPage.tsx,RafflesPage.test.tsx}`, `frontend/src/components/Sidebar/Sidebar.tsx`.
 
-Después de `[48.1]` sigue `[48.2]` (frontend: campos para configurar los dos webhooks en "Configuración del clan"), que cierra la Etapa 48. Ver el plan para el detalle completo de esa sub-tarea.
+### Tarea cerrada anterior: `[50.5]` Frontend — barra de progreso hacia el próximo ticket
 
-### Última tarea cerrada: `[47.2]` Frontend — pantalla/sección de Dashboard (cierra Etapa 47)
+- **`types/raffle.ts`:** nueva `ProgresoProximoTicket { moneda, actual, total }`; `ParticipanteTickets` ganó `progresoProximoTicket: ProgresoProximoTicket[]`.
+- **`RaffleDetailPage.tsx`:** el texto "Te faltan X para tu próximo ticket" se reemplazó por una barra de progreso (`width: actual/total*100%` + texto "{actual} / {total} {moneda}" superpuesto). Una barra por cada regla aplicable.
+- **Tests:** 3 casos reescritos en `RaffleDetailPage.test.tsx`.
+- `docker build --no-cache -f Dockerfile .` (frontend, sin cambios de backend) exitoso. Suite frontend 203/203 (sin cambio neto). Suite backend sin cambios.
+- **Etapa 50 sigue abierta.**
+- Archivos tocados: `frontend/src/types/raffle.ts`, `frontend/src/pages/RaffleDetailPage/{RaffleDetailPage.tsx,RaffleDetailPage.module.scss,RaffleDetailPage.test.tsx}`.
+
+### Tarea cerrada anterior: `[50.4]` Frontend — tabla ordenada de participantes en el detalle del sorteo
+
+- **`RaffleDetailPage.tsx`:** el `<ol>` de participantes se reemplazó por `DataTable`, con tres juegos de columnas según `tipo` (`AZAR`/`TICKETS`/`RANKING`) — `AZAR` también usa `DataTable` (solo barco/ID de cuenta) para consistencia visual, en vez de mantener el listado simple. El orden descendente ya viene del backend, no se reordena nada en el frontend.
+- **El texto "Te faltan X para tu próximo ticket" se mantuvo sin cambios de contenido** (solo se movió dentro de una celda) — la barra de progreso visual es `[50.5]`.
+- **`.participantesList`** eliminada de `RaffleDetailPage.module.scss`, sin uso tras el cambio.
+- **Tests:** reescritos los que dependían del texto concatenado del `<li>` para verificar celdas de tabla por separado; 1 caso nuevo para `AZAR` con datos.
+- **Verificado:** sin navegador headless disponible — suite de componente (10 casos) + `tsc -b --force`/`eslint`/`npm run build` limpios + frontend ya corría en vivo, confirmado sirviendo el módulo actualizado sin errores.
+- `docker build --no-cache -f Dockerfile .` (frontend, sin cambios de backend) exitoso. Suite frontend 203/203 (202 + 1 neto nuevo). Suite backend sin cambios.
+- **Etapa 50 sigue abierta** — faltan `[50.5]` a `[50.8]` (ver arriba).
+- Archivos tocados: `frontend/src/pages/RaffleDetailPage/{RaffleDetailPage.tsx,RaffleDetailPage.module.scss,RaffleDetailPage.test.tsx}`.
+- **Sin commitear todavía** — ver nota de "Commit/push" al final.
+
+### Tarea cerrada anterior: `[50.3]` Frontend — admin puede alternar la visibilidad de un sorteo publicado
+
+- **`types/raffle.ts`:** `Sorteo` ganó `visibleParaJugadores: boolean`.
+- **`features/raffles/api.ts`:** nueva `actualizarVisibilidadSorteo(id, visible)` → `PATCH /sorteos/${id}/visibilidad`.
+- **`RafflesPage.tsx`:** nueva columna "Visible para jugadores" (checkbox), oculta para `BORRADOR`, visible para `PUBLICADO`/`EN_CURSO`/`FINALIZADO`.
+- **Campo `required` nuevo en `Sorteo` rompió la compilación de 4 archivos de test adicionales** (`RaffleCountdown.utils.test.ts`, `RaffleDetailPage.test.tsx`, `RaffleDrawPage.test.tsx`, `HomePage.test.tsx`) — corregidos agregando `visibleParaJugadores: true`, mismo patrón de barrido ya usado varias veces en esta sesión.
+- **Tests:** 2 casos nuevos en `RafflesPage.test.tsx`.
+- **Verificado:** sin navegador headless disponible — suite de componente + `tsc -b --force`/`eslint`/`npm run build` limpios + frontend ya corría en vivo, confirmado sirviendo el módulo actualizado sin errores. La parte de "un jugador deja de verlo" queda pendiente de confirmar visualmente hasta `[50.6]` (pantalla de jugador) — el endpoint ya se verificó end-to-end contra Postgres real en `[50.1]`.
+- `docker build --no-cache -f Dockerfile .` (frontend, sin cambios de backend) exitoso. Suite frontend 202/202 (200 + 2 nuevos). Suite backend sin cambios.
+- **Etapa 50 sigue abierta** — faltan `[50.4]` a `[50.8]` (ver arriba).
+- Archivos tocados: `frontend/src/types/raffle.ts`, `frontend/src/features/raffles/api.ts`, `frontend/src/pages/RafflesPage/{RafflesPage.tsx,RafflesPage.test.tsx}`, `frontend/src/components/RaffleCountdown/RaffleCountdown.utils.test.ts`, `frontend/src/pages/RaffleDetailPage/RaffleDetailPage.test.tsx`, `frontend/src/pages/RaffleDrawPage/RaffleDrawPage.test.tsx`, `frontend/src/pages/HomePage/HomePage.test.tsx`.
+- **Sin commitear todavía** — ver nota de "Commit/push" al final.
+
+### Tarea cerrada anterior: `[50.2]` Backend — progreso completo hacia el próximo ticket (acumulado actual + total)
+
+- **`RafflesService#participantesTickets`:** el "resto" ya calculado (`totalDonado % montoPorTicket`) es exactamente el acumulado del ciclo actual — se agregó `progresoProximoTicket: { moneda, actual, total }[]` por regla, en paralelo a `faltanParaProximoTicket` (sin tocarlo, para no romper el frontend actual hasta que `[50.5]` migre la UI).
+- **Tests:** 1 caso nuevo (reglas combinadas oro+perlas, una con acumulado y otra recién reseteada a 0); 2 tests existentes actualizados para incluir el campo nuevo.
+- **Verificado en vivo contra Postgres real:** sorteo `TICKETS` de prueba, regla "150M oro = 1 ticket", donación real de 200M ORO aprobada → `progresoProximoTicket: [{moneda: 'ORO', actual: 50000000, total: 150000000}]`, coincide exacto con `200.000.000 % 150.000.000` calculado a mano. Datos de prueba borrados.
+- `docker build --no-cache -f Dockerfile .` exitoso (con cambios reales de backend). Suite backend 362/362 (361 + 1 nuevo). `tsc`/`npm run build` limpios; `eslint` limpio salvo los mismos 6 `no-unsafe-assignment` pre-existentes en `raffles.service.spec.ts` (no una regresión). Suite frontend sin cambios.
+- **Etapa 50 sigue abierta** — faltan `[50.3]` a `[50.8]` (ver arriba).
+- Archivo tocado: `backend/src/raffles/{raffles.service.ts,raffles.service.spec.ts}`.
+- **Sin commitear todavía** — ver nota de "Commit/push" al final.
+
+### Tarea cerrada anterior: `[50.1]` Backend — campo de visibilidad para jugadores, independiente del `estado` del sorteo
+
+- **`schema.prisma`:** `Sorteo.visibleParaJugadores Boolean @default(true)`. Migración a mano `20260729120000_add_sorteo_visible_para_jugadores`, aditiva.
+- **`RafflesService.findPublicados()`:** ahora filtra también por `visibleParaJugadores: true`.
+- **`RafflesService.actualizarVisibilidad(id, visible)`** (nuevo) + **`PATCH /sorteos/:id/visibilidad`** (nuevo endpoint, admin-only): **se usó un endpoint dedicado en vez de extender `PATCH /sorteos/:id`**, porque ese último solo permite editar un sorteo en `BORRADOR` y la visibilidad necesita cambiar también en `PUBLICADO`/`EN_CURSO`/`FINALIZADO`.
+- **Tests:** 3 casos nuevos en `raffles.service.spec.ts` para `actualizarVisibilidad`; test existente de `findPublicados` actualizado.
+- **Verificado en vivo contra Postgres real:** sorteo de prueba publicado → visible en `/publicados`; ocultado vía el endpoint nuevo → desapareció de `/publicados` pero siguió en `GET /sorteos` (admin) con el mismo `estado`, sin disparar notificaciones nuevas. ID inexistente → `404`. Datos de prueba borrados.
+- `docker build --no-cache -f Dockerfile .` exitoso (con cambios reales de backend). Suite backend 361/361 (358 + 3 nuevos). `tsc`/`npm run build` limpios; `eslint` limpio salvo los mismos 6 `no-unsafe-assignment` pre-existentes en `raffles.service.spec.ts` (no una regresión). Suite frontend sin cambios.
+- **Etapa 50 sigue abierta** — faltan `[50.2]` a `[50.8]` (ver arriba).
+- Archivos nuevos: `backend/prisma/migrations/20260729120000_add_sorteo_visible_para_jugadores/migration.sql`. Archivos tocados: `backend/prisma/schema.prisma`, `backend/src/raffles/{raffles.service.ts,raffles.controller.ts,raffles.service.spec.ts}`.
+
+### Tarea cerrada anterior: `[49.1]` Frontend — pantalla/ventana de "acceso pendiente de aprobación" (cierra Etapa 49 y todo el plan que existía hasta ese momento)
+
+- **Alcance:** solo `estado: 'PENDIENTE'` — `RECHAZADO`/`DESACTIVADO` quedan fuera, sin asumir el mismo mensaje.
+- **`RoleRedirect.tsx`:** ahora verifica `data.estado === 'PENDIENTE'` antes de navegar a `/inicio`, y en ese caso renderiza `<PendingApprovalNotice />`.
+- **`PendingApprovalNotice.tsx`** (nuevo): pantalla dedicada de layout simple, no un modal Radix — `ConfirmDialog`/`AlertDialog` exigen un `trigger` y no encajan con un caso "siempre visible, sin disparador". Mismo estilo visual que `LoginPage.tsx` (reutiliza el fondo `fondo_inicio_701.webp`, ambas son pantallas "fuera" del layout autenticado). Mensaje fijo + botón "Cerrar sesión" (`clearToken()` + navega a `/`).
+- **Tests:** 3 casos en `RoleRedirect.test.tsx`, 2 en `PendingApprovalNotice.test.tsx`.
+- **Verificado en vivo contra Postgres real:** usuario de prueba insertado con `estado: 'PENDIENTE'`, `GET /api/auth/me` con su JWT devolvió exactamente ese campo. Dato borrado al finalizar. Sin navegador headless disponible — cubierto con la suite de componente + confirmación de que ambos módulos sirven sin error desde Vite.
+- **`docker build --no-cache -f Dockerfile .`:** un primer intento falló por un error de red transitorio (`ECONNRESET` bajando los engines de Prisma en `npm ci`, no relacionado al código) — el reintento fue exitoso. Suite frontend 200/200 (195 + 5 nuevos). Suite backend sin cambios.
+- **Etapa 49 completa** (`[49.1]`, única sub-tarea) — **cierra las diecinueve etapas del plan actual, sin sub-tareas `[ ] Pendiente` restantes**.
+- Archivos nuevos: `frontend/src/components/PendingApprovalNotice/{PendingApprovalNotice.tsx,PendingApprovalNotice.module.scss,PendingApprovalNotice.test.tsx}`, `frontend/src/components/RoleRedirect/RoleRedirect.test.tsx`. Archivo tocado: `frontend/src/components/RoleRedirect/RoleRedirect.tsx`.
+- **Sin commitear todavía** — ver nota de "Commit/push" al final.
+
+### Tarea cerrada anterior: `[48.2]` Frontend — campos para configurar los dos webhooks en "Configuración del clan" (cierra Etapa 48)
+
+- **`features/clanSettings/api.ts`:** `ClanSettings`/`UpdateClanSettingsInput` ganaron `discordWebhookUrl`/`discordWebhookAccionesUrl`.
+- **`HomePage.tsx`** (confirmada como la pantalla de `ClanSettings`): nueva sección "Notificaciones de Discord (webhooks)", admin/super admin only, separada de "Redes sociales del clan" (los webhooks no son links públicos). Dos campos con guardado al perder el foco y texto de ayuda distinguiendo "avisos generales" de "requiere tu acción".
+- **Detalle de test:** esta versión de TanStack Query pasa un segundo argumento de contexto a `mutationFn` (`{client, meta, mutationKey}`) — `toHaveBeenLastCalledWith({...})` con un solo objeto esperado fallaba por comparar contra los dos argumentos reales. Se resolvió con `mock.calls.at(-1)?.[0]`, mismo patrón que un test preexistente de la misma pantalla.
+- **Tests:** 3 casos nuevos en `HomePage.test.tsx`.
+- **Verificado:** sin navegador headless disponible — suite de componente + `tsc -b --force`/`eslint`/`npm run build` limpios + confirmado en vivo contra Postgres real que `GET /api/clan-settings` expone los dos campos nuevos.
+- **Docker Desktop se detuvo a mitad de turno** (el daemon dejó de responder) — la usuaria lo reinició manualmente y se pudo retomar el gate de `docker build --no-cache -f Dockerfile .`, que resultó exitoso. Suite frontend 195/195 (192 + 3 nuevos). Suite backend sin cambios.
+- **Etapa 48 completa** (`[48.1]`+`[48.2]`).
+- Archivos tocados: `frontend/src/features/clanSettings/api.ts`, `frontend/src/pages/HomePage/{HomePage.tsx,HomePage.module.scss,HomePage.test.tsx}`.
+- **Sin commitear todavía** — ver nota de "Commit/push" al final.
+
+### Tarea cerrada anterior: `[48.1]` Backend — servicio de envío a Discord + configuración de los dos webhooks
+
+- **`schema.prisma`:** `ClanSettings` ganó `discordWebhookUrl`/`discordWebhookAccionesUrl` (`String?`). Migración a mano `20260729010000_add_clan_settings_discord_webhooks`, aditiva.
+- **`ClanSettingsService`/`ClanSettingsModule`:** extendidos con los dos campos; el módulo ahora exporta el servicio para que otros módulos lo reutilicen.
+- **Nuevo módulo `discord`** (`DiscordNotifierService`): `enviarGeneral(mensaje)`/`enviarAccionAdmin(mensaje)`, `POST` vía `fetch` nativo al webhook correspondiente (si está configurado), try/catch que solo loguea — best-effort, no bloqueante.
+- **Puntos de invocación** (el plan mencionaba `users.service.ts` para el alta de un usuario nuevo, pero esa lógica vive en `auth.service.ts#validateGoogleUser` — corregido al revisar el código real): acciones desde `auth.service.ts` (solicitud de ingreso) y `donations.service.ts#createRequest`/`#attachEvidence` (donación pendiente de revisión); general desde `donation-rules.service.ts` (obligatoria generada), `fines.service.ts` (multa generada), `raffles.service.ts#publicar` (sorteo publicado — "sorteo finalizado" quedó fuera de esta sub-tarea, no confirmado con la usuaria).
+- **Tests:** 15 casos nuevos entre `discord-notifier.service.spec.ts` (7) y ajustes en `clan-settings`/`auth`/`donations`/`donation-rules`/`fines`/`raffles.service.spec.ts`.
+- **Verificado en vivo contra Postgres real y un servidor HTTP local simulando Discord** (sin webhook real disponible en este entorno): ambos webhooks configurados vía `PATCH /api/clan-settings` apuntando a un mock local; `POST /api/donations/request` disparó el mensaje esperado en el canal de acciones; `POST /api/donation-rules` disparó el mensaje esperado en el canal general. Datos y config de prueba revertidos.
+- `docker build --no-cache -f Dockerfile .` exitoso (con cambios reales de backend). Suite backend 358/358 (343 + 15 nuevos). `tsc`/`npm run build` limpios; `eslint` limpio salvo 10 `no-unsafe-assignment` pre-existentes (confirmados vía `git diff`, no regresión). Suite frontend sin cambios.
+- **Etapa 48 sigue abierta** — falta `[48.2]` (frontend, ver arriba).
+- Archivos nuevos: `backend/src/discord/{discord-notifier.service.ts,discord-notifier.module.ts,discord-notifier.service.spec.ts}`, `backend/prisma/migrations/20260729010000_add_clan_settings_discord_webhooks/migration.sql`. Archivos tocados: `backend/prisma/schema.prisma`, `backend/src/app.module.ts`, `backend/src/clan-settings/*`, `backend/src/auth/*`, `backend/src/donations/*`, `backend/src/donation-rules/*`, `backend/src/fines/*`, `backend/src/raffles/*`.
+- **Sin commitear todavía** — ver nota de "Commit/push" al final.
+
+### Tarea cerrada anterior: `[47.2]` Frontend — pantalla/sección de Dashboard (cierra Etapa 47)
 
 - **Pantalla nueva `/dashboard`** (no se amplió "Inicio", ya ocupada con anuncios/eventos/sorteos) — agregada a `App.tsx` y al `Sidebar.tsx` (visible para admin y jugador).
 - **`types/dashboard.ts`/`features/dashboard/api.ts`:** reflejan el contrato de `GET /dashboard/resumen` de `[47.1]`; `fetchDashboardResumen({desde, hasta})` con `URLSearchParams`.
@@ -200,7 +308,7 @@ Después de `[48.1]` sigue `[48.2]` (frontend: campos para configurar los dos we
 - Archivos tocados: `frontend/src/components/Sidebar/{Sidebar.tsx,Sidebar.module.scss,Sidebar.test.tsx}`.
 - **Sin commitear todavía** — ver nota de "Commit/push" al final.
 
-### Resumen completo de lo agregado e implementado en esta sesión (Etapas 32-35, 43, 36 completa, 37 completa, 38 completa, 39 completa, 40 completa, 41 completa, 42 completa, 44 completa, 45 completa, 46 completa y 47 completa)
+### Resumen completo de lo agregado e implementado en esta sesión (Etapas 32-35, 43, 36 completa, 37 completa, 38 completa, 39 completa, 40 completa, 41 completa, 42 completa, 44 completa, 45 completa, 46 completa, 47 completa, 48 completa, 49 completa y 50 completa — todo el plan actual cerrado)
 
 - **Etapa 32** — "Donaciones, multas y retornos por cuenta declarada, no por jugador" (el bug original reportado: el selector de barcos en donaciones solo mostraba un barco por jugador). `[32.1]` `Donation`/`Retorno` migrados de `userId` a `shipId`. `[32.2]` reglas/multas/retornos evalúan y generan por barco, no por jugador; `GET /donations/me` expone el nombre del barco. `[32.3]` `RequestDonationForm.tsx` deja elegir el barco cuando el jugador tiene 2+ cuentas. Fix urgente fuera de orden: `AdminDonationForm.tsx` quedó roto tras `[32.1]`, corregido de inmediato.
 - **Etapa 33** — "Asociar retroactivamente una regla de donación obligatoria a un barco nuevo". `[33.1]` endpoint `POST /donation-rules/:id/aplicar`. `[33.2]` acción "Asociar a un barco" en `DonationRulesPage.tsx`.
@@ -227,6 +335,9 @@ Después de `[48.1]` sigue `[48.2]` (frontend: campos para configurar los dos we
 - **Etapa 45 — "Permitir modificar una donación ya creada" (COMPLETA):** `[45.1]` `PATCH /donations/:id` (admin-only, solo `PENDIENTE`). `[45.2]` botón "Editar" en `DonationsList.tsx` vía `EditDonationForm.tsx` (requirió exponer `shipId` en `DonationRow`).
 - **Etapa 46 — "Imagen de perfil por barco, visible en Jugadores" (COMPLETA):** `[46.1]` `Ship.imagenUrl` + `PATCH /ships/:id/imagen` (self-service, reutiliza `CloudinaryService`), verificado con subida real. `[46.2]` control de subida en `DeclareShipsPage.tsx` + miniatura/placeholder en `PlayersPage.tsx`.
 - **Etapa 47 — "Dashboard / estadísticas del clan" (COMPLETA):** `[47.1]` nuevo módulo `dashboard`, `GET /dashboard/resumen` con totales por moneda, ranking de barcos por moneda y actividad reciente, todo calculado en Prisma. `[47.2]` pantalla `/dashboard`, con el ranking de aportantes visible solo para admin/super admin.
+- **Etapa 48 — "Notificaciones del clan vía Discord (webhook)" (COMPLETA):** `[48.1]` nuevo módulo `discord` (`DiscordNotifierService`), dos webhooks configurables en `ClanSettings`, verificado con un servidor HTTP local simulando Discord. `[48.2]` campos de configuración en `HomePage.tsx`, admin/super admin only.
+- **Etapa 49 — "Aviso al jugador recién logueado de que su acceso está pendiente de aprobación" (COMPLETA):** `[49.1]` `RoleRedirect.tsx` distingue `estado: 'PENDIENTE'` y muestra `PendingApprovalNotice.tsx` (pantalla dedicada, no modal) en vez de navegar a `/inicio`.
+- **Etapa 50 — "Rediseño del ranking de sorteos" (COMPLETA):** agregada por la usuaria después de cerrarse el plan de las Etapas 32-49 — tabla ordenada de participantes, barra de progreso hacia el próximo ticket, visibilidad de un sorteo independiente de su `estado`, punto de entrada para jugadores, top 10 en Inicio, y que el listado incluya a todos los barcos con cuenta activa. `[50.1]` campo `Sorteo.visibleParaJugadores` + `PATCH /sorteos/:id/visibilidad`. `[50.2]` `progresoProximoTicket` (acumulado + total) en `participantesTickets`. `[50.3]` checkbox "Visible para jugadores" en `RafflesPage.tsx`. `[50.4]` listado de participantes de `RaffleDetailPage.tsx` reemplazado por `DataTable`. `[50.5]` barra de progreso visual reemplazando el texto "te faltan X". `[50.6]` `PlayerRafflesList.tsx` + entrada "Sorteos" en el Sidebar de jugador. `[50.7]` `RaffleTopRanking.tsx` en Inicio. `[50.8]` `participantesTickets`/`participantesRanking` ahora incluyen todos los barcos con cuenta activa, no solo los que ya califican.
 
 ### Pendientes/dudas heredadas (siguen relevantes, no bloquean nada puntual)
 
@@ -283,4 +394,12 @@ Después de `[48.1]` sigue `[48.2]` (frontend: campos para configurar los dos we
 - **Antes de implementar el frontend de una sub-tarea cuyo backend ya está listo, revisar que la respuesta del endpoint realmente tenga todos los campos que la UI necesita** — no asumir que "el backend ya existe" significa "el contrato es suficiente". `[45.1]` dejó `PATCH /donations/:id` funcionando con `shipId` como campo editable, pero el endpoint de lectura (`GET /donations`, usado por `DonationsList.tsx`) nunca devolvía `shipId` — se descubrió recién al construir el formulario de edición en `[45.2]`, y se resolvió agregándolo a `mapDonation()`. Revisar el contrato de lectura, no solo el de escritura, antes de dar por completo un endpoint "de apoyo" de una sub-tarea anterior.
 - **ORO y PERLAS nunca deben sumarse ni "rankearse" juntos** — son monedas distintas del juego, no unidades intercambiables. Todo agregado que combine varios barcos/movimientos (totales, rankings) debe mantenerlas separadas, mismo criterio ya usado en `returns.service.ts#findSummary` (`donadoOro`/`donadoPerlas` como campos independientes, nunca un `donadoTotal`). Aplicado en `[47.1]` con `rankingBarcos: {ORO: [...], PERLAS: [...]}` en vez de un ranking único.
 - **Cuando dos agregados distintos se calculan sobre el mismo `groupBy`, conviene pedirlo una sola vez a Prisma y derivar ambos resultados en memoria** en vez de hacer dos consultas con distinto `by` — más eficiente y evita que el mock de un test para una consulta "contamine" el resultado esperado de la otra (un primer intento en `[47.1]` mockeaba `donation.groupBy` una sola vez para dos llamadas con `by` distinto, y el test de totales fallaba porque recibía datos con la granularidad de la otra consulta). Se resolvió unificando en una sola consulta `by: ['shipId', 'moneda']` de la que se derivan tanto el total por moneda como el ranking por barco.
-- **Commit/push:** al momento de escribir esto, **`[47.2]`, `[47.1]`, `[46.2]`, `[46.1]`, `[45.2]`, `[45.1]`, `[44.1]`, `[42.2]`, `[42.1]`, `[41.2]`, `[41.1]`, `[40.2]`, `[40.1]`, `[39.2]`, `[39.1]` y `[38.1]` (código + `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo) siguen sin commitear**, junto con `[37.1]`, `[36.6]`-`[36.9]` y el rename del botón de donación — todo pendiente de turnos anteriores de esta misma sesión, nunca commiteado. `[36.1]`-`[36.5]`, `[43.1]`, la regeneración de `package-lock.json` (fix de Railway) y las Etapas 36-49 agregadas al plan sí estaban commiteados y pusheados antes de este turno (verificar con `git log`/`git status` antes de asumir — este repo se commitea también por fuera de la conversación con Claude entre turnos).
+- **Antes de asumir en qué archivo vive una lógica que el plan da por sentada, revisar el código real** — el plan de la Etapa 48 decía "alta de un usuario nuevo en estado pendiente (`users.service.ts`)", pero esa lógica en realidad vive en `auth.service.ts#validateGoogleUser` (`users.service.ts` solo tiene `approve`/`reject`/`deactivate`/`activate`, no la creación). Se corrigió al revisar el código antes de escribir la integración, sin perder tiempo buscando un método que no existía donde el plan decía.
+- **Para verificar un webhook saliente (Discord, Slack, etc.) sin credenciales reales del servicio externo, levantar un servidor HTTP local mínimo** (`http.createServer` de Node, sin dependencias) que loguea el body de cada `POST` recibido, y apuntar la config del webhook a `http://localhost:<puerto>` — permite confirmar en vivo que la llamada de red realmente sale con el payload esperado, sin depender de tener un canal de Discord de prueba a mano. Usado en `[48.1]` para verificar `enviarGeneral`/`enviarAccionAdmin` contra Postgres real.
+- **Node 22 ya trae `fetch` global** — no hace falta agregar `axios` ni `node-fetch` como dependencia nueva para hacer un `POST` simple a un webhook externo. Usado en `DiscordNotifierService` (`[48.1]`).
+- **En esta versión de TanStack Query, `mutationFn` recibe un segundo argumento de contexto** (`{client, meta, mutationKey}`), además de las variables — no existía en versiones más viejas de la librería usadas antes en el proyecto. Un test que use `toHaveBeenLastCalledWith({...un solo objeto...})` sobre el mock de la función pasada como `mutationFn` va a fallar comparando contra los dos argumentos reales de la llamada. Preferir `mock.calls.at(-1)?.[0]` (o `mock.calls[N][0]`) para revisar solo el primer argumento, mismo patrón que ya usaba el test preexistente de "guardar una red social" en `HomePage.test.tsx`. Encontrado en `[48.2]`.
+- **Docker Desktop puede detenerse solo a mitad de sesión** (el daemon deja de responder, `docker info`/`docker build` fallan con "open //./pipe/dockerDesktopLinuxEngine") — no es un problema del build en sí. Si pasa, avisar y esperar a que la usuaria lo reinicie manualmente antes de reintentar el gate de Docker; no hay forma de arrancarlo de manera fiable desde este entorno. Ocurrido a mitad de `[48.2]`.
+- **Un `docker build --no-cache` puede fallar por una descarga de red transitoria** (`ECONNRESET` bajando los engines de Prisma durante `npm ci`) sin que el código tenga ningún problema — antes de investigar el código, simplemente reintentar el build una vez. Ocurrido en `[49.1]`.
+- **Para una pantalla "siempre visible, sin acción trivial de cerrar" (ej. un aviso de bloqueo que reemplaza toda la pantalla), una pantalla dedicada de layout simple encaja mejor que forzar un componente de modal existente** (`ConfirmDialog`/Radix `AlertDialog` están diseñados alrededor de un `trigger` que abre/cierra el diálogo, no para un caso siempre-abierto sin disparador). Usado en `PendingApprovalNotice.tsx` (`[49.1]`), reutilizando el mismo fondo visual que `LoginPage.tsx` por ser ambas pantallas "fuera" del layout autenticado con `Sidebar`.
+- **Cuando el contenido a mostrar depende del rol de `currentUserQuery.data` (`undefined` en el primer render, antes de que resuelva `GET /auth/me`), agregar un guard explícito `if (currentUserQuery.isPending) return null;` antes de decidir la rama** — de lo contrario, cualquier usuario (incluido un admin) ve un flash momentáneo de la vista "no admin" porque `isAdminOrAbove(undefined)` es `false`. Mismo patrón ya usado en `RoleRedirect.tsx`. Encontrado en `[50.6]` al reutilizar `RafflesPage.tsx` para mostrar contenido distinto a jugadores — el bug rompía un test preexistente, no se detectó por inspección manual.
+- **Commit/push:** al momento de escribir esto, **`[50.8]`, `[50.7]`, `[50.6]`, `[50.5]`, `[50.4]`, `[50.3]`, `[50.2]`, `[50.1]`, `[49.1]`, `[48.2]`, `[48.1]`, `[47.2]`, `[47.1]`, `[46.2]`, `[46.1]`, `[45.2]`, `[45.1]`, `[44.1]`, `[42.2]`, `[42.1]`, `[41.2]`, `[41.1]`, `[40.2]`, `[40.1]`, `[39.2]`, `[39.1]` y `[38.1]` (código + `plan_de_trabajo.md`/`tareas_realizadas.md`/este archivo) siguen sin commitear**, junto con `[37.1]`, `[36.6]`-`[36.9]` y el rename del botón de donación — todo pendiente de turnos anteriores de esta misma sesión, nunca commiteado. `[36.1]`-`[36.5]`, `[43.1]`, la regeneración de `package-lock.json` (fix de Railway) y las Etapas 36-49 agregadas al plan sí estaban commiteados y pusheados antes de este turno (verificar con `git log`/`git status` antes de asumir — este repo se commitea también por fuera de la conversación con Claude entre turnos).

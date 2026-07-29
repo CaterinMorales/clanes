@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { DiscordNotifierService } from '../discord/discord-notifier.service';
 import { Moneda } from '../generated/prisma/enums';
 
 const MONEDAS_VALIDAS = Object.values(Moneda);
@@ -19,6 +20,7 @@ export class FinesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
+    private readonly discordNotifierService: DiscordNotifierService,
   ) {}
 
   async create(input: CreateFineInput) {
@@ -49,6 +51,9 @@ export class FinesService {
           tipo: 'OBLIGACION_GENERADA' as const,
           mensaje: `Se te aplicó una multa pendiente: ${input.motivo.trim()}.`,
         })),
+      );
+      await this.discordNotifierService.enviarGeneral(
+        `Nueva multa generada para ${destinatarios.length} barco(s): ${input.motivo.trim()}.`,
       );
     }
 

@@ -76,6 +76,13 @@ export function publicarSorteo(id: string) {
   return apiFetch<Sorteo>(`/sorteos/${id}/publicar`, { method: 'POST' });
 }
 
+export function actualizarVisibilidadSorteo(id: string, visible: boolean) {
+  return apiFetch<Sorteo>(`/sorteos/${id}/visibilidad`, {
+    method: 'PATCH',
+    body: JSON.stringify({ visible }),
+  });
+}
+
 export function sortearPremio(sorteoId: string, premioId: string) {
   return apiFetch<SorteoGanadorRaw>(
     `/sorteos/${sorteoId}/premios/${premioId}/sortear`,

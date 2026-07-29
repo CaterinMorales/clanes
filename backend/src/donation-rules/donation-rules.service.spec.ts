@@ -4,6 +4,7 @@ import { DonationRulesService } from './donation-rules.service';
 import type { CreateDonationRuleInput } from './donation-rules.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { DiscordNotifierService } from '../discord/discord-notifier.service';
 
 describe('DonationRulesService', () => {
   let service: DonationRulesService;
@@ -23,6 +24,10 @@ describe('DonationRulesService', () => {
     donation: { createMany: jest.Mock };
   };
   let notificationsService: { create: jest.Mock; createMany: jest.Mock };
+  let discordNotifierService: {
+    enviarGeneral: jest.Mock;
+    enviarAccionAdmin: jest.Mock;
+  };
 
   const validInput: CreateDonationRuleInput = {
     monto: 100,
@@ -54,12 +59,17 @@ describe('DonationRulesService', () => {
       ),
     };
     notificationsService = { create: jest.fn(), createMany: jest.fn() };
+    discordNotifierService = {
+      enviarGeneral: jest.fn(),
+      enviarAccionAdmin: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DonationRulesService,
         { provide: PrismaService, useValue: prisma },
         { provide: NotificationsService, useValue: notificationsService },
+        { provide: DiscordNotifierService, useValue: discordNotifierService },
       ],
     }).compile();
 
@@ -140,7 +150,11 @@ describe('DonationRulesService', () => {
 
     // Con MAYOR_IGUAL a 10, ambos barcos de jugador-1 (10 y 25) califican:
     // deben generarse 2 donaciones distintas, una por cada shipId.
-    await service.create({ ...validInput, condicion: 'MAYOR_IGUAL', nivel: 10 });
+    await service.create({
+      ...validInput,
+      condicion: 'MAYOR_IGUAL',
+      nivel: 10,
+    });
 
     const shipIdsGenerados = (
       tx.donation.createMany.mock.calls[0][0].data as { shipId: string }[]
@@ -236,6 +250,28 @@ describe('DonationRulesService', () => {
     await service.create({ ...validInput, condicion: 'IGUAL', nivel: 999 });
 
     expect(notificationsService.createMany).not.toHaveBeenCalled();
+  });
+
+  it('avisa por el canal general de Discord al generar donaciones obligatorias', async () => {
+    mockShips();
+
+    await service.create({
+      ...validInput,
+      condicion: 'MAYOR_IGUAL',
+      nivel: 20,
+    });
+
+    expect(discordNotifierService.enviarGeneral).toHaveBeenCalledWith(
+      expect.stringContaining(validInput.motivo),
+    );
+  });
+
+  it('no avisa por Discord si ningún barco califica', async () => {
+    mockShips();
+
+    await service.create({ ...validInput, condicion: 'IGUAL', nivel: 999 });
+
+    expect(discordNotifierService.enviarGeneral).not.toHaveBeenCalled();
   });
 
   it('crea la DonationRule con el motivo recortado', async () => {
@@ -351,6 +387,24 @@ describe('DonationRulesService', () => {
           tipo: 'OBLIGACION_GENERADA',
         }),
       ]);
+    });
+
+    it('avisa por el canal general de Discord', async () => {
+      prisma.donationRule.findUnique.mockResolvedValue(rule);
+      prisma.ship.findUnique.mockResolvedValue({
+        id: 'ship-nuevo',
+        nombre: 'chilenita',
+        userId: 'jugador-nuevo',
+        nivelMapa: 25,
+      });
+      prisma.donation.findFirst.mockResolvedValue(null);
+      prisma.donation.create.mockResolvedValue({ id: 'donation-1' });
+
+      await service.aplicarReglaABarco('rule-1', 'ship-nuevo');
+
+      expect(discordNotifierService.enviarGeneral).toHaveBeenCalledWith(
+        expect.stringContaining('chilenita'),
+      );
     });
 
     it('rechaza si la regla no existe', async () => {

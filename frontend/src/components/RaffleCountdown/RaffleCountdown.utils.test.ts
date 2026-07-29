@@ -12,6 +12,7 @@ function buildSorteo(overrides: Partial<Sorteo>): Sorteo {
     estado: 'PUBLICADO',
     fechaInicio: '2026-01-01T00:00:00.000Z',
     incluirTodosLosBarcos: true,
+    visibleParaJugadores: true,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     premios: [],

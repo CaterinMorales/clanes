@@ -26,6 +26,7 @@ const sorteoTickets: Sorteo = {
   estado: 'EN_CURSO',
   fechaInicio: '2026-08-01T12:00:00.000Z',
   incluirTodosLosBarcos: false,
+  visibleParaJugadores: true,
   createdAt: '2026-07-01T00:00:00.000Z',
   updatedAt: '2026-07-01T00:00:00.000Z',
   premios: [
@@ -108,7 +109,7 @@ describe('RaffleDetailPage', () => {
     expect(screen.getByText('Todavía sin definir')).toBeInTheDocument();
   });
 
-  it('muestra el listado de participantes con la cantidad de tickets', async () => {
+  it('muestra el listado de participantes con la cantidad de tickets, en una tabla', async () => {
     mockedFetchSorteo.mockResolvedValue(sorteoTickets);
     const participantes: SorteoParticipantesResponse = {
       tipo: 'TICKETS',
@@ -119,6 +120,7 @@ describe('RaffleDetailPage', () => {
           idCuenta: '3027',
           tickets: 3,
           faltanParaProximoTicket: [],
+          progresoProximoTicket: [],
         },
         {
           shipId: 'ship-2',
@@ -126,6 +128,7 @@ describe('RaffleDetailPage', () => {
           idCuenta: '3109',
           tickets: 1,
           faltanParaProximoTicket: [],
+          progresoProximoTicket: [],
         },
       ],
     };
@@ -133,15 +136,15 @@ describe('RaffleDetailPage', () => {
 
     renderPage();
 
-    expect(
-      await screen.findByText('chilenita (3027) — 3 ticket(s)'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('chilenitaa (3109) — 1 ticket(s)'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('chilenita')).toBeInTheDocument();
+    expect(screen.getByText('3027')).toBeInTheDocument();
+    expect(screen.getByText('3')).toBeInTheDocument();
+    expect(screen.getByText('chilenitaa')).toBeInTheDocument();
+    expect(screen.getByText('3109')).toBeInTheDocument();
+    expect(screen.getByText('1')).toBeInTheDocument();
   });
 
-  it('muestra cuánto le falta a un barco para su próximo ticket', async () => {
+  it('muestra una barra de progreso con el acumulado y el total hacia el próximo ticket', async () => {
     mockedFetchSorteo.mockResolvedValue(sorteoTickets);
     const participantes: SorteoParticipantesResponse = {
       tipo: 'TICKETS',
@@ -152,6 +155,9 @@ describe('RaffleDetailPage', () => {
           idCuenta: '3027',
           tickets: 1,
           faltanParaProximoTicket: [{ moneda: 'ORO', monto: 100_000_000 }],
+          progresoProximoTicket: [
+            { moneda: 'ORO', actual: 50_000_000, total: 150_000_000 },
+          ],
         },
       ],
     };
@@ -160,11 +166,11 @@ describe('RaffleDetailPage', () => {
     renderPage();
 
     expect(
-      await screen.findByText(/te faltan 100\.000\.000 ORO para tu próximo ticket/),
+      await screen.findByText('50.000.000 / 150.000.000 ORO'),
     ).toBeInTheDocument();
   });
 
-  it('combina el progreso de varias reglas de ticket para el mismo barco', async () => {
+  it('muestra una barra de progreso por cada regla combinada (oro + perlas)', async () => {
     mockedFetchSorteo.mockResolvedValue(sorteoTickets);
     const participantes: SorteoParticipantesResponse = {
       tipo: 'TICKETS',
@@ -178,6 +184,10 @@ describe('RaffleDetailPage', () => {
             { moneda: 'ORO', monto: 100_000_000 },
             { moneda: 'PERLAS', monto: 50_000_000 },
           ],
+          progresoProximoTicket: [
+            { moneda: 'ORO', actual: 50_000_000, total: 150_000_000 },
+            { moneda: 'PERLAS', actual: 0, total: 50_000_000 },
+          ],
         },
       ],
     };
@@ -186,13 +196,14 @@ describe('RaffleDetailPage', () => {
     renderPage();
 
     expect(
-      await screen.findByText(
-        /te faltan 100\.000\.000 ORO o 50\.000\.000 PERLAS para tu próximo ticket/,
-      ),
+      await screen.findByText('50.000.000 / 150.000.000 ORO'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('0 / 50.000.000 PERLAS'),
     ).toBeInTheDocument();
   });
 
-  it('no muestra el mensaje de progreso si no hay reglas de ticket aplicables', async () => {
+  it('no muestra ninguna barra de progreso si no hay reglas de ticket aplicables', async () => {
     mockedFetchSorteo.mockResolvedValue(sorteoTickets);
     const participantes: SorteoParticipantesResponse = {
       tipo: 'TICKETS',
@@ -203,6 +214,7 @@ describe('RaffleDetailPage', () => {
           idCuenta: '3027',
           tickets: 1,
           faltanParaProximoTicket: [],
+          progresoProximoTicket: [],
         },
       ],
     };
@@ -210,13 +222,13 @@ describe('RaffleDetailPage', () => {
 
     renderPage();
 
+    expect(await screen.findByText('chilenita')).toBeInTheDocument();
     expect(
-      await screen.findByText('chilenita (3027) — 1 ticket(s)'),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/te faltan/)).not.toBeInTheDocument();
+      screen.queryByText(/\d[\d.]* \/ [\d.]* (ORO|PERLAS)/),
+    ).not.toBeInTheDocument();
   });
 
-  it('muestra el listado ordenado con el valor de la métrica para RANKING', async () => {
+  it('muestra la tabla ordenada con el valor de la métrica para RANKING', async () => {
     mockedFetchSorteo.mockResolvedValue({ ...sorteoTickets, tipo: 'RANKING' });
     const participantes: SorteoParticipantesResponse = {
       tipo: 'RANKING',
@@ -228,9 +240,27 @@ describe('RaffleDetailPage', () => {
 
     renderPage();
 
-    expect(
-      await screen.findByText('chilenita (3027) — 5'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('chilenita')).toBeInTheDocument();
+    expect(screen.getByText('3027')).toBeInTheDocument();
+    expect(screen.getByText('5')).toBeInTheDocument();
+  });
+
+  it('muestra la tabla de participantes para AZAR, sin columna de métrica', async () => {
+    mockedFetchSorteo.mockResolvedValue({ ...sorteoTickets, tipo: 'AZAR' });
+    const participantes: SorteoParticipantesResponse = {
+      tipo: 'AZAR',
+      participantes: [
+        { shipId: 'ship-1', nombreBarco: 'chilenita', idCuenta: '3027' },
+      ],
+    };
+    mockedFetchSorteoParticipantes.mockResolvedValue(participantes);
+
+    renderPage();
+
+    expect(await screen.findByText('chilenita')).toBeInTheDocument();
+    expect(screen.getByText('3027')).toBeInTheDocument();
+    expect(screen.queryByText('Tickets')).not.toBeInTheDocument();
+    expect(screen.queryByText('Valor')).not.toBeInTheDocument();
   });
 
   it('muestra un mensaje cuando todavía no hay participantes habilitados', async () => {

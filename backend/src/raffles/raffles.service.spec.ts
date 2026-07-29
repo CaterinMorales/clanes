@@ -5,11 +5,16 @@ import type { CreateSorteoInput } from './raffles.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AnnouncementsService } from '../announcements/announcements.service';
+import { DiscordNotifierService } from '../discord/discord-notifier.service';
 
 describe('RafflesService', () => {
   let service: RafflesService;
   let notificationsService: { create: jest.Mock; createMany: jest.Mock };
   let announcementsService: { create: jest.Mock };
+  let discordNotifierService: {
+    enviarGeneral: jest.Mock;
+    enviarAccionAdmin: jest.Mock;
+  };
   let prisma: {
     sorteo: {
       create: jest.Mock;
@@ -28,7 +33,11 @@ describe('RafflesService', () => {
   let tx: {
     sorteo: { create: jest.Mock; update: jest.Mock };
     sorteoParticipante: { createMany: jest.Mock; deleteMany: jest.Mock };
-    sorteoPremio: { createMany: jest.Mock; deleteMany: jest.Mock; findMany: jest.Mock };
+    sorteoPremio: {
+      createMany: jest.Mock;
+      deleteMany: jest.Mock;
+      findMany: jest.Mock;
+    };
     sorteoReglaTicket: { createMany: jest.Mock; deleteMany: jest.Mock };
     sorteoCriterioRanking: { create: jest.Mock; deleteMany: jest.Mock };
     sorteoGanador: {
@@ -140,6 +149,10 @@ describe('RafflesService', () => {
     announcementsService = {
       create: jest.fn().mockResolvedValue({ id: 'anuncio-1' }),
     };
+    discordNotifierService = {
+      enviarGeneral: jest.fn(),
+      enviarAccionAdmin: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -147,6 +160,7 @@ describe('RafflesService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: NotificationsService, useValue: notificationsService },
         { provide: AnnouncementsService, useValue: announcementsService },
+        { provide: DiscordNotifierService, useValue: discordNotifierService },
       ],
     }).compile();
 
@@ -187,9 +201,7 @@ describe('RafflesService', () => {
         participantesShipIds: [],
       };
 
-      await expect(service.create(input)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.create(input)).rejects.toThrow(BadRequestException);
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -230,9 +242,7 @@ describe('RafflesService', () => {
         reglasTicket: [],
       };
 
-      await expect(service.create(input)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.create(input)).rejects.toThrow(BadRequestException);
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -249,9 +259,7 @@ describe('RafflesService', () => {
         ],
       };
 
-      await expect(service.create(input)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.create(input)).rejects.toThrow(BadRequestException);
     });
 
     it('rechaza una regla de ticket con fechaDesde posterior a fechaHasta', async () => {
@@ -267,9 +275,7 @@ describe('RafflesService', () => {
         ],
       };
 
-      await expect(service.create(input)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.create(input)).rejects.toThrow(BadRequestException);
     });
 
     it('crea un sorteo RANKING con su criterio', async () => {
@@ -289,9 +295,7 @@ describe('RafflesService', () => {
         criterioRanking: undefined,
       };
 
-      await expect(service.create(input)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.create(input)).rejects.toThrow(BadRequestException);
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
@@ -305,26 +309,20 @@ describe('RafflesService', () => {
         },
       };
 
-      await expect(service.create(input)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.create(input)).rejects.toThrow(BadRequestException);
     });
 
     it('rechaza un sorteo sin premios', async () => {
       const input: CreateSorteoInput = { ...azarInput, premios: [] };
 
-      await expect(service.create(input)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.create(input)).rejects.toThrow(BadRequestException);
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('rechaza un sorteo sin título', async () => {
       const input: CreateSorteoInput = { ...azarInput, titulo: '  ' };
 
-      await expect(service.create(input)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.create(input)).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -477,6 +475,24 @@ describe('RafflesService', () => {
               { moneda: 'ORO', monto: 150_000_000 },
               { moneda: 'PERLAS', monto: 50_000_000 },
             ],
+            progresoProximoTicket: [
+              { moneda: 'ORO', actual: 0, total: 150_000_000 },
+              { moneda: 'PERLAS', actual: 0, total: 50_000_000 },
+            ],
+          },
+          {
+            shipId: 'ship-2',
+            nombreBarco: 'Barco Dos',
+            idCuenta: 'C2',
+            tickets: 0,
+            faltanParaProximoTicket: [
+              { moneda: 'ORO', monto: 150_000_000 },
+              { moneda: 'PERLAS', monto: 40_000_000 },
+            ],
+            progresoProximoTicket: [
+              { moneda: 'ORO', actual: 0, total: 150_000_000 },
+              { moneda: 'PERLAS', actual: 10_000_000, total: 50_000_000 },
+            ],
           },
         ],
       });
@@ -517,6 +533,9 @@ describe('RafflesService', () => {
             idCuenta: 'C1',
             tickets: 1,
             faltanParaProximoTicket: [{ moneda: 'ORO', monto: 100_000_000 }],
+            progresoProximoTicket: [
+              { moneda: 'ORO', actual: 50_000_000, total: 150_000_000 },
+            ],
           },
         ],
       });
@@ -598,6 +617,120 @@ describe('RafflesService', () => {
       ]);
     });
 
+    it('TICKETS: progresoProximoTicket expone el acumulado actual y el total por regla, combinando oro + perlas', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        tipo: 'TICKETS',
+        incluirTodosLosBarcos: false,
+        participantes: [],
+        reglasTicket: [
+          {
+            id: 'regla-oro',
+            criterio: 'DONACION_ORO',
+            montoPorTicket: 150_000_000,
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+          {
+            id: 'regla-perlas',
+            criterio: 'DONACION_PERLAS',
+            montoPorTicket: 50_000_000,
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+        ],
+        criteriosRanking: [],
+      });
+      prisma.donation.groupBy
+        .mockResolvedValueOnce([
+          { shipId: 'ship-1', _sum: { monto: 200_000_000 } }, // 1 ticket, 50M acumulados
+        ])
+        .mockResolvedValueOnce([
+          { shipId: 'ship-1', _sum: { monto: 50_000_000 } }, // 1 ticket exacto, 0 acumulados
+        ]);
+      prisma.ship.findMany.mockResolvedValueOnce([
+        { id: 'ship-1', nombre: 'Barco Uno', idCuenta: 'C1' },
+      ]);
+
+      const result = await service.getParticipantes('sorteo-1');
+
+      expect(
+        (result.participantes[0] as { progresoProximoTicket: unknown[] })
+          .progresoProximoTicket,
+      ).toEqual([
+        { moneda: 'ORO', actual: 50_000_000, total: 150_000_000 },
+        { moneda: 'PERLAS', actual: 0, total: 50_000_000 },
+      ]);
+    });
+
+    it('TICKETS: un barco con cuenta activa pero sin ninguna donación aparece en el listado con 0 tickets', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        tipo: 'TICKETS',
+        incluirTodosLosBarcos: false,
+        participantes: [],
+        reglasTicket: [
+          {
+            id: 'regla-oro',
+            criterio: 'DONACION_ORO',
+            montoPorTicket: 150_000_000,
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+        ],
+        criteriosRanking: [],
+      });
+      prisma.donation.groupBy.mockResolvedValueOnce([]); // nadie donó todavía
+      prisma.ship.findMany.mockResolvedValueOnce([
+        { id: 'ship-1', nombre: 'Barco sin actividad', idCuenta: 'C1' },
+      ]);
+
+      const result = await service.getParticipantes('sorteo-1');
+
+      expect(result).toEqual({
+        tipo: 'TICKETS',
+        participantes: [
+          {
+            shipId: 'ship-1',
+            nombreBarco: 'Barco sin actividad',
+            idCuenta: 'C1',
+            tickets: 0,
+            faltanParaProximoTicket: [{ moneda: 'ORO', monto: 150_000_000 }],
+            progresoProximoTicket: [
+              { moneda: 'ORO', actual: 0, total: 150_000_000 },
+            ],
+          },
+        ],
+      });
+    });
+
+    it('TICKETS: solo incluye barcos de usuarios aprobados (findBarcosAprobados ya filtra por estado)', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        tipo: 'TICKETS',
+        incluirTodosLosBarcos: false,
+        participantes: [],
+        reglasTicket: [
+          {
+            id: 'regla-oro',
+            criterio: 'DONACION_ORO',
+            montoPorTicket: 150_000_000,
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+        ],
+        criteriosRanking: [],
+      });
+      prisma.donation.groupBy.mockResolvedValueOnce([]);
+      prisma.ship.findMany.mockResolvedValueOnce([]);
+
+      await service.getParticipantes('sorteo-1');
+
+      expect(prisma.ship.findMany).toHaveBeenCalledWith({
+        where: { user: { estado: 'APROBADO' } },
+      });
+    });
+
     it('RANKING ordena por cantidad de donaciones de oro descendente', async () => {
       prisma.sorteo.findUnique.mockResolvedValueOnce({
         id: 'sorteo-1',
@@ -627,8 +760,62 @@ describe('RafflesService', () => {
       expect(result).toEqual({
         tipo: 'RANKING',
         participantes: [
-          { shipId: 'ship-2', nombreBarco: 'Barco Dos', idCuenta: 'C2', valor: 5 },
-          { shipId: 'ship-1', nombreBarco: 'Barco Uno', idCuenta: 'C1', valor: 2 },
+          {
+            shipId: 'ship-2',
+            nombreBarco: 'Barco Dos',
+            idCuenta: 'C2',
+            valor: 5,
+          },
+          {
+            shipId: 'ship-1',
+            nombreBarco: 'Barco Uno',
+            idCuenta: 'C1',
+            valor: 2,
+          },
+        ],
+      });
+    });
+
+    it('RANKING: un barco con cuenta activa pero sin ninguna donación aparece en el listado con valor 0', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        tipo: 'RANKING',
+        incluirTodosLosBarcos: false,
+        participantes: [],
+        reglasTicket: [],
+        criteriosRanking: [
+          {
+            criterio: 'CANTIDAD_DONACIONES_ORO',
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+        ],
+      });
+      prisma.donation.groupBy.mockResolvedValueOnce([
+        { shipId: 'ship-1', _count: { _all: 3 } },
+      ]);
+      prisma.ship.findMany.mockResolvedValueOnce([
+        { id: 'ship-1', nombre: 'Barco Uno', idCuenta: 'C1' },
+        { id: 'ship-2', nombre: 'Barco sin actividad', idCuenta: 'C2' },
+      ]);
+
+      const result = await service.getParticipantes('sorteo-1');
+
+      expect(result).toEqual({
+        tipo: 'RANKING',
+        participantes: [
+          {
+            shipId: 'ship-1',
+            nombreBarco: 'Barco Uno',
+            idCuenta: 'C1',
+            valor: 3,
+          },
+          {
+            shipId: 'ship-2',
+            nombreBarco: 'Barco sin actividad',
+            idCuenta: 'C2',
+            valor: 0,
+          },
         ],
       });
     });
@@ -795,7 +982,9 @@ describe('RafflesService', () => {
       await service.sortear('sorteo-1', 'premio-1');
 
       expect(tx.sorteoGanador.create).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ shipId: 'ship-2' }) }),
+        expect.objectContaining({
+          data: expect.objectContaining({ shipId: 'ship-2' }),
+        }),
       );
     });
 
@@ -832,7 +1021,9 @@ describe('RafflesService', () => {
       await service.sortear('sorteo-1', 'premio-1');
 
       expect(tx.sorteoGanador.create).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ shipId: 'ship-2' }) }),
+        expect.objectContaining({
+          data: expect.objectContaining({ shipId: 'ship-2' }),
+        }),
       );
     });
 
@@ -850,7 +1041,9 @@ describe('RafflesService', () => {
         { id: 'ship-1', nombre: 'Barco Uno', idCuenta: 'C1' },
       ]);
       tx.sorteoPremio.findMany.mockResolvedValueOnce([{ id: 'premio-1' }]);
-      tx.sorteoGanador.findMany.mockResolvedValueOnce([{ premioId: 'premio-1' }]);
+      tx.sorteoGanador.findMany.mockResolvedValueOnce([
+        { premioId: 'premio-1' },
+      ]);
 
       await service.sortear('sorteo-1', 'premio-1');
 
@@ -883,7 +1076,9 @@ describe('RafflesService', () => {
         { id: 'premio-1' },
         { id: 'premio-2' },
       ]);
-      tx.sorteoGanador.findMany.mockResolvedValueOnce([{ premioId: 'premio-1' }]);
+      tx.sorteoGanador.findMany.mockResolvedValueOnce([
+        { premioId: 'premio-1' },
+      ]);
 
       await service.sortear('sorteo-1', 'premio-1');
 
@@ -898,9 +1093,9 @@ describe('RafflesService', () => {
     it('lanza NotFoundException si el premio no existe', async () => {
       prisma.sorteoPremio.findUnique.mockResolvedValueOnce(null);
 
-      await expect(
-        service.tirarAlAgua('sorteo-1', 'premio-x'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.tirarAlAgua('sorteo-1', 'premio-x')).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('lanza NotFoundException si el premio pertenece a otro sorteo', async () => {
@@ -909,9 +1104,9 @@ describe('RafflesService', () => {
         sorteoId: 'otro-sorteo',
       });
 
-      await expect(
-        service.tirarAlAgua('sorteo-1', 'premio-1'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.tirarAlAgua('sorteo-1', 'premio-1')).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('rechaza si el premio no tiene un ganador vigente para anular', async () => {
@@ -921,9 +1116,9 @@ describe('RafflesService', () => {
       });
       prisma.sorteoGanador.findFirst.mockResolvedValueOnce(null);
 
-      await expect(
-        service.tirarAlAgua('sorteo-1', 'premio-1'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.tirarAlAgua('sorteo-1', 'premio-1')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('anula el ganador vigente sin borrarlo y recalcula el estado del sorteo', async () => {
@@ -1167,6 +1362,9 @@ describe('RafflesService', () => {
           autorId: 'admin-1',
         }),
       );
+      expect(discordNotifierService.enviarGeneral).toHaveBeenCalledWith(
+        expect.stringContaining('Sorteo de prueba'),
+      );
     });
 
     it('AZAR con participantes explícitos solo notifica a los dueños de esos barcos, sin duplicar', async () => {
@@ -1244,16 +1442,68 @@ describe('RafflesService', () => {
   });
 
   describe('findPublicados', () => {
-    it('solo pide sorteos PUBLICADO/EN_CURSO, ordenados por fecha de inicio', async () => {
+    it('solo pide sorteos PUBLICADO/EN_CURSO y visibles para jugadores, ordenados por fecha de inicio', async () => {
       prisma.sorteo.findMany.mockResolvedValueOnce([]);
 
       await service.findPublicados();
 
       expect(prisma.sorteo.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { estado: { in: ['PUBLICADO', 'EN_CURSO'] } },
+          where: {
+            estado: { in: ['PUBLICADO', 'EN_CURSO'] },
+            visibleParaJugadores: true,
+          },
           orderBy: { fechaInicio: 'asc' },
         }),
+      );
+    });
+  });
+
+  describe('actualizarVisibilidad', () => {
+    it('actualiza visibleParaJugadores con el valor indicado', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        estado: 'PUBLICADO',
+      });
+      prisma.sorteo.update.mockResolvedValueOnce({ id: 'sorteo-1' });
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        estado: 'PUBLICADO',
+      });
+
+      await service.actualizarVisibilidad('sorteo-1', false);
+
+      expect(prisma.sorteo.update).toHaveBeenCalledWith({
+        where: { id: 'sorteo-1' },
+        data: { visibleParaJugadores: false },
+      });
+    });
+
+    it('lanza NotFoundException si el sorteo no existe', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        service.actualizarVisibilidad('sorteo-x', false),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.sorteo.update).not.toHaveBeenCalled();
+    });
+
+    it('devuelve el sorteo actualizado', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        estado: 'PUBLICADO',
+      });
+      prisma.sorteo.update.mockResolvedValueOnce({ id: 'sorteo-1' });
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        estado: 'PUBLICADO',
+        visibleParaJugadores: true,
+      });
+
+      const result = await service.actualizarVisibilidad('sorteo-1', true);
+
+      expect(result).toEqual(
+        expect.objectContaining({ id: 'sorteo-1', visibleParaJugadores: true }),
       );
     });
   });

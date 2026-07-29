@@ -6,6 +6,8 @@ export interface ClanSettings {
   discordUrl: string | null;
   whatsappUrl: string | null;
   youtubeUrl: string | null;
+  discordWebhookUrl: string | null;
+  discordWebhookAccionesUrl: string | null;
   updatedAt: string | null;
 }
 
@@ -14,6 +16,8 @@ export interface UpdateClanSettingsInput {
   discordUrl?: string;
   whatsappUrl?: string;
   youtubeUrl?: string;
+  discordWebhookUrl?: string;
+  discordWebhookAccionesUrl?: string;
 }
 
 export function fetchClanSettings() {

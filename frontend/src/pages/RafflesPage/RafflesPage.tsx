@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
+  actualizarVisibilidadSorteo,
   createSorteo,
   fetchSorteos,
   publicarSorteo,
@@ -15,6 +16,7 @@ import type { CreateSorteoInput } from '../../features/raffles/api';
 import { fetchPlayers } from '../../features/players/api';
 import type { RankingCriterio, Sorteo } from '../../types/raffle';
 import { DataTable } from '../../components/DataTable/DataTable';
+import { PlayerRafflesList } from './PlayerRafflesList';
 import { Alert } from '../../components/Alert/Alert';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
@@ -211,15 +213,19 @@ export function RafflesPage() {
   const queryClient = useQueryClient();
   const [editingId, setEditingId] = useState<string | null>(null);
 
+  const isAdmin = isAdminOrAbove(currentUserQuery.data?.rol);
+
   const sorteosQuery = useQuery({
     queryKey: ['sorteos'],
     queryFn: fetchSorteos,
+    enabled: isAdmin,
     retry: false,
   });
 
   const playersQuery = useQuery({
     queryKey: ['players'],
     queryFn: fetchPlayers,
+    enabled: isAdmin,
     retry: false,
   });
 
@@ -260,6 +266,14 @@ export function RafflesPage() {
     },
   });
 
+  const visibilidadMutation = useMutation({
+    mutationFn: ({ id, visible }: { id: string; visible: boolean }) =>
+      actualizarVisibilidadSorteo(id, visible),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['sorteos'] });
+    },
+  });
+
   const authError =
     currentUserQuery.error instanceof ApiError &&
     currentUserQuery.error.status === 401;
@@ -272,12 +286,20 @@ export function RafflesPage() {
     return <p className={styles.message}>Tu sesión expiró, volvé a loguearte.</p>;
   }
 
-  if (forbidden || !isAdminOrAbove(currentUserQuery.data?.rol)) {
+  if (forbidden) {
     return (
       <p className={styles.message}>
-        Solo un administrador puede gestionar sorteos.
+        Tu ingreso al clan todavía no fue aprobado por un administrador.
       </p>
     );
+  }
+
+  if (currentUserQuery.isPending) {
+    return null;
+  }
+
+  if (!isAdmin) {
+    return <PlayerRafflesList />;
   }
 
   const barcos = playersQuery.data ?? [];
@@ -308,6 +330,30 @@ export function RafflesPage() {
       accessorKey: 'fechaInicio',
       header: 'Fecha de inicio',
       cell: ({ getValue }) => new Date(getValue<string>()).toLocaleString('es-AR'),
+    },
+    {
+      id: 'visibleParaJugadores',
+      header: 'Visible para jugadores',
+      cell: ({ row }) => {
+        const sorteo = row.original;
+        if (sorteo.estado === 'BORRADOR') {
+          return null;
+        }
+        return (
+          <input
+            type="checkbox"
+            checked={sorteo.visibleParaJugadores}
+            aria-label={`Visible para jugadores: ${sorteo.titulo}`}
+            disabled={visibilidadMutation.isPending}
+            onChange={(event) =>
+              visibilidadMutation.mutate({
+                id: sorteo.id,
+                visible: event.target.checked,
+              })
+            }
+          />
+        );
+      },
     },
     {
       id: 'acciones',
@@ -660,6 +706,14 @@ export function RafflesPage() {
           {publicarMutation.error instanceof ApiError
             ? publicarMutation.error.message
             : 'No se pudo publicar el sorteo.'}
+        </Alert>
+      )}
+
+      {visibilidadMutation.isError && (
+        <Alert variant="error">
+          {visibilidadMutation.error instanceof ApiError
+            ? visibilidadMutation.error.message
+            : 'No se pudo cambiar la visibilidad del sorteo.'}
         </Alert>
       )}
 

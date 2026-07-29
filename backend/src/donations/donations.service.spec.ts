@@ -12,6 +12,7 @@ import type {
 } from './donations.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { DiscordNotifierService } from '../discord/discord-notifier.service';
 
 describe('DonationsService', () => {
   let service: DonationsService;
@@ -25,6 +26,10 @@ describe('DonationsService', () => {
     ship: { findUnique: jest.Mock; findMany: jest.Mock };
   };
   let notificationsService: { create: jest.Mock; createMany: jest.Mock };
+  let discordNotifierService: {
+    enviarGeneral: jest.Mock;
+    enviarAccionAdmin: jest.Mock;
+  };
 
   beforeEach(async () => {
     prisma = {
@@ -37,12 +42,17 @@ describe('DonationsService', () => {
       ship: { findUnique: jest.fn(), findMany: jest.fn() },
     };
     notificationsService = { create: jest.fn(), createMany: jest.fn() };
+    discordNotifierService = {
+      enviarGeneral: jest.fn(),
+      enviarAccionAdmin: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         DonationsService,
         { provide: PrismaService, useValue: prisma },
         { provide: NotificationsService, useValue: notificationsService },
+        { provide: DiscordNotifierService, useValue: discordNotifierService },
       ],
     }).compile();
 
@@ -140,6 +150,7 @@ describe('DonationsService', () => {
         tipo: 'OPCIONAL',
         estado: 'PENDIENTE',
         evidenciaUrl,
+        ship: { nombre: 'chilenita' },
       });
 
       const result = await service.createRequest(
@@ -158,9 +169,29 @@ describe('DonationsService', () => {
           estado: 'PENDIENTE',
           evidenciaUrl,
         },
+        include: { ship: { select: { nombre: true } } },
       });
       expect(result.estado).toBe('PENDIENTE');
       expect(result.tipo).toBe('OPCIONAL');
+    });
+
+    it('avisa por el canal de acciones de Discord al quedar pendiente de revisión', async () => {
+      prisma.ship.findMany.mockResolvedValue([{ id: 'ship-1' }]);
+      prisma.donation.create.mockResolvedValue({
+        id: 'donation-1',
+        shipId: 'ship-1',
+        ...validInput,
+        tipo: 'OPCIONAL',
+        estado: 'PENDIENTE',
+        evidenciaUrl,
+        ship: { nombre: 'chilenita' },
+      });
+
+      await service.createRequest('user-1', validInput, evidenciaUrl);
+
+      expect(discordNotifierService.enviarAccionAdmin).toHaveBeenCalledWith(
+        expect.stringContaining('chilenita'),
+      );
     });
 
     it('usa el shipId indicado si se pasa explícitamente y pertenece al jugador', async () => {
@@ -168,7 +199,10 @@ describe('DonationsService', () => {
         id: 'ship-2',
         userId: 'user-1',
       });
-      prisma.donation.create.mockResolvedValue({ id: 'donation-1' });
+      prisma.donation.create.mockResolvedValue({
+        id: 'donation-1',
+        ship: { nombre: 'chilenita' },
+      });
 
       await service.createRequest(
         'user-1',
@@ -363,9 +397,10 @@ describe('DonationsService', () => {
     it('sube la evidencia a una donación propia, pendiente y sin evidencia previa', async () => {
       prisma.donation.findUnique.mockResolvedValue({
         id: 'donation-1',
-        ship: { userId: 'user-1' },
+        ship: { userId: 'user-1', nombre: 'chilenita' },
         estado: 'PENDIENTE',
         evidenciaUrl: null,
+        motivo: 'Multa pendiente',
       });
       prisma.donation.update.mockResolvedValue({
         id: 'donation-1',
@@ -383,6 +418,26 @@ describe('DonationsService', () => {
         data: { evidenciaUrl },
       });
       expect(result.evidenciaUrl).toBe(evidenciaUrl);
+    });
+
+    it('avisa por el canal de acciones de Discord al quedar pendiente de revisión', async () => {
+      prisma.donation.findUnique.mockResolvedValue({
+        id: 'donation-1',
+        ship: { userId: 'user-1', nombre: 'chilenita' },
+        estado: 'PENDIENTE',
+        evidenciaUrl: null,
+        motivo: 'Multa pendiente',
+      });
+      prisma.donation.update.mockResolvedValue({
+        id: 'donation-1',
+        evidenciaUrl,
+      });
+
+      await service.attachEvidence('donation-1', 'user-1', evidenciaUrl);
+
+      expect(discordNotifierService.enviarAccionAdmin).toHaveBeenCalledWith(
+        expect.stringContaining('chilenita'),
+      );
     });
 
     it('lanza NotFoundException si la donación no existe', async () => {

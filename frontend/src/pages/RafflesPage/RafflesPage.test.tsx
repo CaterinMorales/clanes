@@ -6,8 +6,10 @@ import { MemoryRouter } from 'react-router-dom';
 import { RafflesPage } from './RafflesPage';
 import { fetchCurrentUser } from '../../features/users/api';
 import {
+  actualizarVisibilidadSorteo,
   createSorteo,
   fetchSorteos,
+  fetchSorteosPublicados,
   publicarSorteo,
   updateSorteo,
 } from '../../features/raffles/api';
@@ -21,9 +23,11 @@ vi.mock('../../features/users/api', () => ({
 }));
 vi.mock('../../features/raffles/api', () => ({
   fetchSorteos: vi.fn(),
+  fetchSorteosPublicados: vi.fn(),
   createSorteo: vi.fn(),
   updateSorteo: vi.fn(),
   publicarSorteo: vi.fn(),
+  actualizarVisibilidadSorteo: vi.fn(),
 }));
 vi.mock('../../features/players/api', () => ({
   fetchPlayers: vi.fn(),
@@ -43,9 +47,11 @@ vi.mock('../../components/ConfirmDialog/ConfirmDialog', () => ({
 
 const mockedFetchCurrentUser = vi.mocked(fetchCurrentUser);
 const mockedFetchSorteos = vi.mocked(fetchSorteos);
+const mockedFetchSorteosPublicados = vi.mocked(fetchSorteosPublicados);
 const mockedCreateSorteo = vi.mocked(createSorteo);
 const mockedUpdateSorteo = vi.mocked(updateSorteo);
 const mockedPublicarSorteo = vi.mocked(publicarSorteo);
+const mockedActualizarVisibilidadSorteo = vi.mocked(actualizarVisibilidadSorteo);
 const mockedFetchPlayers = vi.mocked(fetchPlayers);
 
 const barco: PlayerRow = {
@@ -89,6 +95,7 @@ const sorteoBorrador: Sorteo = {
   estado: 'BORRADOR',
   fechaInicio: '2026-08-01T12:00:00.000Z',
   incluirTodosLosBarcos: true,
+  visibleParaJugadores: true,
   createdAt: '2026-07-01T00:00:00.000Z',
   updatedAt: '2026-07-01T00:00:00.000Z',
   premios: [
@@ -118,16 +125,20 @@ describe('RafflesPage', () => {
     vi.clearAllMocks();
   });
 
-  it('bloquea el acceso a un jugador que no es admin', async () => {
+  it('un jugador ve el listado de solo lectura en vez de la administración de sorteos', async () => {
     mockedFetchCurrentUser.mockResolvedValue(jugador);
-    mockedFetchPlayers.mockResolvedValue([]);
-    mockedFetchSorteos.mockResolvedValue([]);
+    mockedFetchSorteosPublicados.mockResolvedValue([
+      { ...sorteoBorrador, estado: 'PUBLICADO' },
+    ]);
 
     renderPage();
 
+    expect(await screen.findByText('Sorteo de temporada')).toBeInTheDocument();
+    expect(mockedFetchSorteos).not.toHaveBeenCalled();
+    expect(mockedFetchPlayers).not.toHaveBeenCalled();
     expect(
-      await screen.findByText('Solo un administrador puede gestionar sorteos.'),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: 'Publicar' }),
+    ).not.toBeInTheDocument();
   });
 
   it('muestra el listado de sorteos con tipo y estado traducidos', async () => {
@@ -307,6 +318,51 @@ describe('RafflesPage', () => {
 
     await waitFor(() => {
       expect(mockedPublicarSorteo).toHaveBeenCalledWith('sorteo-1');
+    });
+  });
+
+  it('no muestra el control de visibilidad para un sorteo en borrador', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    mockedFetchPlayers.mockResolvedValue([barco]);
+    mockedFetchSorteos.mockResolvedValue([sorteoBorrador]);
+
+    renderPage();
+
+    await screen.findByText('Sorteo de temporada');
+    expect(
+      screen.queryByRole('checkbox', {
+        name: 'Visible para jugadores: Sorteo de temporada',
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('un admin puede alternar la visibilidad de un sorteo publicado', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    mockedFetchPlayers.mockResolvedValue([barco]);
+    mockedFetchSorteos.mockResolvedValue([
+      { ...sorteoBorrador, estado: 'PUBLICADO' },
+    ]);
+    mockedActualizarVisibilidadSorteo.mockResolvedValue({
+      ...sorteoBorrador,
+      estado: 'PUBLICADO',
+      visibleParaJugadores: false,
+    });
+
+    const user = userEvent.setup();
+    renderPage();
+
+    const checkbox = await screen.findByRole('checkbox', {
+      name: 'Visible para jugadores: Sorteo de temporada',
+    });
+    expect(checkbox).toBeChecked();
+
+    await user.click(checkbox);
+
+    await waitFor(() => {
+      expect(mockedActualizarVisibilidadSorteo).toHaveBeenCalledWith(
+        'sorteo-1',
+        false,
+      );
     });
   });
 
