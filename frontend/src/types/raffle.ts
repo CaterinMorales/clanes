@@ -15,6 +15,7 @@ export interface SorteoPremio {
   descripcion: string | null;
   imagenUrl: string | null;
   orden: number;
+  cantidadAlAgua: number;
 }
 
 export interface SorteoParticipante {

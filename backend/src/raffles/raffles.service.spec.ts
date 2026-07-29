@@ -194,6 +194,48 @@ describe('RafflesService', () => {
       );
     });
 
+    it('persiste cantidadAlAgua en 0 por defecto si no se envía', async () => {
+      await service.create(azarInput);
+
+      expect(tx.sorteoPremio.createMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ cantidadAlAgua: 0 })],
+      });
+    });
+
+    it('persiste cantidadAlAgua con el valor enviado', async () => {
+      const input: CreateSorteoInput = {
+        ...azarInput,
+        premios: [{ nombre: 'Cofre legendario', orden: 0, cantidadAlAgua: 2 }],
+      };
+
+      await service.create(input);
+
+      expect(tx.sorteoPremio.createMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ cantidadAlAgua: 2 })],
+      });
+    });
+
+    it('rechaza un premio con cantidadAlAgua negativa', async () => {
+      const input: CreateSorteoInput = {
+        ...azarInput,
+        premios: [{ nombre: 'Cofre legendario', orden: 0, cantidadAlAgua: -1 }],
+      };
+
+      await expect(service.create(input)).rejects.toThrow(BadRequestException);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('rechaza un premio con cantidadAlAgua no entera', async () => {
+      const input: CreateSorteoInput = {
+        ...azarInput,
+        premios: [
+          { nombre: 'Cofre legendario', orden: 0, cantidadAlAgua: 1.5 },
+        ],
+      };
+
+      await expect(service.create(input)).rejects.toThrow(BadRequestException);
+    });
+
     it('rechaza AZAR sin incluirTodosLosBarcos y sin participantes', async () => {
       const input: CreateSorteoInput = {
         ...azarInput,

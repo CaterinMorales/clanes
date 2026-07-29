@@ -3,7 +3,6 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useQuery } from '@tanstack/react-query';
 import { fetchDashboardResumen } from '../../features/dashboard/api';
 import type { RankingBarco, MovimientoReciente } from '../../types/dashboard';
-import type { Moneda } from '../../types/donation';
 import { DataTable } from '../../components/DataTable/DataTable';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { isAdminOrAbove } from '../../lib/roles';
@@ -12,9 +11,15 @@ import { clearToken } from '../../lib/session';
 import { ApiError } from '../../lib/api';
 import styles from './DashboardPage.module.scss';
 
-interface RankingRow extends RankingBarco {
-  moneda: Moneda;
-}
+const RANKING_COLUMNS: ColumnDef<RankingBarco, unknown>[] = [
+  { accessorKey: 'nombreBarco', header: 'Barco' },
+  { accessorKey: 'idCuenta', header: 'ID de cuenta' },
+  {
+    accessorKey: 'total',
+    header: 'Donado',
+    cell: ({ getValue }) => formatMonto(getValue<number>()),
+  },
+];
 
 export function DashboardPage() {
   const [desde, setDesde] = useState('');
@@ -50,26 +55,6 @@ export function DashboardPage() {
     );
   }
 
-  const rankingRows: RankingRow[] = resumenQuery.data
-    ? (['ORO', 'PERLAS'] as Moneda[]).flatMap((moneda) =>
-        resumenQuery.data.rankingBarcos[moneda].map((fila) => ({
-          ...fila,
-          moneda,
-        })),
-      )
-    : [];
-
-  const rankingColumns: ColumnDef<RankingRow, unknown>[] = [
-    { accessorKey: 'nombreBarco', header: 'Barco' },
-    { accessorKey: 'idCuenta', header: 'ID de cuenta' },
-    { accessorKey: 'moneda', header: 'Moneda' },
-    {
-      accessorKey: 'total',
-      header: 'Donado',
-      cell: ({ getValue }) => formatMonto(getValue<number>()),
-    },
-  ];
-
   const actividadColumns: ColumnDef<MovimientoReciente, unknown>[] = [
     {
       accessorKey: 'fecha',
@@ -100,7 +85,7 @@ export function DashboardPage() {
   return (
     <div className={styles.wrapper}>
       <header className={styles.header}>
-        <h1>Dashboard</h1>
+        <h1>Panel</h1>
       </header>
 
       <div className={styles.filters}>
@@ -136,15 +121,27 @@ export function DashboardPage() {
           </section>
 
           {isAdmin && (
-            <section className={styles.listSection}>
-              <h2>Ranking de aportantes</h2>
-              <DataTable
-                data={rankingRows}
-                columns={rankingColumns}
-                fileName="ranking-aportantes"
-                emptyMessage="No hay donaciones aprobadas en el rango seleccionado."
-              />
-            </section>
+            <>
+              <section className={styles.listSection}>
+                <h2>Ranking de aportantes (ORO)</h2>
+                <DataTable
+                  data={resumenQuery.data.rankingBarcos.ORO}
+                  columns={RANKING_COLUMNS}
+                  fileName="ranking-aportantes-oro"
+                  emptyMessage="Sin aportantes en este rango."
+                />
+              </section>
+
+              <section className={styles.listSection}>
+                <h2>Ranking de aportantes (PERLAS)</h2>
+                <DataTable
+                  data={resumenQuery.data.rankingBarcos.PERLAS}
+                  columns={RANKING_COLUMNS}
+                  fileName="ranking-aportantes-perlas"
+                  emptyMessage="Sin aportantes en este rango."
+                />
+              </section>
+            </>
           )}
 
           <section className={styles.listSection}>

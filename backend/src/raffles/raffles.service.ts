@@ -19,6 +19,7 @@ export interface CreateSorteoPremioInput {
   descripcion?: string;
   imagenUrl?: string;
   orden: number;
+  cantidadAlAgua?: number;
 }
 
 export interface CreateSorteoReglaTicketInput {
@@ -679,6 +680,7 @@ export class RafflesService {
         descripcion: premio.descripcion?.trim(),
         imagenUrl: premio.imagenUrl,
         orden: premio.orden,
+        cantidadAlAgua: premio.cantidadAlAgua ?? 0,
       })),
     });
 
@@ -745,6 +747,14 @@ export class RafflesService {
       if (typeof premio.orden !== 'number' || premio.orden < 0) {
         throw new BadRequestException(
           'Cada premio debe tener un orden válido.',
+        );
+      }
+      if (
+        premio.cantidadAlAgua !== undefined &&
+        (!Number.isInteger(premio.cantidadAlAgua) || premio.cantidadAlAgua < 0)
+      ) {
+        throw new BadRequestException(
+          'La cantidad a tirar al agua debe ser un número entero mayor o igual a 0.',
         );
       }
     }

@@ -87,6 +87,7 @@ const sorteoAzar: Sorteo = {
       descripcion: null,
       imagenUrl: null,
       orden: 0,
+      cantidadAlAgua: 0,
     },
   ],
   participantes: [],
@@ -185,7 +186,84 @@ describe('RaffleDrawPage', () => {
     });
 
     expect(await screen.findByText('🎉 ¡Tenemos ganador! 🎉')).toBeInTheDocument();
-    expect(screen.getByText('chilenitaa')).toBeInTheDocument();
+    expect(screen.getAllByText('chilenitaa')[0]).toBeInTheDocument();
+    expect(mockedSortearPremio).toHaveBeenCalledTimes(1);
+    expect(mockedTirarAlAguaPremio).not.toHaveBeenCalled();
+  });
+
+  it('con cantidadAlAgua configurado, descarta esa cantidad de resultados automáticamente antes del ganador real', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    mockedFetchSorteo.mockResolvedValue({
+      ...sorteoAzar,
+      premios: [{ ...sorteoAzar.premios[0], cantidadAlAgua: 2 }],
+    });
+    mockedFetchSorteoParticipantes.mockResolvedValue(participantesAzar);
+    mockedSortearPremio
+      .mockResolvedValueOnce({
+        id: 'ganador-1',
+        sorteoId: 'sorteo-1',
+        premioId: 'premio-1',
+        shipId: 'ship-1',
+        fecha: '2026-01-01T00:00:00.000Z',
+        estado: 'VALIDO',
+      })
+      .mockResolvedValueOnce({
+        id: 'ganador-2',
+        sorteoId: 'sorteo-1',
+        premioId: 'premio-1',
+        shipId: 'ship-1',
+        fecha: '2026-01-01T00:00:00.000Z',
+        estado: 'VALIDO',
+      })
+      .mockResolvedValueOnce({
+        id: 'ganador-3',
+        sorteoId: 'sorteo-1',
+        premioId: 'premio-1',
+        shipId: 'ship-2',
+        fecha: '2026-01-01T00:00:00.000Z',
+        estado: 'VALIDO',
+      });
+    mockedTirarAlAguaPremio.mockResolvedValue({
+      id: 'ganador-1',
+      sorteoId: 'sorteo-1',
+      premioId: 'premio-1',
+      shipId: 'ship-1',
+      fecha: '2026-01-01T00:00:00.000Z',
+      estado: 'ANULADO',
+    });
+
+    const user = userEvent.setup({
+      advanceTimers: (ms) => vi.advanceTimersByTime(ms),
+    });
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Girar la ruleta' }));
+
+    await waitFor(() => expect(mockedSortearPremio).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    await waitFor(() => expect(mockedTirarAlAguaPremio).toHaveBeenCalledTimes(1));
+
+    expect(
+      screen.queryByText('🎉 ¡Tenemos ganador! 🎉'),
+    ).not.toBeInTheDocument();
+
+    await waitFor(() => expect(mockedSortearPremio).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    await waitFor(() => expect(mockedTirarAlAguaPremio).toHaveBeenCalledTimes(2));
+
+    await waitFor(() => expect(mockedSortearPremio).toHaveBeenCalledTimes(3));
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+
+    expect(await screen.findByText('🎉 ¡Tenemos ganador! 🎉')).toBeInTheDocument();
+    expect(screen.getAllByText('chilenitaa')[0]).toBeInTheDocument();
+    expect(mockedSortearPremio).toHaveBeenCalledTimes(3);
+    expect(mockedTirarAlAguaPremio).toHaveBeenCalledTimes(2);
   });
 
   it('muestra un error si el sorteo falla (ej. todavía no llegó la fecha de inicio)', async () => {
@@ -241,7 +319,7 @@ describe('RaffleDrawPage', () => {
     await user.click(screen.getByRole('button', { name: 'Asignar premio' }));
 
     expect(await screen.findByText('🎉 ¡Tenemos ganador! 🎉')).toBeInTheDocument();
-    expect(screen.getByText('chilenita')).toBeInTheDocument();
+    expect(screen.getAllByText('chilenita')[0]).toBeInTheDocument();
   });
 
   it('permite "tirar al agua" un premio ya asignado', async () => {

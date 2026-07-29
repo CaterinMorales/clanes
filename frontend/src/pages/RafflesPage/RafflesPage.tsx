@@ -42,6 +42,11 @@ const premioSchema = z.object({
   nombre: z.string().trim().min(1, 'Ingresá el nombre del premio.'),
   descripcion: z.string().trim().optional(),
   imagenUrl: z.string().trim().optional(),
+  cantidadAlAgua: z
+    .number()
+    .int('La cantidad a tirar al agua debe ser un número entero.')
+    .min(0, 'La cantidad a tirar al agua no puede ser negativa.')
+    .max(5, 'La cantidad a tirar al agua no puede ser mayor a 5.'),
 });
 
 const reglaTicketSchema = z.object({
@@ -104,7 +109,7 @@ const DEFAULT_VALUES: FormValues = {
   fechaInicio: '',
   incluirTodosLosBarcos: true,
   participantesShipIds: [],
-  premios: [{ nombre: '', descripcion: '', imagenUrl: '' }],
+  premios: [{ nombre: '', descripcion: '', imagenUrl: '', cantidadAlAgua: 0 }],
   reglasTicket: [],
   criterioRankingCriterio: '',
   criterioRankingFechaDesde: '',
@@ -151,8 +156,9 @@ function sorteoToFormValues(sorteo: Sorteo): FormValues {
             nombre: p.nombre,
             descripcion: p.descripcion ?? '',
             imagenUrl: p.imagenUrl ?? '',
+            cantidadAlAgua: p.cantidadAlAgua,
           }))
-      : [{ nombre: '', descripcion: '', imagenUrl: '' }],
+      : [{ nombre: '', descripcion: '', imagenUrl: '', cantidadAlAgua: 0 }],
     reglasTicket: sorteo.reglasTicket.map((r) => ({
       criterio: r.criterio,
       montoPorTicket: Number(r.montoPorTicket),
@@ -183,6 +189,7 @@ function buildPayload(values: FormValues): CreateSorteoInput {
       descripcion: premio.descripcion || undefined,
       imagenUrl: premio.imagenUrl || undefined,
       orden: index,
+      cantidadAlAgua: premio.cantidadAlAgua,
     })),
     reglasTicket:
       values.tipo === 'TICKETS'
@@ -648,6 +655,25 @@ export function RafflesPage() {
                   {...register(`premios.${index}.imagenUrl`)}
                 />
               </div>
+              <div className={styles.field}>
+                <label htmlFor={`premio-cantidad-al-agua-${index}`}>
+                  Cantidad a tirar al agua
+                </label>
+                <input
+                  id={`premio-cantidad-al-agua-${index}`}
+                  type="number"
+                  min={0}
+                  max={5}
+                  {...register(`premios.${index}.cantidadAlAgua`, {
+                    valueAsNumber: true,
+                  })}
+                />
+                {errors.premios?.[index]?.cantidadAlAgua && (
+                  <span className={styles.error}>
+                    {errors.premios[index]?.cantidadAlAgua?.message}
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 className="btn-secondary"
@@ -665,7 +691,12 @@ export function RafflesPage() {
             type="button"
             className="btn-secondary"
             onClick={() =>
-              premiosArray.append({ nombre: '', descripcion: '', imagenUrl: '' })
+              premiosArray.append({
+                nombre: '',
+                descripcion: '',
+                imagenUrl: '',
+                cantidadAlAgua: 0,
+              })
             }
           >
             Agregar premio

@@ -11,6 +11,7 @@ import {
 import type { ParticipanteAzar, SorteoParticipantesResponse } from '../../types/raffle';
 import { RouletteWheel } from '../../components/RouletteWheel/RouletteWheel';
 import type { RouletteSegment } from '../../components/RouletteWheel/RouletteWheel.utils';
+import { WinnerCelebrationModal } from '../../components/WinnerCelebrationModal/WinnerCelebrationModal';
 import { Alert } from '../../components/Alert/Alert';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
@@ -24,6 +25,10 @@ interface Celebracion {
   premioNombre: string;
   barcoNombre: string;
   idCuenta: string;
+}
+
+function esperar(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function buildSegments(data: SorteoParticipantesResponse): RouletteSegment[] {
@@ -54,6 +59,9 @@ export function RaffleDrawPage() {
   const [targetShipId, setTargetShipId] = useState<string | null>(null);
   const [celebracion, setCelebracion] = useState<Celebracion | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
+  const [alAguaInfo, setAlAguaInfo] = useState<{ actual: number; total: number } | null>(
+    null,
+  );
 
   const sorteoQuery = useQuery({
     queryKey: ['sorteo', id],
@@ -128,9 +136,24 @@ export function RaffleDrawPage() {
     setErrorAccion(null);
     setGirando(true);
     setTargetShipId(null);
-    startSpinSound();
+    setAlAguaInfo(null);
+
+    const premio = sorteo.premios.find((p) => p.id === premioId);
+    const cantidadAlAgua = premio?.cantidadAlAgua ?? 0;
 
     try {
+      for (let i = 0; i < cantidadAlAgua; i++) {
+        startSpinSound();
+        const descartado = await sortearMutation.mutateAsync(premioId);
+        setTargetShipId(descartado.shipId);
+        await esperar(duracionSegundos * 1000);
+        stopSpinSound();
+        setAlAguaInfo({ actual: i + 1, total: cantidadAlAgua });
+        await tirarAlAguaMutation.mutateAsync(premioId);
+      }
+      setAlAguaInfo(null);
+
+      startSpinSound();
       const ganador = await sortearMutation.mutateAsync(premioId);
       setTargetShipId(ganador.shipId);
 
@@ -138,7 +161,6 @@ export function RaffleDrawPage() {
         stopSpinSound();
         setGirando(false);
         const participante = participantePorShipId.get(ganador.shipId);
-        const premio = sorteo.premios.find((p) => p.id === premioId);
         setCelebracion({
           premioNombre: premio?.nombre ?? '',
           barcoNombre: participante?.nombreBarco ?? '',
@@ -149,6 +171,7 @@ export function RaffleDrawPage() {
     } catch (error) {
       stopSpinSound();
       setGirando(false);
+      setAlAguaInfo(null);
       setErrorAccion(
         error instanceof ApiError ? error.message : 'No se pudo sortear el premio.',
       );
@@ -182,22 +205,13 @@ export function RaffleDrawPage() {
 
       {errorAccion && <Alert variant="error">{errorAccion}</Alert>}
 
-      {celebracion && (
-        <div className={styles.celebration}>
-          <p className={styles.celebrationTitle}>🎉 ¡Tenemos ganador! 🎉</p>
-          <p>
-            <strong>{celebracion.barcoNombre}</strong> ({celebracion.idCuenta}) ganó{' '}
-            <strong>{celebracion.premioNombre}</strong>
-          </p>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => setCelebracion(null)}
-          >
-            Cerrar
-          </button>
-        </div>
-      )}
+      <WinnerCelebrationModal
+        open={!!celebracion}
+        premioNombre={celebracion?.premioNombre ?? ''}
+        barcoNombre={celebracion?.barcoNombre ?? ''}
+        idCuenta={celebracion?.idCuenta ?? ''}
+        onClose={() => setCelebracion(null)}
+      />
 
       <section className={styles.section}>
         <h2>Premios pendientes</h2>
@@ -246,6 +260,11 @@ export function RaffleDrawPage() {
               disabled={girando}
             />
           </div>
+          {alAguaInfo && (
+            <p className={styles.alAgua}>
+              ¡Al agua! ({alAguaInfo.actual}/{alAguaInfo.total})
+            </p>
+          )}
           <RouletteWheel
             segments={segments}
             spinning={girando}

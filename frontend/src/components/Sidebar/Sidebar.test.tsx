@@ -108,6 +108,21 @@ describe('Sidebar', () => {
     });
   });
 
+  it('muestra el ítem "Panel" apuntando a /dashboard, no "Dashboard"', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    mockedFetchNotifications.mockResolvedValue([]);
+    mockedFetchPendingUsers.mockResolvedValue([]);
+
+    renderSidebar();
+
+    const panelLinks = await screen.findAllByRole('link', { name: 'Panel' });
+    expect(panelLinks.length).toBeGreaterThan(0);
+    expect(panelLinks[0]).toHaveAttribute('href', '/dashboard');
+    expect(
+      screen.queryByRole('link', { name: 'Dashboard' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('el grupo "Donaciones" empieza colapsado y se expande al hacer clic (admin)', async () => {
     mockedFetchCurrentUser.mockResolvedValue(admin);
     mockedFetchNotifications.mockResolvedValue([]);

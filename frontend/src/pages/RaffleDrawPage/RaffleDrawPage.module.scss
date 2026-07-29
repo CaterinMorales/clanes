@@ -75,28 +75,14 @@
   flex-wrap: wrap;
 }
 
-.celebration {
-  padding: 1rem;
-  border-radius: 8px;
-  border: 1px solid var(--color-accent);
+.alAgua {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
   background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-weight: 600;
   text-align: center;
-  margin-bottom: 1.5rem;
-  animation: celebrate 0.4s ease-out;
 }
 
-.celebrationTitle {
-  font-size: 1.2rem;
-  margin: 0 0 0.4rem;
-}
-
-@keyframes celebrate {
-  from {
-    transform: scale(0.9);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}

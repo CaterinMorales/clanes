@@ -32,7 +32,7 @@ function isNavGroup(item: NavItem): item is NavGroupItem {
 
 const ADMIN_ITEMS: NavItem[] = [
   { to: '/inicio', label: 'Inicio' },
-  { to: '/dashboard', label: 'Dashboard' },
+  { to: '/dashboard', label: 'Panel' },
   { to: '/admin/pendientes', label: 'Solicitudes pendientes' },
   { to: '/barcos', label: 'Mis barcos' },
   { to: '/jugadores', label: 'Jugadores del clan' },
@@ -53,7 +53,7 @@ const ADMIN_ITEMS: NavItem[] = [
 
 const JUGADOR_ITEMS: NavItem[] = [
   { to: '/inicio', label: 'Inicio' },
-  { to: '/dashboard', label: 'Dashboard' },
+  { to: '/dashboard', label: 'Panel' },
   { to: '/barcos', label: 'Mis barcos' },
   { to: '/jugadores', label: 'Jugadores del clan' },
   { to: '/donaciones', label: 'Donaciones' },

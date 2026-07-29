@@ -99,7 +99,7 @@ const sorteoBorrador: Sorteo = {
   createdAt: '2026-07-01T00:00:00.000Z',
   updatedAt: '2026-07-01T00:00:00.000Z',
   premios: [
-    { id: 'premio-1', nombre: 'Cofre legendario', descripcion: null, imagenUrl: null, orden: 0 },
+    { id: 'premio-1', nombre: 'Cofre legendario', descripcion: null, imagenUrl: null, orden: 0, cantidadAlAgua: 0 },
   ],
   participantes: [],
   reglasTicket: [],
@@ -190,7 +190,13 @@ describe('RafflesPage', () => {
           tipo: 'AZAR',
           incluirTodosLosBarcos: true,
           participantesShipIds: undefined,
-          premios: [expect.objectContaining({ nombre: 'Cofre de prueba', orden: 0 })],
+          premios: [
+          expect.objectContaining({
+            nombre: 'Cofre de prueba',
+            orden: 0,
+            cantidadAlAgua: 0,
+          }),
+        ],
         }),
       );
     });
