@@ -1128,12 +1128,12 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 
 ---
 
-## Etapa 44 — Separación visual entre "Crear regla" y la tabla en "Reglas de donación"
+## Etapa 44 — Separación visual entre "Crear regla" y la tabla en "Reglas de donación" (COMPLETA)
 
 **Origen:** pedido de la usuaria — en `DonationRulesPage.tsx`, el botón "Crear regla" queda pegado visualmente a la tabla de reglas existentes, sin espacio que separe ambos bloques.
 
 #### [44.1] Frontend: espaciado entre el botón "Crear regla" y la tabla
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** en `DonationRulesPage.module.scss`, agregar margen inferior al `<form>` que contiene el botón "Crear regla" (o margen superior al bloque de la `DataTable`) en `DonationRulesPage.tsx`, de forma que quede un espacio claro entre el botón/los `Alert` de resultado y la tabla que sigue. Cambio puramente visual (CSS), sin tocar lógica ni markup funcional.
 - **Verificación:** capturar/revisar visualmente la pantalla "Reglas de donación" (rol admin) antes y después del cambio, confirmando que el espacio es consistente con el resto de la UI (mismo criterio de espaciado que otras pantallas con formulario + tabla, si existe un patrón ya establecido — revisar `frontend/src/pages/*/*.module.scss` de pantallas similares como `DonationsPage` antes de inventar un valor nuevo).
 - **Prueba unitaria:** no aplica (cambio de CSS puro, sin lógica que testear).
@@ -1142,7 +1142,7 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 
 ---
 
-## Etapa 45 — Permitir modificar una donación ya creada
+## Etapa 45 — Permitir modificar una donación ya creada (COMPLETA)
 
 **Origen:** pedido de la usuaria. Hoy, una vez creada una `Donation` (por cualquiera de sus vías: solicitud del jugador, carga directa del admin, o generada por una regla), solo se puede aprobar, rechazar o adjuntar evidencia (`donations.controller.ts`) — no existe ningún endpoint ni pantalla para corregir sus datos (monto, moneda, motivo, barco) si se cargó algo mal.
 
@@ -1154,13 +1154,13 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **Reutiliza el patrón de `AdminDonationForm.tsx`** para el formulario (mismos campos, misma validación con zod) en vez de crear un componente desde cero.
 
 #### [45.1] Backend: endpoint para editar una donación pendiente
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** `donations.service.ts#updateDonation(id, input)` — valida que la donación exista (`NotFoundException`) y que su `estado` sea `PENDIENTE` (si no, `BadRequestException` explicando que solo se editan donaciones pendientes); si `shipId` cambia, valida que el nuevo barco exista. Actualiza `monto`/`moneda`/`motivo`/`shipId` con `prisma.donation.update`. Endpoint nuevo `PATCH /donations/:id` en `donations.controller.ts`, `@UseGuards(RolesGuard)` + `@Roles(Role.ADMIN)` (mismo patrón que `create`/`findAll`).
 - **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, editar una donación pendiente real (monto/motivo) vía `curl` con un JWT de admin y confirmar el cambio en la tabla `Donation` con `docker exec clanes-postgres psql ...`; confirmar que intentar editar una ya `APROBADA` devuelve el error esperado.
 - **Prueba unitaria:** `donations.service.spec.ts` — edita correctamente una `PENDIENTE`; rechaza editar una `APROBADA`/`RECHAZADA`; rechaza si el barco nuevo no existe.
 
 #### [45.2] Frontend: acción "Editar" en el listado de donaciones (`DonationsList.tsx`)
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** en `features/donations/api.ts`, agregar `updateDonation(id, input)` (`PATCH /donations/:id`). En `DonationsList.tsx`, la columna "Acciones" gana un botón "Editar" (visible solo si `donation.estado === 'PENDIENTE'`, igual que "Aprobar"/"Rechazar") que abre un formulario (modal o fila expandible, reutilizando la estructura de campos de `AdminDonationForm.tsx`) prellenado con los datos actuales; al guardar, invalida `['donations']`/`['donations-pending']` igual que las demás mutaciones de esta pantalla.
 - **Verificación:** editar una donación pendiente desde la pantalla, confirmar que la tabla refleja el cambio sin recargar. Confirmar que una donación ya aprobada/rechazada no muestra el botón "Editar".
 - **Prueba unitaria:** `DonationsList.test.tsx` — el botón "Editar" aparece solo en pendientes; enviar el formulario llama a `updateDonation` con el `id` y los campos correctos; error del backend se muestra en un `Alert`.
@@ -1182,13 +1182,13 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **Límite de tamaño/tipo de archivo** en el `FileInterceptor` del nuevo endpoint, mismo criterio (si existe) que el interceptor de evidencias de donación — revisar `donations.controller.ts` antes de definir un límite distinto sin motivo.
 
 #### [46.1] Backend: campo `imagenUrl` en `Ship` + endpoint self-service de subida
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** migración Prisma que agrega `imagenUrl String?` a `model Ship`. Nuevo endpoint `PATCH /ships/:id/imagen` (multipart, campo `imagen`) en `ships.controller.ts`, usando `CloudinaryService` para subir el archivo y guardar la URL resultante; valida que el `id` del barco pertenezca al usuario autenticado (`ships.service.ts#updateMine` ya tiene ese chequeo — reutilizar el mismo criterio, no duplicarlo). `GET /players` (`players.controller.ts`/`ships.service.ts`, el que alimenta `PlayersPage`) debe incluir `imagenUrl` en su resultado.
 - **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, subir una imagen real a un barco de prueba vía `curl -F` (ruta relativa, no absoluta — ver nota de entorno) con un JWT del dueño, confirmar la URL en `docker exec clanes-postgres psql ...`; confirmar que otro jugador (no dueño) recibe error al intentar subir la imagen de un barco ajeno.
 - **Prueba unitaria:** `ships.service.spec.ts` — sube y guarda la URL correctamente; rechaza si el usuario no es dueño del barco.
 
 #### [46.2] Frontend: subir imagen de barco (self-service) y mostrarla en "Jugadores"
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** en `features/ships/api.ts` (o el archivo equivalente de `ships`), agregar `uploadShipImage(shipId, file)`. En la pantalla donde el jugador ya gestiona sus barcos (`DeclareShipsPage.tsx` u otra si hay una más específica para "mis barcos" — confirmar cuál antes de asumir), agregar un control de subida de imagen por barco, reutilizando el patrón de input de archivo + preview ya usado para evidencias de donación. En `PlayersPage.tsx`, la columna `nombreBarco` (o una nueva antes de ella) muestra la miniatura de `imagenUrl` si existe, o un placeholder si no.
 - **Verificación:** subir una imagen real a un barco propio desde la pantalla correspondiente, confirmar que aparece en "Jugadores" sin recargar (invalidar `['players']` al subir). Confirmar el placeholder en barcos sin imagen.
 - **Prueba unitaria:** test de componente para el control de subida (llama al endpoint con el `shipId` y archivo correctos); `PlayersPage.test.tsx` — muestra la miniatura cuando `imagenUrl` existe, el placeholder cuando no.
@@ -1215,13 +1215,13 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **Reutiliza `DataTable`** para el ranking/actividad reciente, consistente con el resto del sistema.
 
 #### [47.1] Backend: endpoint de resumen/estadísticas del clan
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** nuevo módulo `dashboard` (o extender uno existente si hay un candidato más natural — revisar `clan-settings` antes de crear uno nuevo). Endpoint `GET /dashboard/resumen?desde=&hasta=` que devuelve: total donado por moneda en el rango, ranking de barcos por monto donado (top N configurable), últimos N movimientos aprobados. Todo vía `groupBy`/`aggregate`/`findMany` con `orderBy`+`take`, sin traer registros de más.
 - **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, pedir el resumen vía `curl` con datos reales de prueba y confirmar que los totales/ranking coinciden con lo esperado calculado a mano.
 - **Prueba unitaria:** `dashboard.service.spec.ts` — totales correctos por moneda, ranking ordenado correctamente, respeta el rango de fechas.
 
 #### [47.2] Frontend: pantalla/sección de Dashboard
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** nueva pantalla (o sección de "Inicio") que consume `GET /dashboard/resumen`, con selector de rango de fechas, tarjetas de totales, tabla de ranking (`DataTable`) y lista de actividad reciente. Contenido ajustado por rol (jugador ve agregados generales, admin ve el detalle completo).
 - **Verificación:** revisar visualmente con datos reales de prueba que los números coinciden con el backend.
 - **Prueba unitaria:** test de componente — renderiza totales/ranking/actividad a partir de datos mockeados; selector de fechas dispara un nuevo fetch con los parámetros correctos.
@@ -1250,13 +1250,13 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **No reemplaza las notificaciones internas (`Notification`)** — es un canal adicional en paralelo, mismo criterio que Etapa 43 ("capa adicional, no sustituto").
 
 #### [48.1] Backend: servicio de envío a Discord + configuración de los dos webhooks
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** migración que agrega `discordWebhookUrl String?` y `discordWebhookAccionesUrl String?` a `ClanSettings`. Nuevo `DiscordNotifierService` con métodos `enviarGeneral(mensaje: string)` y `enviarAccionAdmin(mensaje: string)`, cada uno hace `POST` al webhook correspondiente (si está configurado) usando `fetch`/`axios`, envueltos en try/catch que solo loguea el error sin relanzar. Se invoca `enviarGeneral` desde los mismos puntos donde ya se crea una `Notification` interna para donaciones/multas/sorteos; se invoca `enviarAccionAdmin` desde `donations.service.ts#attachEvidence` (o donde quede la evidencia lista para revisión) y desde el flujo de registro de un usuario nuevo (`users.service.ts`, alta en estado pendiente de aprobación) — revisar ambos servicios antes de decidir el mejor punto de inyección, evitar duplicar la lista de "cuándo notificar" en dos lugares distintos.
 - **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, configurar ambos webhooks reales apuntando a dos canales de prueba distintos (ej. un servidor de Discord propio), disparar una donación pendiente de revisión y una solicitud de ingreso nueva, confirmar que cada una llega al canal correcto y no al otro. Confirmar que sin ningún webhook configurado el flujo normal sigue funcionando sin error.
 - **Prueba unitaria:** `discord-notifier.service.spec.ts` — construye el mensaje esperado por tipo de evento; cada método llama solo a su webhook correspondiente; no lanza si el `POST` falla; no intenta enviar si el webhook correspondiente no está configurado.
 
 #### [48.2] Frontend: campos para configurar los dos webhooks en "Configuración del clan"
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** en la pantalla donde ya se edita `ClanSettings` (`teamspeakUrl`/`discordUrl`/etc.), agregar los campos `discordWebhookUrl` ("Webhook de Discord — avisos generales") y `discordWebhookAccionesUrl` ("Webhook de Discord — requiere tu acción"), con texto de ayuda que aclare la diferencia entre ambos. Admin/super admin only (mismo guard que el resto de esa pantalla).
 - **Verificación:** configurar ambos webhooks desde la pantalla, confirmar que persisten por separado y que cada evento posterior llega al canal correcto.
 - **Prueba unitaria:** test de componente — ambos campos nuevos se envían correctamente al guardar, de forma independiente.
@@ -1277,11 +1277,77 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **No es una tarea de backend**: el bloqueo real ya existe (`ApprovedGuard`); esto es puramente UX para que el jugador entienda por qué no puede hacer nada todavía, en vez de ver una pantalla vacía o errores sueltos.
 
 #### [49.1] Frontend: pantalla/ventana de "acceso pendiente de aprobación"
-- **Estado:** [ ] Pendiente
+- **Estado:** [x] Hecho
 - **Descripción:** `UserStatus` tiene cuatro valores (`PENDIENTE`, `APROBADO`, `RECHAZADO`, `DESACTIVADO`) — esta etapa solo cubre `PENDIENTE` (recién registrado, esperando revisión); `RECHAZADO`/`DESACTIVADO` quedan fuera de alcance (podrían necesitar su propio mensaje en una tarea aparte, no asumir el mismo texto). `RoleRedirect.tsx` verifica `data.estado === 'PENDIENTE'` y en ese caso renderiza el aviso en vez de navegar a `/inicio`. Componente nuevo (ej. `PendingApprovalNotice.tsx`) con el mensaje y un botón "Cerrar sesión" que llama a `clearToken()` y navega a `/`.
 - **Verificación:** con un usuario de prueba recién creado (estado `PENDIENTE` real en la base local), loguearse con un JWT válido y confirmar que aparece el aviso en vez del inicio; confirmar que tras aprobar al usuario (`PATCH /users/:id/approve`) y volver a entrar, ya accede normalmente a `/inicio`.
 - **Prueba unitaria:** `RoleRedirect.test.tsx` — con `estado: 'PENDIENTE'` muestra el aviso y no navega a `/inicio`; con `estado: 'APROBADO'` navega a `/inicio` como hoy. Test de componente para `PendingApprovalNotice` (el botón cierra sesión y redirige a `/`).
 
 **Definición de hecho de la etapa:** un jugador que se loguea con Google por primera vez, y todavía no fue aprobado por un administrador, ve de inmediato un aviso claro pidiéndole que le avise a su administrador para que apruebe su acceso — no llega a una pantalla de inicio vacía o rota.
+
+---
+
+## Etapa 50 — Rediseño del ranking de sorteos: tabla ordenada, barra de progreso, visibilidad para jugadores y top 10 en Inicio
+
+**Origen:** pedido de la usuaria. Hoy el ranking de participantes de un sorteo (`RaffleDetailPage.tsx`) se muestra como un listado (`<ol>`) simple, y el progreso hacia el próximo ticket se muestra como texto ("te faltan 9.000.000 ORO para tu próximo ticket"). Además, la pantalla de administración de sorteos (`/sorteos`) solo está en el `Sidebar` para admin/super admin — un jugador no tiene ningún punto de entrada en el menú para ver la lista de sorteos, aunque el backend (`GET /sorteos/publicados`, `GET /sorteos/:id`, `GET /sorteos/:id/participantes`) ya lo permite vía `@Roles(Role.JUGADOR, Role.ADMIN)`. Tampoco existe hoy una forma de ocultar un sorteo ya publicado de la vista de los jugadores sin tocar su `estado` (que además dispara notificaciones/anuncios si se vuelve a publicar).
+
+**Diseño propuesto:**
+
+- **Tabla ordenada en vez de listado:** el backend ya devuelve los participantes de tipo `TICKETS`/`RANKING` ordenados de mayor a menor (`raffles.service.ts`, `.sort((a, b) => b.tickets - a.tickets)` / `.sort((a, b) => b.valor - a.valor)`) — el cambio es puramente de presentación en el frontend, reemplazar el `<ol>` por el componente `DataTable` ya usado en el resto del sistema. `AZAR` no tiene una métrica de "quién lleva más" (es un sorteo por participación, no por puntaje), así que ese caso puede mantenerse como listado simple o como tabla sin orden de ranking — decidir al implementar cuál resulta más claro.
+- **Barra de progreso en vez de texto:** en vez de "(te faltan 9.000.000 ORO para tu próximo ticket)", mostrar una barra de progreso visual con el texto "5.000.000 / 14.000.000" (formateado con `formatMonto`) dentro de la barra, representando el monto acumulado en el ciclo actual contra el monto total necesario para el próximo ticket. Esto requiere que el backend exponga el monto acumulado actual del ciclo (hoy solo devuelve lo que falta, no el total ni el acumulado) — sub-tarea de backend antes de la de frontend.
+- **Visibilidad independiente del `estado` del sorteo:** nuevo campo (ej. `Sorteo.visibleParaJugadores`), por defecto `true` para no ocultar retroactivamente sorteos ya publicados. Un admin puede ocultar/mostrar un sorteo `PUBLICADO`/`EN_CURSO`/`FINALIZADO` a los jugadores sin cambiar su ciclo de vida ni volver a disparar notificaciones/anuncios (a diferencia de `publicar()`, que si se revirtiera y volviera a ejecutarse re-notificaría a todo el clan). No aplica a `BORRADOR`, que ya es invisible para jugadores por su propio estado.
+- **Punto de entrada para jugadores:** nueva pantalla (o vista simplificada de la existente) listando los sorteos visibles, con un ítem nuevo en `JUGADOR_ITEMS` del `Sidebar.tsx`. Cada fila enlaza a `/sorteos/:id`, ya accesible para jugadores.
+- **Top 10 en Inicio:** junto al `RaffleCountdown` ya existente (que ya elige el sorteo "vigente" más relevante vía `getRelevantSorteo`), mostrar el top 10 de participantes de ese mismo sorteo cuando sea de tipo `TICKETS`/`RANKING` (no aplica a `AZAR`), reutilizando `GET /sorteos/:id/participantes` recortado a los primeros 10.
+- **Listado de participantes debe incluir absolutamente todos los barcos activos, no solo los que ya califican:** hoy `participantesTickets` (`raffles.service.ts`) excluye explícitamente a los barcos con 0 tickets (`.filter((ship) => (ticketsPorBarco.get(ship.id) ?? 0) > 0)`, con un comentario que dice literalmente "Solo participan (aparecen en el listado) barcos con al menos 1 ticket") y `participantesRanking` solo incluye barcos que tienen al menos una donación aprobada en el rango (nace de un `groupBy`, así que un barco sin ninguna donación nunca aparece). Ambos deben listar **todos** los barcos de un jugador con cuenta activa (mismo criterio ya usado en `findBarcosAprobados()`: `user.estado === 'APROBADO'`), mostrando `0` tickets/valor cuando corresponda, en vez de omitirlos. `participantesAzar` ya cumple esto cuando `incluirTodosLosBarcos` está activo, no necesita cambios.
+- **Nota de alcance heredada (multi-clan):** igual que las Etapas 47/48, diseñar sin asumir "un solo clan" donde sea barato hacerlo, sin construir aislamiento multi-tenant real todavía.
+
+#### [50.1] Backend: campo de visibilidad para jugadores, independiente del `estado` del sorteo
+- **Estado:** [x] Hecho
+- **Descripción:** migración que agrega `visibleParaJugadores Boolean @default(true)` a `model Sorteo`. Extender el endpoint de edición existente (`PATCH /sorteos/:id`) para aceptar el campo, o agregar uno dedicado si mezclar visibilidad con la edición completa del sorteo (premios/reglas/etc.) complica el formulario — decidir al implementar. `findPublicados()` (y cualquier otra consulta que ya filtre por `estado` para jugadores) debe filtrar también por `visibleParaJugadores: true`.
+- **Verificación:** con `docker build --no-cache -f Dockerfile .` y el contenedor corriendo, ocultar un sorteo `PUBLICADO` de prueba y confirmar que `GET /sorteos/publicados` deja de devolverlo mientras sigue apareciendo en `GET /sorteos` (admin). Confirmar que un jugador no puede leer el detalle de un sorteo oculto (`GET /sorteos/:id`) si corresponde restringirlo, o documentar explícitamente si el detalle sigue accesible por link directo aunque no liste en "publicados".
+- **Prueba unitaria:** `raffles.service.spec.ts` — `findPublicados()` excluye sorteos con `visibleParaJugadores: false`; el endpoint de actualización persiste el campo correctamente.
+
+#### [50.2] Backend: progreso completo hacia el próximo ticket (acumulado actual + total), no solo lo que falta
+- **Estado:** [x] Hecho
+- **Descripción:** extender `participantesTickets` (`raffles.service.ts`) para devolver, por cada regla aplicable, el monto acumulado dentro del ciclo actual y el total requerido (`montoPorTicket`) — no solo `faltanParaProximoTicket`. Mantener el dato de "falta" si sigue siendo útil, o reemplazarlo por el par actual/total (el frontend puede derivar "falta" de `total - actual` si hiciera falta en algún lado).
+- **Verificación:** con datos reales de prueba, confirmar que `GET /sorteos/:id/participantes` de un sorteo `TICKETS` devuelve el acumulado y el total coincidentes con lo calculado a mano a partir de las donaciones aprobadas del barco en el rango de la regla.
+- **Prueba unitaria:** `raffles.service.spec.ts` — el acumulado y el total son correctos para una regla; correctos cuando el barco combina más de una regla (ej. oro + perlas); el acumulado se resetea a 0 justo después de completar un ticket.
+
+#### [50.3] Frontend: admin puede alternar la visibilidad de un sorteo publicado
+- **Estado:** [x] Hecho
+- **Descripción:** en la pantalla de administración de sorteos (`RafflesPage.tsx`), agregar un control (checkbox/toggle "Visible para jugadores") para sorteos `PUBLICADO`/`EN_CURSO`/`FINALIZADO` (no se muestra para `BORRADOR`, que ya no es visible por su propio estado). Llama al endpoint de `[50.1]`.
+- **Verificación:** alternar la visibilidad desde la pantalla, confirmar que el cambio persiste al recargar y que un jugador deja de/vuelve a ver el sorteo en su listado (una vez implementado `[50.6]`).
+- **Prueba unitaria:** test de componente — el control llama al endpoint con el valor correcto; refleja el estado actual del sorteo.
+
+#### [50.4] Frontend: tabla ordenada de participantes en el detalle del sorteo
+- **Estado:** [x] Hecho
+- **Descripción:** en `RaffleDetailPage.tsx`, reemplazar el `<ol>` de participantes por el componente `DataTable` ya usado en el resto del sistema, con columnas barco/ID de cuenta/tickets o valor de ranking (según el tipo de sorteo). El orden descendente ya viene del backend para `TICKETS`/`RANKING`; para `AZAR` evaluar si conviene mantener el listado simple actual (sin métrica de ranking) en vez de forzar una tabla sin orden significativo.
+- **Verificación:** con datos reales de prueba, confirmar visualmente (sin navegador headless disponible: verificar con tests de componente + revisión de la forma de los datos) que la tabla muestra los participantes ordenados de mayor a menor.
+- **Prueba unitaria:** test de componente — la tabla renderiza los participantes en el orden recibido, con las columnas correctas según el tipo de sorteo.
+
+#### [50.5] Frontend: barra de progreso hacia el próximo ticket
+- **Estado:** [x] Hecho
+- **Descripción:** reemplaza el texto "(te faltan X para tu próximo ticket)" en `RaffleDetailPage.tsx` por una barra de progreso visual (ej. un contenedor con un relleno de ancho `actual/total * 100%`) con el texto "{actual} / {total}" (`formatMonto`) dentro de la barra, usando el dato nuevo de `[50.2]`. Si un barco tiene más de una regla aplicable simultánea (ej. oro + perlas), mostrar una barra por regla, mismo criterio que el texto actual (que ya las lista separadas).
+- **Verificación:** con datos reales de prueba, confirmar que el ancho relativo de la barra y el texto "actual/total" coinciden con lo esperado para distintos escenarios (recién empezado el ciclo, a mitad, a punto de completar un ticket).
+- **Prueba unitaria:** test de componente — el ancho/porcentaje de la barra y el texto se calculan correctamente a partir de `actual`/`total`; se muestra una barra por cada regla aplicable.
+
+#### [50.6] Frontend: pantalla de "Sorteos" visible para jugadores
+- **Estado:** [x] Hecho
+- **Descripción:** nueva entrada en `JUGADOR_ITEMS` del `Sidebar.tsx` ("Sorteos"), apuntando a una pantalla que liste los sorteos visibles para jugadores (`GET /sorteos/publicados`, ya filtrado por `estado`+`visibleParaJugadores` desde `[50.1]`). Evaluar si conviene reusar `RafflesPage.tsx` con una vista de solo lectura para jugadores (sin las acciones de administración) o crear una pantalla nueva más simple — decidir al implementar. Cada fila enlaza a `/sorteos/:id`, ya accesible para jugadores por el guard existente.
+- **Verificación:** como jugador, confirmar que la pantalla nueva lista los sorteos visibles y que un sorteo oculto (`[50.3]`) no aparece.
+- **Prueba unitaria:** test de componente — lista los sorteos devueltos por la API; cada fila enlaza a la ruta de detalle correcta.
+
+#### [50.7] Frontend: top 10 del sorteo vigente visible en Inicio
+- **Estado:** [x] Hecho
+- **Descripción:** en `HomePage.tsx`, junto al `RaffleCountdown` existente, mostrar el top 10 de participantes del sorteo "vigente" (mismo criterio de `getRelevantSorteo` ya usado para elegir qué sorteo destacar en el countdown) cuando sea de tipo `TICKETS`/`RANKING` (no aplica a `AZAR`, que no tiene ranking). Reutiliza `GET /sorteos/:id/participantes`, recortado a los primeros 10 en el frontend (o agregar un parámetro de límite si conviene no traer la lista completa).
+- **Verificación:** con un sorteo `TICKETS`/`RANKING` publicado y visible, confirmar que Inicio muestra el top 10 correcto; confirmar que no se muestra nada si el sorteo vigente es `AZAR` o no hay ninguno.
+- **Prueba unitaria:** test de componente — muestra el top 10 ordenado para `TICKETS`/`RANKING`; no muestra nada para `AZAR` o sin sorteo vigente.
+
+#### [50.8] Backend: el listado de participantes debe incluir todos los barcos con cuenta activa, no solo los que ya califican
+- **Estado:** [x] Hecho
+- **Descripción:** `participantesTickets` (`raffles.service.ts`) hoy filtra explícitamente los barcos con 0 tickets (`.filter((ship) => (ticketsPorBarco.get(ship.id) ?? 0) > 0)`) — quitar ese filtro y usar `findBarcosAprobados()` como base (igual que ya hace `participantesAzar`), devolviendo `tickets: 0` y `faltanParaProximoTicket`/progreso (`[50.2]`) igual para los barcos sin actividad. `participantesRanking` hoy solo incluye barcos con al menos una donación aprobada en el rango (nace del resultado de un `groupBy`, que nunca incluye un barco con 0 donaciones) — reescribir para partir también de `findBarcosAprobados()` y completar `valor: 0` para los que no tengan conteo. `participantesAzar` ya incluye todos los barcos activos cuando `incluirTodosLosBarcos` está activo, no requiere cambios. En los tres casos, "cuenta activa" es el mismo criterio ya usado en `findBarcosAprobados()`: `user.estado === 'APROBADO'`.
+- **Verificación:** con datos reales de prueba, confirmar que un barco aprobado sin ninguna donación en el rango aparece igual en `GET /sorteos/:id/participantes` con `tickets: 0`/`valor: 0`, tanto para un sorteo `TICKETS` como `RANKING`.
+- **Prueba unitaria:** `raffles.service.spec.ts` — un barco sin donaciones aparece en el listado con `tickets: 0` (`TICKETS`) y `valor: 0` (`RANKING`); un barco de un jugador no aprobado (`PENDIENTE`/`RECHAZADO`/`DESACTIVADO`) sigue sin aparecer.
+
+**Definición de hecho de la etapa:** un jugador puede ver, desde el menú lateral, la lista de sorteos visibles y su detalle con un ranking en tabla que incluye a todos los barcos con cuenta activa (no solo a los que ya tienen actividad), ordenado de mayor a menor, con una barra de progreso visual hacia el próximo ticket; un admin puede ocultar/mostrar un sorteo publicado a los jugadores sin alterar su ciclo de vida ni volver a notificar al clan; el top 10 del sorteo vigente aparece directamente en Inicio.
 
 ---

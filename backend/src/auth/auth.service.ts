@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import { User } from '../generated/prisma/client';
 import { calcularNuevaRacha } from './racha.utils';
+import { DiscordNotifierService } from '../discord/discord-notifier.service';
 
 export interface GoogleProfile {
   googleId: string;
@@ -15,6 +16,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly discordNotifierService: DiscordNotifierService,
   ) {}
 
   async validateGoogleUser(profile: GoogleProfile): Promise<User> {
@@ -25,13 +27,17 @@ export class AuthService {
       return existing;
     }
 
-    return this.prisma.user.create({
+    const user = await this.prisma.user.create({
       data: {
         googleId: profile.googleId,
         email: profile.email,
         nombre: profile.nombre,
       },
     });
+    await this.discordNotifierService.enviarAccionAdmin(
+      `Nueva solicitud de ingreso: ${user.nombre} (${user.email}).`,
+    );
+    return user;
   }
 
   /**

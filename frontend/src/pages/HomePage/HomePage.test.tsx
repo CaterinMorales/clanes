@@ -37,6 +37,7 @@ vi.mock('../../features/events/api', () => ({
 }));
 vi.mock('../../features/raffles/api', () => ({
   fetchSorteosPublicados: vi.fn(),
+  fetchSorteoParticipantes: vi.fn(),
 }));
 
 const mockedFetchCurrentUser = vi.mocked(fetchCurrentUser);
@@ -83,6 +84,8 @@ const emptySettings: ClanSettings = {
   discordUrl: null,
   whatsappUrl: null,
   youtubeUrl: null,
+  discordWebhookUrl: null,
+  discordWebhookAccionesUrl: null,
   updatedAt: null,
 };
 
@@ -233,6 +236,70 @@ describe('HomePage', () => {
     });
   });
 
+  it('un admin puede configurar el webhook general de Discord de forma independiente', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    mockedFetchAnnouncements.mockResolvedValue([]);
+    mockedFetchClanSettings.mockResolvedValue(emptySettings);
+    mockedFetchEvents.mockResolvedValue([]);
+    mockedUpdateClanSettings.mockResolvedValue({
+      ...emptySettings,
+      discordWebhookUrl: 'https://discord.com/api/webhooks/general',
+    });
+
+    const user = userEvent.setup();
+    renderPage();
+
+    const input = await screen.findByLabelText('Webhook — avisos generales');
+    await user.type(input, 'https://discord.com/api/webhooks/general');
+    await user.tab();
+
+    await waitFor(() => {
+      expect(mockedUpdateClanSettings).toHaveBeenCalled();
+    });
+    expect(mockedUpdateClanSettings.mock.calls.at(-1)?.[0]).toEqual({
+      discordWebhookUrl: 'https://discord.com/api/webhooks/general',
+    });
+  });
+
+  it('un admin puede configurar el webhook de acciones de Discord de forma independiente', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(admin);
+    mockedFetchAnnouncements.mockResolvedValue([]);
+    mockedFetchClanSettings.mockResolvedValue(emptySettings);
+    mockedFetchEvents.mockResolvedValue([]);
+    mockedUpdateClanSettings.mockResolvedValue({
+      ...emptySettings,
+      discordWebhookAccionesUrl: 'https://discord.com/api/webhooks/acciones',
+    });
+
+    const user = userEvent.setup();
+    renderPage();
+
+    const input = await screen.findByLabelText('Webhook — requiere tu acción');
+    await user.type(input, 'https://discord.com/api/webhooks/acciones');
+    await user.tab();
+
+    await waitFor(() => {
+      expect(mockedUpdateClanSettings).toHaveBeenCalled();
+    });
+    expect(mockedUpdateClanSettings.mock.calls.at(-1)?.[0]).toEqual({
+      discordWebhookAccionesUrl: 'https://discord.com/api/webhooks/acciones',
+    });
+  });
+
+  it('un jugador no ve la sección de webhooks de Discord', async () => {
+    mockedFetchCurrentUser.mockResolvedValue(jugador);
+    mockedFetchAnnouncements.mockResolvedValue([]);
+    mockedFetchClanSettings.mockResolvedValue(emptySettings);
+    mockedFetchEvents.mockResolvedValue([]);
+
+    renderPage();
+
+    await screen.findByText('Redes sociales del clan');
+    expect(
+      screen.queryByText('Notificaciones de Discord (webhooks)'),
+    ).not.toBeInTheDocument();
+  });
+
   it('muestra la cuenta regresiva del próximo evento', async () => {
     mockedFetchCurrentUser.mockResolvedValue(jugador);
     mockedFetchAnnouncements.mockResolvedValue([]);
@@ -270,6 +337,7 @@ describe('HomePage', () => {
         estado: 'PUBLICADO',
         fechaInicio: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
         incluirTodosLosBarcos: true,
+        visibleParaJugadores: true,
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z',
         premios: [],

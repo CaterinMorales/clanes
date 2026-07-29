@@ -17,6 +17,7 @@ import { fetchSorteosPublicados } from '../../features/raffles/api';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
 import { EventCountdown } from '../../components/EventCountdown/EventCountdown';
 import { RaffleCountdown } from '../../components/RaffleCountdown/RaffleCountdown';
+import { RaffleTopRanking } from '../../components/RaffleTopRanking/RaffleTopRanking';
 import { Alert } from '../../components/Alert/Alert';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { ApiError } from '../../lib/api';
@@ -154,6 +155,7 @@ export function HomePage() {
         <section className={styles.section}>
           <h2>Sorteos</h2>
           <RaffleCountdown sorteos={sorteosQuery.data} />
+          <RaffleTopRanking sorteos={sorteosQuery.data} />
         </section>
       )}
 
@@ -228,6 +230,66 @@ export function HomePage() {
           </div>
         )}
       </section>
+
+      {isAdmin && clanSettingsQuery.data && (
+        <section className={styles.section}>
+          <h2>Notificaciones de Discord (webhooks)</h2>
+          <p className={styles.message}>
+            Distintos del link de Discord de arriba: acá se configuran los
+            webhooks que envían mensajes automáticos a canales del servidor.
+          </p>
+
+          <div className={styles.form}>
+            <div className={styles.row}>
+              <div className={styles.field}>
+                <label htmlFor="discordWebhookUrl">
+                  Webhook — avisos generales
+                </label>
+                <input
+                  id="discordWebhookUrl"
+                  defaultValue={settings?.discordWebhookUrl ?? ''}
+                  placeholder="URL del webhook de Discord"
+                  onBlur={(event) => {
+                    const value = event.target.value.trim();
+                    if (value !== (settings?.discordWebhookUrl ?? '')) {
+                      updateSettingsMutation.mutate({
+                        discordWebhookUrl: value,
+                      });
+                    }
+                  }}
+                />
+                <p className={styles.hint}>
+                  Nuevas donaciones/multas obligatorias y sorteos publicados.
+                </p>
+              </div>
+              <div className={styles.field}>
+                <label htmlFor="discordWebhookAccionesUrl">
+                  Webhook — requiere tu acción
+                </label>
+                <input
+                  id="discordWebhookAccionesUrl"
+                  defaultValue={settings?.discordWebhookAccionesUrl ?? ''}
+                  placeholder="URL del webhook de Discord"
+                  onBlur={(event) => {
+                    const value = event.target.value.trim();
+                    if (
+                      value !== (settings?.discordWebhookAccionesUrl ?? '')
+                    ) {
+                      updateSettingsMutation.mutate({
+                        discordWebhookAccionesUrl: value,
+                      });
+                    }
+                  }}
+                />
+                <p className={styles.hint}>
+                  Donaciones pendientes de revisión y solicitudes de ingreso
+                  nuevas.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className={styles.section}>
         <h2>Anuncios oficiales</h2>

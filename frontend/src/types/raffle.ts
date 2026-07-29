@@ -69,6 +69,7 @@ export interface Sorteo {
   estado: SorteoEstado;
   fechaInicio: string;
   incluirTodosLosBarcos: boolean;
+  visibleParaJugadores: boolean;
   createdAt: string;
   updatedAt: string;
   premios: SorteoPremio[];
@@ -89,9 +90,16 @@ export interface FaltanParaProximoTicket {
   monto: number;
 }
 
+export interface ProgresoProximoTicket {
+  moneda: Moneda;
+  actual: number;
+  total: number;
+}
+
 export interface ParticipanteTickets extends ParticipanteAzar {
   tickets: number;
   faltanParaProximoTicket: FaltanParaProximoTicket[];
+  progresoProximoTicket: ProgresoProximoTicket[];
 }
 
 export interface ParticipanteRanking extends ParticipanteAzar {

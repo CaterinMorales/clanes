@@ -37,6 +37,8 @@ describe('ClanSettingsService', () => {
         discordUrl: null,
         whatsappUrl: null,
         youtubeUrl: null,
+        discordWebhookUrl: null,
+        discordWebhookAccionesUrl: null,
         updatedAt: new Date(),
       };
       prisma.clanSettings.findUnique.mockResolvedValue(existing);
@@ -60,6 +62,8 @@ describe('ClanSettingsService', () => {
         discordUrl: null,
         whatsappUrl: null,
         youtubeUrl: null,
+        discordWebhookUrl: null,
+        discordWebhookAccionesUrl: null,
         updatedAt: null,
       });
     });
@@ -85,12 +89,16 @@ describe('ClanSettingsService', () => {
           discordUrl: undefined,
           whatsappUrl: undefined,
           youtubeUrl: undefined,
+          discordWebhookUrl: undefined,
+          discordWebhookAccionesUrl: undefined,
         },
         update: {
           teamspeakUrl: 'https://ts.example.com',
           discordUrl: undefined,
           whatsappUrl: undefined,
           youtubeUrl: undefined,
+          discordWebhookUrl: undefined,
+          discordWebhookAccionesUrl: undefined,
         },
       });
     });
@@ -108,12 +116,16 @@ describe('ClanSettingsService', () => {
           discordUrl: null,
           whatsappUrl: undefined,
           youtubeUrl: undefined,
+          discordWebhookUrl: undefined,
+          discordWebhookAccionesUrl: undefined,
         },
         update: {
           teamspeakUrl: undefined,
           discordUrl: null,
           whatsappUrl: undefined,
           youtubeUrl: undefined,
+          discordWebhookUrl: undefined,
+          discordWebhookAccionesUrl: undefined,
         },
       });
     });
@@ -131,12 +143,46 @@ describe('ClanSettingsService', () => {
           discordUrl: undefined,
           whatsappUrl: undefined,
           youtubeUrl: 'https://youtube.com/clan',
+          discordWebhookUrl: undefined,
+          discordWebhookAccionesUrl: undefined,
         },
         update: {
           teamspeakUrl: undefined,
           discordUrl: undefined,
           whatsappUrl: undefined,
           youtubeUrl: 'https://youtube.com/clan',
+          discordWebhookUrl: undefined,
+          discordWebhookAccionesUrl: undefined,
+        },
+      });
+    });
+
+    it('actualiza los dos webhooks de Discord de forma independiente', async () => {
+      prisma.clanSettings.upsert.mockResolvedValue({});
+
+      await service.update({
+        discordWebhookUrl: 'https://discord.com/api/webhooks/general',
+        discordWebhookAccionesUrl: '',
+      });
+
+      expect(prisma.clanSettings.upsert).toHaveBeenCalledWith({
+        where: { id: CLAN_SETTINGS_ID },
+        create: {
+          id: CLAN_SETTINGS_ID,
+          teamspeakUrl: undefined,
+          discordUrl: undefined,
+          whatsappUrl: undefined,
+          youtubeUrl: undefined,
+          discordWebhookUrl: 'https://discord.com/api/webhooks/general',
+          discordWebhookAccionesUrl: null,
+        },
+        update: {
+          teamspeakUrl: undefined,
+          discordUrl: undefined,
+          whatsappUrl: undefined,
+          youtubeUrl: undefined,
+          discordWebhookUrl: 'https://discord.com/api/webhooks/general',
+          discordWebhookAccionesUrl: null,
         },
       });
     });

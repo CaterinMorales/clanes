@@ -19,4 +19,5 @@ export interface MyShip {
   fullMastiles: boolean;
   fullCubiertasOro: boolean;
   fullCubiertasPerlas: boolean;
+  imagenUrl: string | null;
 }

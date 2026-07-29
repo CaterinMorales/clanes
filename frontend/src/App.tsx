@@ -11,6 +11,7 @@ import { MyDonationsPage } from './pages/MyDonationsPage/MyDonationsPage';
 import { EventsPage } from './pages/EventsPage/EventsPage';
 import { EnemiesPage } from './pages/EnemiesPage/EnemiesPage';
 import { HomePage } from './pages/HomePage/HomePage';
+import { DashboardPage } from './pages/DashboardPage/DashboardPage';
 import { ReturnsPage } from './pages/ReturnsPage/ReturnsPage';
 import { PermissionsPage } from './pages/PermissionsPage/PermissionsPage';
 import { RafflesPage } from './pages/RafflesPage/RafflesPage';
@@ -30,6 +31,16 @@ function App() {
           <RequireAuth>
             <AppLayout>
               <HomePage />
+            </AppLayout>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/dashboard"
+        element={
+          <RequireAuth>
+            <AppLayout>
+              <DashboardPage />
             </AppLayout>
           </RequireAuth>
         }

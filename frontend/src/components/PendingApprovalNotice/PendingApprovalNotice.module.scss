@@ -1,0 +1,41 @@
+.wrapper {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  text-align: center;
+  padding: 1.5rem;
+  background:
+    linear-gradient(var(--overlay-hero), var(--overlay-hero)),
+    url('../../assets/public/fondo_inicio_701.webp') center / cover no-repeat;
+}
+
+.title {
+  font-size: 1.6rem;
+  margin: 0;
+  color: var(--color-accent);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.message {
+  max-width: 420px;
+  margin: 0;
+  color: var(--color-text-muted);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.logoutButton {
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
+  border: none;
+  background: var(--color-accent);
+  color: var(--color-bg);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    opacity: 0.9;
+  }
+}

@@ -22,6 +22,7 @@ import { ClanSettingsModule } from './clan-settings/clan-settings.module';
 import { ReturnsModule } from './returns/returns.module';
 import { PermissionsModule } from './permissions/permissions.module';
 import { RafflesModule } from './raffles/raffles.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -47,11 +48,9 @@ import { RafflesModule } from './raffles/raffles.module';
     ReturnsModule,
     PermissionsModule,
     RafflesModule,
+    DashboardModule,
   ],
   controllers: [AppController],
-  providers: [
-    AppService,
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
-  ],
+  providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

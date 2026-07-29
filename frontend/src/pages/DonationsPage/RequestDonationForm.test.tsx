@@ -27,6 +27,7 @@ function barco(overrides: Partial<MyShip>): MyShip {
     fullMastiles: false,
     fullCubiertasOro: false,
     fullCubiertasPerlas: false,
+    imagenUrl: null,
     ...overrides,
   };
 }

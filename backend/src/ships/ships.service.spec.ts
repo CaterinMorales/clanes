@@ -174,6 +174,7 @@ describe('ShipsService', () => {
           fullMastiles: false,
           fullCubiertasOro: true,
           fullCubiertasPerlas: false,
+          imagenUrl: 'https://res.cloudinary.com/demo/image/upload/barco.jpg',
           user: { estado: 'APROBADO', rol: 'JUGADOR' },
         },
       ]);
@@ -196,6 +197,7 @@ describe('ShipsService', () => {
           fullMastiles: false,
           fullCubiertasOro: true,
           fullCubiertasPerlas: false,
+          imagenUrl: 'https://res.cloudinary.com/demo/image/upload/barco.jpg',
           estadoUsuario: 'APROBADO',
           rolUsuario: 'JUGADOR',
         },
@@ -247,6 +249,7 @@ describe('ShipsService', () => {
           fullMastiles: false,
           fullCubiertasOro: true,
           fullCubiertasPerlas: false,
+          imagenUrl: null,
         },
       ]);
 
@@ -262,6 +265,7 @@ describe('ShipsService', () => {
           fullMastiles: false,
           fullCubiertasOro: true,
           fullCubiertasPerlas: false,
+          imagenUrl: null,
         },
       ]);
     });
@@ -543,9 +547,7 @@ describe('ShipsService', () => {
       prisma.designQueueEntry.findFirst.mockResolvedValue(null);
       prisma.designWinClaim.findFirst.mockResolvedValue(null);
 
-      await expect(
-        service.removeMine('user-1', 'ship-1'),
-      ).rejects.toThrow(
+      await expect(service.removeMine('user-1', 'ship-1')).rejects.toThrow(
         'Esta cuenta ya tiene registros asociados a un diseño. Comunicate con un administrador para eliminarla.',
       );
       expect(prisma.ship.delete).not.toHaveBeenCalled();
@@ -560,9 +562,9 @@ describe('ShipsService', () => {
       prisma.designQueueEntry.findFirst.mockResolvedValue({ id: 'entry-1' });
       prisma.designWinClaim.findFirst.mockResolvedValue(null);
 
-      await expect(
-        service.removeMine('user-1', 'ship-1'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.removeMine('user-1', 'ship-1')).rejects.toThrow(
+        BadRequestException,
+      );
       expect(prisma.ship.delete).not.toHaveBeenCalled();
     });
 
@@ -575,9 +577,9 @@ describe('ShipsService', () => {
       prisma.designQueueEntry.findFirst.mockResolvedValue(null);
       prisma.designWinClaim.findFirst.mockResolvedValue({ id: 'claim-1' });
 
-      await expect(
-        service.removeMine('user-1', 'ship-1'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.removeMine('user-1', 'ship-1')).rejects.toThrow(
+        BadRequestException,
+      );
       expect(prisma.ship.delete).not.toHaveBeenCalled();
     });
 
@@ -587,18 +589,59 @@ describe('ShipsService', () => {
         userId: 'user-1',
       });
 
-      await expect(
-        service.removeMine('user-2', 'ship-1'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.removeMine('user-2', 'ship-1')).rejects.toThrow(
+        NotFoundException,
+      );
       expect(prisma.ship.delete).not.toHaveBeenCalled();
     });
 
     it('rechaza si el barco no existe', async () => {
       prisma.ship.findUnique.mockResolvedValue(null);
 
+      await expect(service.removeMine('user-1', 'no-existe')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('updateMyImage', () => {
+    const imagenUrl = 'https://res.cloudinary.com/demo/image/upload/barco.jpg';
+
+    it('actualiza la imagen del barco propio', async () => {
+      prisma.ship.findUnique.mockResolvedValue({
+        id: 'ship-1',
+        userId: 'user-1',
+      });
+      prisma.ship.update.mockResolvedValue({ id: 'ship-1', imagenUrl });
+
+      const result = await service.updateMyImage('user-1', 'ship-1', imagenUrl);
+
+      expect(prisma.ship.update).toHaveBeenCalledWith({
+        where: { id: 'ship-1' },
+        data: { imagenUrl },
+      });
+      expect(result.imagenUrl).toBe(imagenUrl);
+    });
+
+    it('rechaza si el barco no pertenece al usuario', async () => {
+      prisma.ship.findUnique.mockResolvedValue({
+        id: 'ship-1',
+        userId: 'user-1',
+      });
+
       await expect(
-        service.removeMine('user-1', 'no-existe'),
+        service.updateMyImage('user-2', 'ship-1', imagenUrl),
       ).rejects.toThrow(NotFoundException);
+      expect(prisma.ship.update).not.toHaveBeenCalled();
+    });
+
+    it('rechaza si el barco no existe', async () => {
+      prisma.ship.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.updateMyImage('user-1', 'no-existe', imagenUrl),
+      ).rejects.toThrow(NotFoundException);
+      expect(prisma.ship.update).not.toHaveBeenCalled();
     });
   });
 });

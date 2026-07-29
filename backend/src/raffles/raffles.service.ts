@@ -1,9 +1,18 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma, Sorteo } from '../generated/prisma/client';
-import { SorteoTipo, TicketCriterio, RankingCriterio } from '../generated/prisma/enums';
+import {
+  SorteoTipo,
+  TicketCriterio,
+  RankingCriterio,
+} from '../generated/prisma/enums';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AnnouncementsService } from '../announcements/announcements.service';
+import { DiscordNotifierService } from '../discord/discord-notifier.service';
 
 export interface CreateSorteoPremioInput {
   nombre: string;
@@ -61,6 +70,7 @@ export class RafflesService {
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
     private readonly announcementsService: AnnouncementsService,
+    private readonly discordNotifierService: DiscordNotifierService,
   ) {}
 
   async create(input: CreateSorteoInput) {
@@ -93,7 +103,10 @@ export class RafflesService {
     this.validate(input);
 
     await this.prisma.$transaction(async (tx) => {
-      await tx.sorteo.update({ where: { id }, data: this.buildSorteoData(input) });
+      await tx.sorteo.update({
+        where: { id },
+        data: this.buildSorteoData(input),
+      });
 
       await tx.sorteoParticipante.deleteMany({ where: { sorteoId: id } });
       await tx.sorteoPremio.deleteMany({ where: { sorteoId: id } });
@@ -131,10 +144,33 @@ export class RafflesService {
    */
   async findPublicados() {
     return this.prisma.sorteo.findMany({
-      where: { estado: { in: ['PUBLICADO', 'EN_CURSO'] } },
+      where: {
+        estado: { in: ['PUBLICADO', 'EN_CURSO'] },
+        visibleParaJugadores: true,
+      },
       orderBy: { fechaInicio: 'asc' },
       include: SORTEO_INCLUDE,
     });
+  }
+
+  /**
+   * Permite a un admin ocultar/mostrar un sorteo ya publicado a los
+   * jugadores sin tocar su `estado` — a diferencia de revertir y volver a
+   * llamar `publicar()`, esto no re-dispara notificaciones ni un anuncio
+   * nuevo.
+   */
+  async actualizarVisibilidad(id: string, visible: boolean) {
+    const existing = await this.prisma.sorteo.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException('Sorteo no encontrado.');
+    }
+
+    await this.prisma.sorteo.update({
+      where: { id },
+      data: { visibleParaJugadores: visible },
+    });
+
+    return this.findOne(id);
   }
 
   /**
@@ -178,6 +214,9 @@ export class RafflesService {
       autorId,
       linkUrl: `/sorteos/${sorteoId}`,
     });
+    await this.discordNotifierService.enviarGeneral(
+      `Nuevo sorteo publicado: ${sorteo.titulo}.`,
+    );
 
     return this.findOne(sorteoId);
   }
@@ -194,7 +233,9 @@ export class RafflesService {
         include: { ship: true },
       });
       return [
-        ...new Set(participantes.map((participante) => participante.ship.userId)),
+        ...new Set(
+          participantes.map((participante) => participante.ship.userId),
+        ),
       ];
     }
 
@@ -410,7 +451,10 @@ export class RafflesService {
   private async getChances(sorteoId: string) {
     const resultado = await this.getParticipantes(sorteoId);
     if (resultado.tipo === 'AZAR') {
-      return resultado.participantes.map((p) => ({ shipId: p.shipId, chance: 1 }));
+      return resultado.participantes.map((p) => ({
+        shipId: p.shipId,
+        chance: 1,
+      }));
     }
     if (resultado.tipo === 'TICKETS') {
       return resultado.participantes.map((p) => ({
@@ -491,8 +535,8 @@ export class RafflesService {
 
   /**
    * Un barco suma tickets de todas las reglas que cumpla (ej. oro + perlas),
-   * al mismo pozo — decisión de diseño ya cerrada con la usuaria. Solo
-   * participan (aparecen en el listado) barcos con al menos 1 ticket.
+   * al mismo pozo — decisión de diseño ya cerrada con la usuaria. Aparecen
+   * en el listado todos los barcos con cuenta activa, tengan tickets o no.
    */
   private async participantesTickets(
     sorteo: Awaited<ReturnType<RafflesService['loadSorteoConConfig']>>,
@@ -540,7 +584,6 @@ export class RafflesService {
     const ships = await this.findBarcosAprobados();
 
     return ships
-      .filter((ship) => (ticketsPorBarco.get(ship.id) ?? 0) > 0)
       .map((ship) => {
         const totalDonadoPorRegla = totalDonadoPorBarcoPorRegla.get(ship.id);
         return {
@@ -556,6 +599,14 @@ export class RafflesService {
             const resto = totalDonado % montoPorTicket;
             const monto = resto === 0 ? montoPorTicket : montoPorTicket - resto;
             return { moneda, monto };
+          }),
+          progresoProximoTicket: reglasTickets.map((regla) => {
+            const moneda =
+              regla.criterio === 'DONACION_PERLAS' ? 'PERLAS' : 'ORO';
+            const montoPorTicket = Number(regla.montoPorTicket);
+            const totalDonado = totalDonadoPorRegla?.get(regla.id) ?? 0;
+            const actual = totalDonado % montoPorTicket;
+            return { moneda, actual, total: montoPorTicket };
           }),
         };
       })
@@ -584,22 +635,17 @@ export class RafflesService {
     });
 
     const ships = await this.findBarcosAprobados();
-    const shipsPorId = new Map(ships.map((ship) => [ship.id, ship]));
+    const countsPorBarco = new Map(
+      counts.map((count) => [count.shipId, count._count._all]),
+    );
 
-    return counts
-      .map((count) => {
-        const ship = shipsPorId.get(count.shipId);
-        if (!ship) {
-          return null;
-        }
-        return {
-          shipId: ship.id,
-          nombreBarco: ship.nombre,
-          idCuenta: ship.idCuenta,
-          valor: count._count._all,
-        };
-      })
-      .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+    return ships
+      .map((ship) => ({
+        shipId: ship.id,
+        nombreBarco: ship.nombre,
+        idCuenta: ship.idCuenta,
+        valor: countsPorBarco.get(ship.id) ?? 0,
+      }))
       .sort((a, b) => b.valor - a.valor);
   }
 
@@ -746,9 +792,7 @@ export class RafflesService {
           'Un sorteo por ranking debe tener un criterio configurado.',
         );
       }
-      if (
-        !RANKING_CRITERIOS_VALIDOS.includes(input.criterioRanking.criterio)
-      ) {
+      if (!RANKING_CRITERIOS_VALIDOS.includes(input.criterioRanking.criterio)) {
         throw new BadRequestException('Criterio de ranking inválido.');
       }
       if (input.criterioRanking.criterio === 'CANTIDAD_GUERRAS') {

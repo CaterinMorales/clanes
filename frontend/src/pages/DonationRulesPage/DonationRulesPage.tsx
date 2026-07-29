@@ -311,12 +311,14 @@ export function DonationRulesPage() {
       )}
 
       {rulesQuery.data && (
-        <DataTable
-          data={rulesQuery.data}
-          columns={columns}
-          fileName="reglas-donacion"
-          emptyMessage="Todavía no hay reglas de donación creadas."
-        />
+        <div className={styles.rulesTable}>
+          <DataTable
+            data={rulesQuery.data}
+            columns={columns}
+            fileName="reglas-donacion"
+            emptyMessage="Todavía no hay reglas de donación creadas."
+          />
+        </div>
       )}
     </div>
   );

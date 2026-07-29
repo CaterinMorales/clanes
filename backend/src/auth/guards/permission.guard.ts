@@ -30,7 +30,9 @@ export class PermissionGuard implements CanActivate {
     const user = request.user;
 
     if (!user) {
-      throw new ForbiddenException('No tenés el permiso necesario para esta acción.');
+      throw new ForbiddenException(
+        'No tenés el permiso necesario para esta acción.',
+      );
     }
 
     if (user.rol === Role.SUPER_ADMIN) {

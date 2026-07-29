@@ -1,9 +1,16 @@
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import type { ColumnDef } from '@tanstack/react-table';
 import {
   fetchSorteo,
   fetchSorteoParticipantes,
 } from '../../features/raffles/api';
+import type {
+  ParticipanteAzar,
+  ParticipanteRanking,
+  ParticipanteTickets,
+} from '../../types/raffle';
+import { DataTable } from '../../components/DataTable/DataTable';
 import { ApiError } from '../../lib/api';
 import { clearToken } from '../../lib/session';
 import { formatMonto } from '../../lib/formatMonto';
@@ -21,6 +28,55 @@ const ESTADO_LABELS: Record<string, string> = {
   EN_CURSO: 'En curso',
   FINALIZADO: 'Finalizado',
 };
+
+const AZAR_COLUMNS: ColumnDef<ParticipanteAzar, unknown>[] = [
+  { accessorKey: 'nombreBarco', header: 'Barco' },
+  { accessorKey: 'idCuenta', header: 'ID de cuenta' },
+];
+
+const TICKETS_COLUMNS: ColumnDef<ParticipanteTickets, unknown>[] = [
+  { accessorKey: 'nombreBarco', header: 'Barco' },
+  { accessorKey: 'idCuenta', header: 'ID de cuenta' },
+  { accessorKey: 'tickets', header: 'Tickets' },
+  {
+    id: 'progreso',
+    header: 'Para el próximo ticket',
+    cell: ({ row }) => {
+      const { progresoProximoTicket } = row.original;
+      if (progresoProximoTicket.length === 0) {
+        return null;
+      }
+      return (
+        <div className={styles.progresoList}>
+          {progresoProximoTicket.map((progreso) => {
+            const porcentaje = Math.min(
+              100,
+              Math.round((progreso.actual / progreso.total) * 100),
+            );
+            return (
+              <div key={progreso.moneda} className={styles.progresoBar}>
+                <div
+                  className={styles.progresoFill}
+                  style={{ width: `${porcentaje}%` }}
+                />
+                <span className={styles.progresoLabel}>
+                  {formatMonto(progreso.actual)} / {formatMonto(progreso.total)}{' '}
+                  {progreso.moneda}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      );
+    },
+  },
+];
+
+const RANKING_COLUMNS: ColumnDef<ParticipanteRanking, unknown>[] = [
+  { accessorKey: 'nombreBarco', header: 'Barco' },
+  { accessorKey: 'idCuenta', header: 'ID de cuenta' },
+  { accessorKey: 'valor', header: 'Valor' },
+];
 
 export function RaffleDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -120,31 +176,27 @@ export function RaffleDetailPage() {
             <p className={styles.message}>
               Todavía no hay participantes habilitados.
             </p>
+          ) : participantesQuery.data.tipo === 'TICKETS' ? (
+            <DataTable
+              data={participantesQuery.data.participantes}
+              columns={TICKETS_COLUMNS}
+              fileName="participantes"
+              emptyMessage="Todavía no hay participantes habilitados."
+            />
+          ) : participantesQuery.data.tipo === 'RANKING' ? (
+            <DataTable
+              data={participantesQuery.data.participantes}
+              columns={RANKING_COLUMNS}
+              fileName="participantes"
+              emptyMessage="Todavía no hay participantes habilitados."
+            />
           ) : (
-            <ol className={styles.participantesList}>
-              {participantesQuery.data.participantes.map((participante) => (
-                <li key={participante.shipId}>
-                  {participante.nombreBarco} ({participante.idCuenta})
-                  {'tickets' in participante &&
-                    ` — ${participante.tickets} ticket(s)`}
-                  {'valor' in participante && ` — ${participante.valor}`}
-                  {'faltanParaProximoTicket' in participante &&
-                    participante.faltanParaProximoTicket.length > 0 && (
-                      <span className={styles.faltanTicket}>
-                        {' '}
-                        (te faltan{' '}
-                        {participante.faltanParaProximoTicket
-                          .map(
-                            (falta) =>
-                              `${formatMonto(falta.monto)} ${falta.moneda}`,
-                          )
-                          .join(' o ')}{' '}
-                        para tu próximo ticket)
-                      </span>
-                    )}
-                </li>
-              ))}
-            </ol>
+            <DataTable
+              data={participantesQuery.data.participantes}
+              columns={AZAR_COLUMNS}
+              fileName="participantes"
+              emptyMessage="Todavía no hay participantes habilitados."
+            />
           ))}
       </section>
     </div>

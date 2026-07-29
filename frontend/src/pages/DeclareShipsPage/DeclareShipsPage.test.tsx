@@ -8,6 +8,7 @@ import {
   deleteMyShip,
   fetchMyShips,
   updateMyShip,
+  uploadShipImage,
 } from '../../features/ships/api';
 import type { MyShip } from '../../types/ship';
 import { ApiError } from '../../lib/api';
@@ -17,6 +18,7 @@ vi.mock('../../features/ships/api', () => ({
   fetchMyShips: vi.fn(),
   updateMyShip: vi.fn(),
   deleteMyShip: vi.fn(),
+  uploadShipImage: vi.fn(),
 }));
 
 // El flujo de confirmación (Radix AlertDialog) no tiene precedente estable de
@@ -36,6 +38,7 @@ const mockedFetchMyShips = vi.mocked(fetchMyShips);
 const mockedCreateShips = vi.mocked(createShips);
 const mockedUpdateMyShip = vi.mocked(updateMyShip);
 const mockedDeleteMyShip = vi.mocked(deleteMyShip);
+const mockedUploadShipImage = vi.mocked(uploadShipImage);
 
 function renderPage(queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false } },
@@ -62,6 +65,7 @@ describe('DeclareShipsPage', () => {
       fullMastiles: false,
       fullCubiertasOro: false,
       fullCubiertasPerlas: false,
+      imagenUrl: null,
     };
     const barcoNuevo: MyShip = {
       id: 'ship-2',
@@ -72,6 +76,7 @@ describe('DeclareShipsPage', () => {
       fullMastiles: false,
       fullCubiertasOro: false,
       fullCubiertasPerlas: false,
+      imagenUrl: null,
     };
 
     mockedFetchMyShips.mockResolvedValueOnce([barcoExistente]);
@@ -154,6 +159,7 @@ describe('DeclareShipsPage', () => {
     fullMastiles: false,
     fullCubiertasOro: false,
     fullCubiertasPerlas: false,
+      imagenUrl: null,
   };
 
   it('un jugador puede editar una cuenta propia', async () => {
@@ -217,5 +223,48 @@ describe('DeclareShipsPage', () => {
         'Esta cuenta ya tiene registros asociados a un diseño. Comunicate con un administrador para eliminarla.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('un barco sin imagen muestra el placeholder "Sin imagen"', async () => {
+    mockedFetchMyShips.mockResolvedValue([barcoPropio]);
+
+    renderPage();
+
+    await screen.findByText('Barco Propio');
+    expect(screen.getByText('Sin imagen')).toBeInTheDocument();
+  });
+
+  it('un jugador puede subir una imagen para su barco, y se invalida el listado de jugadores', async () => {
+    mockedFetchMyShips.mockResolvedValue([barcoPropio]);
+    mockedUploadShipImage.mockResolvedValue({
+      ...barcoPropio,
+      imagenUrl: 'https://res.cloudinary.com/demo/image/upload/barco.jpg',
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+
+    const user = userEvent.setup();
+    renderPage(queryClient);
+
+    await screen.findByText('Barco Propio');
+
+    const archivo = new File(['contenido'], 'barco.png', {
+      type: 'image/png',
+    });
+    const input = screen.getByLabelText('Subir imagen para Barco Propio');
+    await user.upload(input, archivo);
+
+    await waitFor(() => {
+      expect(mockedUploadShipImage).toHaveBeenCalledWith('ship-1', archivo);
+    });
+
+    const invalidatedKeys = invalidateSpy.mock.calls.map(
+      (call) => call[0]?.queryKey,
+    );
+    expect(invalidatedKeys).toContainEqual(['ships-me']);
+    expect(invalidatedKeys).toContainEqual(['players']);
   });
 });

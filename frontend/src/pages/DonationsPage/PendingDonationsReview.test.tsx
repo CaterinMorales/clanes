@@ -16,6 +16,7 @@ const mockedFetchPendingDonations = vi.mocked(fetchPendingDonations);
 function donacion(overrides: Partial<DonationRow>): DonationRow {
   return {
     id: 'don-1',
+    shipId: 'ship-1',
     barco: 'chilenita',
     monto: '150000',
     moneda: 'ORO',

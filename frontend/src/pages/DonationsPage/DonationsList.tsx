@@ -9,6 +9,7 @@ import {
 import type { DonationRow, DonationType, DonationStatus } from '../../types/donation';
 import { DataTable } from '../../components/DataTable/DataTable';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog';
+import { EditDonationForm } from './EditDonationForm';
 import { formatMonto } from '../../lib/formatMonto';
 import styles from './DonationsPage.module.scss';
 
@@ -75,6 +76,7 @@ export function DonationsList() {
         const motivo = motivos[donation.id] ?? '';
         return (
           <div className={styles.reviewActions}>
+            <EditDonationForm donation={donation} />
             <ConfirmDialog
               trigger={
                 <button type="button" className="btn-primary">

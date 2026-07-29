@@ -6,6 +6,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { NivelCondicion, Moneda } from '../generated/prisma/enums';
 import { NotificationsService } from '../notifications/notifications.service';
+import { DiscordNotifierService } from '../discord/discord-notifier.service';
 
 const CONDICION_LABELS: Record<NivelCondicion, string> = {
   IGUAL: 'igual a',
@@ -29,6 +30,7 @@ export class DonationRulesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
+    private readonly discordNotifierService: DiscordNotifierService,
   ) {}
 
   async create(input: CreateDonationRuleInput) {
@@ -71,6 +73,9 @@ export class DonationRulesService {
       await this.notifyObligacionGenerada(
         barcosQueCumplen.map(({ userId }) => userId),
         input.motivo.trim(),
+      );
+      await this.discordNotifierService.enviarGeneral(
+        `Nueva donación obligatoria generada para ${barcosQueCumplen.length} barco(s): ${input.motivo.trim()}.`,
       );
     }
 
@@ -124,6 +129,9 @@ export class DonationRulesService {
     });
 
     await this.notifyObligacionGenerada([ship.userId], rule.motivo);
+    await this.discordNotifierService.enviarGeneral(
+      `Nueva donación obligatoria generada: ${ship.nombre} — ${rule.motivo}.`,
+    );
 
     return donation;
   }
@@ -197,15 +205,19 @@ export class DonationRulesService {
   private async findBarcosQueCumplen(
     condicion: NivelCondicion,
     nivel: number,
-  ): Promise<{ shipId: string; userId: string }[]> {
+  ): Promise<{ shipId: string; userId: string; nombre: string }[]> {
     const ships = await this.prisma.ship.findMany({
       where: { user: { estado: 'APROBADO' } },
-      select: { id: true, userId: true, nivelMapa: true },
+      select: { id: true, userId: true, nombre: true, nivelMapa: true },
     });
 
     return ships
       .filter((ship) => this.cumpleCondicion(condicion, nivel, ship.nivelMapa))
-      .map((ship) => ({ shipId: ship.id, userId: ship.userId }));
+      .map((ship) => ({
+        shipId: ship.id,
+        userId: ship.userId,
+        nombre: ship.nombre,
+      }));
   }
 
   private cumpleCondicion(

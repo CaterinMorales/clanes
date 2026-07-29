@@ -4,6 +4,7 @@ import { FinesService } from './fines.service';
 import type { CreateFineInput } from './fines.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { DiscordNotifierService } from '../discord/discord-notifier.service';
 
 describe('FinesService', () => {
   let service: FinesService;
@@ -15,6 +16,10 @@ describe('FinesService', () => {
     donation: { createMany: jest.Mock };
   };
   let notificationsService: { create: jest.Mock; createMany: jest.Mock };
+  let discordNotifierService: {
+    enviarGeneral: jest.Mock;
+    enviarAccionAdmin: jest.Mock;
+  };
 
   const fechaFutura = new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString();
   const fechaPasada = new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString();
@@ -40,12 +45,17 @@ describe('FinesService', () => {
       ),
     };
     notificationsService = { create: jest.fn(), createMany: jest.fn() };
+    discordNotifierService = {
+      enviarGeneral: jest.fn(),
+      enviarAccionAdmin: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         FinesService,
         { provide: PrismaService, useValue: prisma },
         { provide: NotificationsService, useValue: notificationsService },
+        { provide: DiscordNotifierService, useValue: discordNotifierService },
       ],
     }).compile();
 
@@ -87,7 +97,10 @@ describe('FinesService', () => {
       await service.create(validInput);
 
       expect(prisma.ship.findMany).toHaveBeenCalledWith({
-        where: { id: { in: ['ship-1', 'ship-2'] }, user: { estado: 'APROBADO' } },
+        where: {
+          id: { in: ['ship-1', 'ship-2'] },
+          user: { estado: 'APROBADO' },
+        },
         select: { id: true, userId: true },
       });
     });
@@ -170,6 +183,19 @@ describe('FinesService', () => {
           tipo: 'OBLIGACION_GENERADA',
         }),
       ]);
+    });
+
+    it('avisa por el canal general de Discord al generar multas', async () => {
+      prisma.ship.findMany.mockResolvedValue([
+        { id: 'ship-1', userId: 'jugador-1' },
+        { id: 'ship-2', userId: 'jugador-2' },
+      ]);
+
+      await service.create(validInput);
+
+      expect(discordNotifierService.enviarGeneral).toHaveBeenCalledWith(
+        expect.stringContaining(validInput.motivo),
+      );
     });
   });
 
