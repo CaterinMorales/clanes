@@ -1,13 +1,27 @@
 ## Estado: no quedan tareas pendientes en `plan_de_trabajo.md`
 
-**Las 23 etapas del plan actual (32-53) están completas.** La última en cerrarse fue la Etapa 53 (`[53.1]`, tabla compartida de participantes reutilizada en el top 10 de Inicio), confirmada con `grep -c "\[ \] Pendiente" plan_de_trabajo.md` → `0`. Esta etapa se agregó y se ejecutó en el mismo turno (pedido directo de la usuaria, no siguió el patrón "agregá al plan"/"vamos con siguiente_tarea"). No hay ninguna sub-tarea lista para ejecutar de inmediato.
+**Las 24 etapas del plan actual (32-54) están completas.** La última en cerrarse fue la Etapa 54 (`[54.1]`, desempate por progreso en `participantesTickets`), confirmada con `grep -c "\[ \] Pendiente" plan_de_trabajo.md` → `0`. No hay ninguna sub-tarea lista para ejecutar de inmediato.
 
 **Qué hacer si se retoma esta sesión sin instrucciones nuevas:**
 1. Confirmar con `grep "\[ \] Pendiente" plan_de_trabajo.md` que sigue sin haber tareas pendientes (por si la usuaria agregó algo entre turnos — ya pasó varias veces).
-2. Si sigue vacío, **no inventar trabajo nuevo** — preguntarle a la usuaria qué quiere hacer. El punto más urgente pendiente de esta sesión sigue siendo el commit/push (ver nota al final): hay sub-tareas completas sin commitear desde `[38.1]` hasta `[53.1]`, acumuladas a lo largo de toda la sesión.
+2. Si sigue vacío, **no inventar trabajo nuevo** — preguntarle a la usuaria qué quiere hacer. El punto más urgente pendiente de esta sesión sigue siendo el commit/push (ver nota al final): hay sub-tareas completas sin commitear desde `[38.1]` hasta `[54.1]`, acumuladas a lo largo de toda la sesión.
 3. Si la usuaria pide una etapa nueva, seguir el mismo ciclo de siempre (implementación + tests + `docker build --no-cache` + verificación en vivo + actualizar los tres documentos de seguimiento) documentado en las entradas de abajo.
 
-### Última tarea cerrada: `[53.1]` Frontend — componente compartido `RaffleParticipantsTable` + reemplazo del top 10 en Inicio (cierra Etapa 53 y todo el plan actual)
+### Última tarea cerrada: `[54.1]` Backend — `participantesTickets` desempata por progreso hacia el próximo ticket (cierra Etapa 54 y todo el plan actual)
+
+- **`raffles.service.ts`:** `participantesTickets` pasó de `.sort((a, b) => b.tickets - a.tickets)` (sin desempate) a un sort que compara `tickets` descendente y, a igualdad, compara el mayor porcentaje (`actual/total`) entre las reglas de `progresoProximoTicket` de cada barco (nuevo helper privado `mayorProgresoPorcentaje`). Se usa el **máximo** entre monedas, no la suma, para no premiar artificialmente a un barco que combina oro+perlas por sobre uno que avanza mucho en una sola.
+- **Sin cambios de contrato:** `progresoProximoTicket` ya viajaba en la respuesta desde `[50.2]` — el desempate se calcula con datos que el frontend ya recibía, sin tocar `RaffleParticipantsTable.tsx`/`RaffleTopRanking.tsx` (`[53.1]`), que ya consumen el orden que llega del backend.
+- **Tests nuevos:** 3 casos en `raffles.service.spec.ts` (dos barcos en `0` tickets con distinto progreso quedan ordenados por progreso descendente; un barco con más tickets queda primero aunque tenga menos progreso que otro con menos tickets; el desempate usa el mayor porcentaje entre reglas combinadas oro+perlas, no la suma — caso diseñado para que "sumar" y "tomar el máximo" den resultados opuestos y así confirmar cuál de los dos se está usando realmente).
+- **Detalle de lint:** los nuevos `.map((p) => p.shipId)` sobre el resultado de `getParticipantes` (tipo unión, no siempre bien inferido en el contexto del test) dispararon `no-unsafe-return`/`no-unsafe-member-access` — se resolvió anotando el parámetro del callback (`(p: { shipId: string })`), sin necesidad de un cast más invasivo.
+- **Verificado en vivo contra Postgres real:** sorteo `TICKETS` de prueba (regla ORO, 100M por ticket) con dos donaciones reales aprobadas — un barco al 10% de su próximo ticket, otro al 90% — confirmó que `GET /sorteos/:id/participantes` devuelve primero al del 90%, luego el del 10%, luego el barco sin ninguna donación (0%), los tres empatados en `0` tickets. Datos de prueba borrados.
+- `docker build --no-cache -f Dockerfile .` exitoso (con cambios reales de backend). Suite backend 372/372 (369 + 3 nuevos). `tsc`/`npm run build` limpios; `eslint` limpio salvo los mismos 6 `no-unsafe-assignment` pre-existentes en `raffles.service.spec.ts` (no una regresión). Suite frontend sin cambios (223/223, no re-corrida por ser un cambio puramente de backend).
+- **Etapa 54 completa** (`[54.1]`, única sub-tarea) — **cierra las veinticuatro etapas del plan actual (32-54), sin sub-tareas `[ ] Pendiente` restantes** (confirmado con `grep -c`).
+- Archivo tocado: `backend/src/raffles/{raffles.service.ts,raffles.service.spec.ts}`.
+- **Sin commitear todavía** — ver nota de "Commit/push" al final.
+
+### Tarea cerrada anterior: `[53.1]` Frontend — componente compartido `RaffleParticipantsTable` + reemplazo del top 10 en Inicio (cierra Etapa 53)
+
+### Última tarea cerrada: `[53.1]` Frontend — componente compartido `RaffleParticipantsTable` + reemplazo del top 10 en Inicio (cierra Etapa 53)
 
 - **Pedido directo de la usuaria, ejecutado en el mismo turno:** no vino con "vamos con siguiente_tarea.md" ni "agregá al plan" — se le preguntó explícitamente si prefería que se implementara ya o que se documentara como etapa nueva para después, y eligió implementarlo ya. Se agregó igual una Etapa 53 al plan (ya cerrada) para mantener la trazabilidad de los tres documentos.
 - **`RaffleParticipantsTable.tsx`** (nuevo componente, `components/RaffleParticipantsTable/`): centraliza las columnas por tipo de sorteo (`AZAR`: barco/ID de cuenta; `TICKETS`: + tickets + barra de progreso hacia el próximo ticket; `RANKING`: + valor) y la selección de `DataTable` según `data.tipo` — antes vivían solo en `RaffleDetailPage.tsx`.

@@ -1425,3 +1425,24 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 - **Prueba unitaria:** `RaffleParticipantsTable.test.tsx` (4 casos: columnas de `TICKETS` con progreso, `RANKING` con valor, `AZAR` solo barco/ID, mensaje vacío). 1 assertion ajustada en `RaffleTopRanking.test.tsx` (el texto "N ticket(s)" del `<ol>` anterior pasa a ser el valor crudo de la columna "Tickets").
 
 **Definición de hecho de la etapa:** Inicio muestra el top 10 del sorteo vigente usando la misma tabla (mismas columnas, misma barra de progreso, mismo buscador/exportación) que la pantalla de detalle de un sorteo, en vez de un listado aparte.
+
+---
+
+## Etapa 54 — Top 10 de "por tickets" en Inicio: el progreso hacia el primer ticket debe contar para el corte, no solo los tickets ya ganados
+
+**Origen:** pedido de la usuaria sobre la Etapa 53 recién cerrada. Hoy `participantesTickets` (`raffles.service.ts`) ordena a los barcos únicamente por `tickets` ganados (`.sort((a, b) => b.tickets - a.tickets)`), sin ningún criterio de desempate — entre barcos empatados en `0` tickets (la inmensa mayoría al principio de un sorteo), el orden que queda es el que devuelve `findBarcosAprobados()`, sin relación con qué tan cerca está cada uno de ganar su primer ticket. Como el top 10 de Inicio (`RaffleTopRanking.tsx`, `[50.7]`/`[53.1]`) es simplemente `slice(0, 10)` sobre ese arreglo, un barco con **0 tickets pero 90% de progreso** hacia el primero puede quedar afuera del top 10 mientras que otro con **0 tickets y 0% de progreso** entra, solo por el orden arbitrario de empate.
+
+**Diseño propuesto:**
+
+- **Desempate por progreso en el propio `participantesTickets` (backend), no un parche solo en el frontend de Inicio:** es la fuente de verdad que ya consume tanto `RaffleDetailPage.tsx` como `RaffleTopRanking.tsx` a través de `RaffleParticipantsTable` (`[53.1]`) — corregir el orden ahí beneficia a ambas pantallas con un solo cambio, en vez de reordenar de nuevo en el frontend solo para el widget de Inicio.
+- **Métrica de desempate:** por barco, tomar el **mayor porcentaje de avance** (`actual / total`) entre todas las reglas de `progresoProximoTicket` aplicables (un barco puede combinar oro y perlas; usar el máximo entre monedas, no la suma, para no penalizar a quien solo dona en una). Ordenar primero por `tickets` descendente y, a igualdad de `tickets`, por ese porcentaje descendente.
+- **Sin cambios de contrato:** `progresoProximoTicket` ya viaja en la respuesta (`[50.2]`), no hace falta agregar ningún campo nuevo — el cálculo del desempate se hace con datos que el frontend ya recibe, así que tampoco hace falta tocar `RaffleParticipantsTable.tsx`/`RaffleTopRanking.tsx` más allá de que el nuevo orden ya viene resuelto desde el backend.
+- **Alcance:** este cambio de orden aplica al tipo `TICKETS` únicamente — `RANKING` ya ordena por un valor propio (`valor`, cantidad de donaciones) sin el concepto de "progreso hacia lo próximo", y `AZAR` no tiene ranking.
+
+#### [54.1] Backend: `participantesTickets` desempata por progreso hacia el próximo ticket, no solo por tickets ganados
+- **Estado:** [x] Hecho
+- **Descripción:** en `participantesTickets` (`raffles.service.ts`), reemplazar `.sort((a, b) => b.tickets - a.tickets)` por un sort que primero compare `tickets` descendente y, en caso de empate, compare el mayor porcentaje (`actual/total`) entre las reglas de `progresoProximoTicket` de cada barco, descendente. Extraer ese cálculo de "mayor porcentaje" a una función auxiliar reutilizable (o inline si resulta más simple), evitando repetir la división en cada comparación del sort.
+- **Verificación:** con datos reales de prueba, dos barcos con `0` tickets y una donación que deja a uno en ~10% de su próximo ticket y a otro en ~90%, confirmar que `GET /sorteos/:id/participantes` devuelve primero al de 90%. Confirmar que un barco con más tickets sigue apareciendo antes que uno con menos, sin importar el progreso (el desempate por progreso solo aplica a igualdad de tickets).
+- **Prueba unitaria:** `raffles.service.spec.ts` — dos barcos con `0` tickets y distinto progreso quedan ordenados por progreso descendente; un barco con más tickets queda primero aunque tenga menos progreso que otro con menos tickets; con reglas combinadas oro+perlas, se usa el mayor porcentaje entre ambas monedas para el desempate.
+
+**Definición de hecho de la etapa:** en un sorteo `TICKETS`, el top 10 de Inicio (y el listado completo de `RaffleDetailPage`) muestran primero a los barcos con más tickets y, entre empatados, a los que están más cerca de ganar su próximo ticket — un barco con progreso real hacia su primer ticket ya no queda arbitrariamente afuera del top 10 frente a otro sin ningún avance.
