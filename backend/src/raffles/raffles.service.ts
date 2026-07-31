@@ -611,7 +611,29 @@ export class RafflesService {
           }),
         };
       })
-      .sort((a, b) => b.tickets - a.tickets);
+      .sort((a, b) => {
+        if (b.tickets !== a.tickets) {
+          return b.tickets - a.tickets;
+        }
+        return (
+          this.mayorProgresoPorcentaje(b.progresoProximoTicket) -
+          this.mayorProgresoPorcentaje(a.progresoProximoTicket)
+        );
+      });
+  }
+
+  /**
+   * Desempate de `participantesTickets` a igualdad de `tickets`: el mayor
+   * porcentaje de avance entre las reglas aplicables (oro/perlas), no la
+   * suma, para no penalizar a un barco que solo dona en una moneda.
+   */
+  private mayorProgresoPorcentaje(
+    progreso: { actual: number; total: number }[],
+  ) {
+    return progreso.reduce(
+      (max, regla) => Math.max(max, regla.actual / regla.total),
+      0,
+    );
   }
 
   private async participantesRanking(

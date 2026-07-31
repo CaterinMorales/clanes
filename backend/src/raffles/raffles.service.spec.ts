@@ -773,6 +773,119 @@ describe('RafflesService', () => {
       });
     });
 
+    it('TICKETS: a igualdad de tickets, desempata por el mayor porcentaje de avance hacia el próximo ticket', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        tipo: 'TICKETS',
+        incluirTodosLosBarcos: false,
+        participantes: [],
+        reglasTicket: [
+          {
+            id: 'regla-oro',
+            criterio: 'DONACION_ORO',
+            montoPorTicket: 100_000_000,
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+        ],
+        criteriosRanking: [],
+      });
+      prisma.donation.groupBy.mockResolvedValueOnce([
+        { shipId: 'ship-poco-avance', _sum: { monto: 10_000_000 } }, // 10%
+        { shipId: 'ship-mucho-avance', _sum: { monto: 90_000_000 } }, // 90%
+      ]);
+      prisma.ship.findMany.mockResolvedValueOnce([
+        { id: 'ship-poco-avance', nombre: 'Poco avance', idCuenta: 'C1' },
+        { id: 'ship-mucho-avance', nombre: 'Mucho avance', idCuenta: 'C2' },
+      ]);
+
+      const result = await service.getParticipantes('sorteo-1');
+
+      expect(
+        result.participantes.map((p: { shipId: string }) => p.shipId),
+      ).toEqual(['ship-mucho-avance', 'ship-poco-avance']);
+    });
+
+    it('TICKETS: un barco con más tickets queda primero aunque tenga menos progreso que otro con menos tickets', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        tipo: 'TICKETS',
+        incluirTodosLosBarcos: false,
+        participantes: [],
+        reglasTicket: [
+          {
+            id: 'regla-oro',
+            criterio: 'DONACION_ORO',
+            montoPorTicket: 100_000_000,
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+        ],
+        criteriosRanking: [],
+      });
+      prisma.donation.groupBy.mockResolvedValueOnce([
+        { shipId: 'ship-1-ticket', _sum: { monto: 105_000_000 } }, // 1 ticket, 5% de avance
+        { shipId: 'ship-0-tickets', _sum: { monto: 95_000_000 } }, // 0 tickets, 95% de avance
+      ]);
+      prisma.ship.findMany.mockResolvedValueOnce([
+        { id: 'ship-1-ticket', nombre: 'Un ticket', idCuenta: 'C1' },
+        { id: 'ship-0-tickets', nombre: 'Cero tickets', idCuenta: 'C2' },
+      ]);
+
+      const result = await service.getParticipantes('sorteo-1');
+
+      expect(
+        result.participantes.map((p: { shipId: string }) => p.shipId),
+      ).toEqual(['ship-1-ticket', 'ship-0-tickets']);
+    });
+
+    it('TICKETS: el desempate por progreso usa el mayor porcentaje entre reglas combinadas (oro + perlas), no la suma', async () => {
+      prisma.sorteo.findUnique.mockResolvedValueOnce({
+        id: 'sorteo-1',
+        tipo: 'TICKETS',
+        incluirTodosLosBarcos: false,
+        participantes: [],
+        reglasTicket: [
+          {
+            id: 'regla-oro',
+            criterio: 'DONACION_ORO',
+            montoPorTicket: 100_000_000,
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+          {
+            id: 'regla-perlas',
+            criterio: 'DONACION_PERLAS',
+            montoPorTicket: 100_000_000,
+            fechaDesde: new Date('2026-07-01'),
+            fechaHasta: new Date('2026-07-31'),
+          },
+        ],
+        criteriosRanking: [],
+      });
+      // ship-ambas-monedas: 40% en oro + 40% en perlas (si se sumara, 80%,
+      // más que el 41% individual de ship-un-solo-avance).
+      prisma.donation.groupBy
+        .mockResolvedValueOnce([
+          { shipId: 'ship-ambas-monedas', _sum: { monto: 40_000_000 } },
+          { shipId: 'ship-un-solo-avance', _sum: { monto: 41_000_000 } },
+        ])
+        .mockResolvedValueOnce([
+          { shipId: 'ship-ambas-monedas', _sum: { monto: 40_000_000 } },
+        ]);
+      prisma.ship.findMany.mockResolvedValueOnce([
+        { id: 'ship-ambas-monedas', nombre: 'Ambas monedas', idCuenta: 'C1' },
+        { id: 'ship-un-solo-avance', nombre: 'Un solo avance', idCuenta: 'C2' },
+      ]);
+
+      const result = await service.getParticipantes('sorteo-1');
+
+      // Con el máximo (no la suma): ship-un-solo-avance (41%) > ship-ambas-monedas (40%).
+      expect(
+        result.participantes.map((p: { shipId: string }) => p.shipId),
+      ).toEqual(['ship-un-solo-avance', 'ship-ambas-monedas']);
+    });
+
     it('RANKING ordena por cantidad de donaciones de oro descendente', async () => {
       prisma.sorteo.findUnique.mockResolvedValueOnce({
         id: 'sorteo-1',
