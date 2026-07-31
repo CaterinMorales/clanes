@@ -2,10 +2,24 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchSorteoParticipantes } from '../../features/raffles/api';
 import { getRelevantSorteo } from '../RaffleCountdown/RaffleCountdown.utils';
-import type { Sorteo } from '../../types/raffle';
+import { RaffleParticipantsTable } from '../RaffleParticipantsTable/RaffleParticipantsTable';
+import type { Sorteo, SorteoParticipantesResponse } from '../../types/raffle';
 import styles from './RaffleTopRanking.module.scss';
 
 const TOP_N = 10;
+
+function sliceTop(
+  data: SorteoParticipantesResponse,
+  limit: number,
+): SorteoParticipantesResponse {
+  if (data.tipo === 'TICKETS') {
+    return { tipo: 'TICKETS', participantes: data.participantes.slice(0, limit) };
+  }
+  if (data.tipo === 'RANKING') {
+    return { tipo: 'RANKING', participantes: data.participantes.slice(0, limit) };
+  }
+  return { tipo: 'AZAR', participantes: data.participantes.slice(0, limit) };
+}
 
 export function RaffleTopRanking({ sorteos }: { sorteos: Sorteo[] }) {
   const [now] = useState(() => Date.now());
@@ -24,31 +38,16 @@ export function RaffleTopRanking({ sorteos }: { sorteos: Sorteo[] }) {
   }
 
   const { data } = participantesQuery;
-  if (data.tipo === 'AZAR') {
+  if (data.tipo === 'AZAR' || data.participantes.length === 0) {
     return null;
   }
 
-  const top10 = data.participantes.slice(0, TOP_N);
-
-  if (top10.length === 0) {
-    return null;
-  }
+  const top10 = sliceTop(data, TOP_N);
 
   return (
     <div className={styles.wrapper}>
       <h3 className={styles.title}>Top {TOP_N} — {sorteo.titulo}</h3>
-      <ol className={styles.list}>
-        {top10.map((participante) => (
-          <li key={participante.shipId} className={styles.item}>
-            <span className={styles.barco}>{participante.nombreBarco}</span>
-            <span className={styles.valor}>
-              {'tickets' in participante
-                ? `${participante.tickets} ticket(s)`
-                : participante.valor}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <RaffleParticipantsTable data={top10} />
     </div>
   );
 }

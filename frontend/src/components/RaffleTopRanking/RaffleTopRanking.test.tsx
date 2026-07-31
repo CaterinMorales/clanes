@@ -70,7 +70,7 @@ describe('RaffleTopRanking', () => {
       await screen.findByText('Top 10 — Sorteo de temporada'),
     ).toBeInTheDocument();
     expect(screen.getByText('Barco 1')).toBeInTheDocument();
-    expect(screen.getByText('12 ticket(s)')).toBeInTheDocument();
+    expect(screen.getByText('12')).toBeInTheDocument();
     expect(screen.queryByText('Barco 11')).not.toBeInTheDocument();
     expect(screen.queryByText('Barco 12')).not.toBeInTheDocument();
   });
