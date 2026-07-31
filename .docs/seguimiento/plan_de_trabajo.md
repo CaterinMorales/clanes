@@ -1407,3 +1407,21 @@ Como la base solo guarda el instante UTC absoluto (no la zona horaria con la que
 **Definición de hecho de la etapa:** el dashboard/panel muestra dos rankings de aportantes separados (uno por ORO, otro por PERLAS), cada uno solo con barco y monto; el menú lateral y el título de la pantalla dicen "Panel" en vez de "Dashboard".
 
 ---
+
+## Etapa 53 — Reutilizar la tabla de participantes de sorteos en el top 10 de Inicio
+
+**Origen:** pedido directo de la usuaria, implementado en el mismo turno (no siguió el patrón "agregá al plan" — se le preguntó explícitamente si prefería ejecutarlo ahora o dejarlo planificado, y eligió ejecutarlo ahora). `RaffleTopRanking.tsx` (agregado en `[50.7]`) mostraba el top 10 del sorteo vigente como un `<ol>`/`<li>` simple, distinto de la tabla (`DataTable` con columnas por tipo de sorteo, incluida la barra de progreso hacia el próximo ticket) que ya se usa en `RaffleDetailPage.tsx` para el listado completo de participantes. La usuaria pidió que Inicio use "la misma tabla" en vez de un listado aparte, recortada a los primeros 10.
+
+**Diseño propuesto:**
+
+- **Extraer la tabla a un componente compartido:** las columnas (`AZAR_COLUMNS`/`TICKETS_COLUMNS` con la barra de progreso/`RANKING_COLUMNS`) y la lógica de qué `DataTable` renderizar según `tipo` vivían duplicadas de hecho solo en `RaffleDetailPage.tsx` — se extraen a un componente nuevo `RaffleParticipantsTable` (`components/RaffleParticipantsTable/`) para que ambas pantallas usen exactamente la misma definición, no una copia.
+- **`RaffleDetailPage.tsx`** pasa a consumir el componente compartido en vez de sus columnas locales, sin cambio de comportamiento visible.
+- **`RaffleTopRanking.tsx`** reemplaza el `<ol>`/`<li>` por el mismo componente compartido, recortando `participantes` a los primeros 10 antes de pasarlos (se mantiene la tabla completa, con buscador/exportación/paginación incluidos — es literalmente "la misma tabla", no una versión reducida).
+
+#### [53.1] Frontend: componente compartido `RaffleParticipantsTable` + reemplazo del top 10 en Inicio
+- **Estado:** [x] Hecho
+- **Descripción:** nuevo componente `RaffleParticipantsTable` que centraliza las columnas por tipo de sorteo (con la barra de progreso hacia el próximo ticket para `TICKETS`) y la selección de `DataTable` según `data.tipo`. `RaffleDetailPage.tsx` y `RaffleTopRanking.tsx` lo consumen ambos; `RaffleTopRanking.tsx` le pasa los participantes ya recortados a los primeros 10.
+- **Verificación:** suite de componente (`RaffleParticipantsTable.test.tsx` nuevo, `RaffleDetailPage.test.tsx`/`RaffleTopRanking.test.tsx` sin regresiones) + `tsc -b --force`/`eslint`/`npm run build` limpios + `docker build --no-cache -f Dockerfile .` exitoso + frontend/backend re-verificados en vivo tras un reinicio de Docker Desktop a mitad de turno.
+- **Prueba unitaria:** `RaffleParticipantsTable.test.tsx` (4 casos: columnas de `TICKETS` con progreso, `RANKING` con valor, `AZAR` solo barco/ID, mensaje vacío). 1 assertion ajustada en `RaffleTopRanking.test.tsx` (el texto "N ticket(s)" del `<ol>` anterior pasa a ser el valor crudo de la columna "Tickets").
+
+**Definición de hecho de la etapa:** Inicio muestra el top 10 del sorteo vigente usando la misma tabla (mismas columnas, misma barra de progreso, mismo buscador/exportación) que la pantalla de detalle de un sorteo, en vez de un listado aparte.
